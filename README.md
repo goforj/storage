@@ -118,36 +118,33 @@ minimum Go version.
 
 All drivers provide `Stat`, `Exists`, `List`, `ListPage`, and `Walk` for logical paths.
 
-FTP uploads write directly by default, so an interrupted upload can leave a
-partial file at its destination. Enable `ftpstorage.Config.StagedWrites`
-to upload to a sibling temporary file and publish by rename. That mode requires
-rename permission and server support for replacing an existing file. FTP copies
-always stage uploads and require two concurrent sessions. If the server rejects
-a rename, the existing destination stays in place. When upgrading FTP and
-`storagecore`, use keyed literals for `ftpstorage.Config` and
-`storagecore.ResolvedConfig` so additional fields do not affect construction.
+</details>
 
-Each SFTP disk reuses up to eight connections and starts at most two concurrent
-SSH handshakes. Buffered SFTP reads retry once on a fresh connection
-after a connection drops, while the operation context is still active. Cancel
-active writes and allow cleanup before closing the disk when practical. An
-interrupted staged write can leave a `.storage-tmp-` file if cleanup cannot
-reach the server.
+<details>
+<summary>Transfer and listing caveats</summary>
 
-Offset-based `ListPage` generally fetches the complete listing before selecting
-a window. Each call reads the current listing. Use `WalkObjectsContext` to process
-S3 objects one provider page at a time.
-
-Reserve the destination namespace for an emulated directory move. Rclone moves
-also require exclusive source writes. Rclone's directory cleanup compares
-source bytes and deletes in separate operations. When checked cleanup detects
-a change, it returns `ErrConflict` and preserves the changed source. Once source
-deletion starts, an error can leave the completed destination and some source
-entries for reconciliation.
-
-S3 copy uses the provider's single-request `CopyObject` operation. Its limits
-depend on the provider. Amazon S3 allows up to 5 GB per object for a single
-[CopyObject request](https://docs.aws.amazon.com/AmazonS3/latest/API/API_CopyObject.html).
+- **FTP uploads** write directly by default. An interruption can leave a
+  partial file. Enable `ftpstorage.Config.StagedWrites` to upload to a
+  temporary file and publish by rename. Replacing a file requires rename
+  permission and server support.
+- **FTP copies** always stage the upload and use two concurrent sessions.
+  A rejected rename leaves the existing destination in place.
+- **SFTP** pools up to eight connections per disk and limits concurrent SSH
+  handshakes to two. Buffered reads retry once after a dropped connection if
+  the context is still active. When practical, cancel writes and let cleanup
+  finish before closing the disk. If cleanup cannot reach the server, a
+  `.storage-tmp-` file may remain.
+- **Listing** with `ListPage` usually fetches the full current listing for
+  each call. On S3, use `WalkObjectsContext` to process one provider page at
+  a time.
+- **Directory moves** that copy and delete require exclusive access to the
+  destination namespace. Pause source writes for Rclone moves too. Rclone
+  checks source content and deletes in separate steps. If it detects a
+  change, it returns `ErrConflict` and keeps the changed source. An error
+  during deletion can leave a complete destination and some source entries.
+- **S3 copies** use a single `CopyObject` request. Limits vary by provider.
+  Amazon S3 allows up to 5 GB per object in one request.
+  [Amazon S3 CopyObject API](https://docs.aws.amazon.com/AmazonS3/latest/API/API_CopyObject.html)
 
 </details>
 
@@ -271,6 +268,8 @@ check on every object.
 
 ## Migration notes
 
+- Use keyed literals for `ftpstorage.Config`, `localstorage.Config`, and
+  `storagecore.ResolvedConfig` so added fields do not affect construction.
 - Replace calls to a driver's `NewContext(ctx, cfg)` with
   [`storage.BuildContext(ctx, cfg)`](#buildcontext). Bind a request context to
   operations with `disk.WithContext(requestCtx)`.
