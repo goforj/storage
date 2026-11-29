@@ -76,10 +76,10 @@ func main() {
 }
 ```
 
-### Copy and move
+### Copy, move, and delete
 
-Add these calls after the listing to archive a copy and keep the original in
-`notes`.
+Add these calls after the listing to archive a copy, then delete it. The
+original stays in `notes`.
 
 ```go
 if err := disk.Copy("notes/hello.txt", "notes/hello-copy.txt"); err != nil {
@@ -88,9 +88,10 @@ if err := disk.Copy("notes/hello.txt", "notes/hello-copy.txt"); err != nil {
 if err := disk.Move("notes/hello-copy.txt", "archive/hello.txt"); err != nil {
     log.Fatal(err)
 }
+if err := disk.Delete("archive/hello.txt"); err != nil {
+    log.Fatal(err)
+}
 ```
-
-Use [`Delete`](#storage-delete) to remove a file when you're done with it.
 
 ## Driver Matrix
 
