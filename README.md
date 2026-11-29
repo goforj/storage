@@ -48,7 +48,7 @@ func main() {
         log.Fatal(err)
     }
 
-    // Give the write and read one deadline so a slow backend can't keep us waiting indefinitely.
+    // Give the storage calls one deadline so a slow backend can't block indefinitely.
     ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
     defer cancel()
     disk = disk.WithContext(ctx)
@@ -63,8 +63,34 @@ func main() {
     }
     fmt.Println(string(body))
     // Output: hello from storage
+
+    // List the immediate children of notes.
+    entries, err := disk.List("notes")
+    if err != nil {
+        log.Fatal(err)
+    }
+    for _, entry := range entries {
+        fmt.Println(entry.Path)
+    }
+    // Output: notes/hello.txt
 }
 ```
+
+### Copy and move
+
+Add these calls after the listing to archive a copy and keep the original in
+`notes`.
+
+```go
+if err := disk.Copy("notes/hello.txt", "notes/hello-copy.txt"); err != nil {
+    log.Fatal(err)
+}
+if err := disk.Move("notes/hello-copy.txt", "archive/hello.txt"); err != nil {
+    log.Fatal(err)
+}
+```
+
+Use [`Delete`](#storage-delete) to remove a file when you're done with it.
 
 ## Driver Matrix
 
