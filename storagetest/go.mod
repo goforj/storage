@@ -12,7 +12,7 @@ require (
 	github.com/goforj/storage v0.11.0
 	github.com/goforj/storage/driver/memorystorage v0.11.0
 	github.com/goforj/storage/storagecore v0.11.0
-	github.com/johannesboyne/gofakes3 v1.2.0
+	github.com/johannesboyne/gofakes3 v1.3.0
 	google.golang.org/api v0.317.0
 )
 
