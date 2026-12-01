@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/binary"
 	"errors"
 	"flag"
@@ -20,7 +21,10 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/Azure/azure-sdk-for-go/sdk/storage/azblob"
+	"github.com/Azure/azure-sdk-for-go/sdk/storage/azblob/bloberror"
 	"github.com/goforj/storage"
+	"github.com/goforj/storage/driver/azureblobstorage"
 	"github.com/goforj/storage/driver/dropboxstorage"
 	"github.com/goforj/storage/driver/ftpstorage"
 	"github.com/goforj/storage/driver/gcsstorage"
@@ -30,6 +34,7 @@ import (
 	"github.com/goforj/storage/driver/redisstorage"
 	"github.com/goforj/storage/driver/s3storage"
 	"github.com/goforj/storage/driver/sftpstorage"
+	"github.com/goforj/storage/driver/smbstorage"
 	"github.com/goforj/storage/storagecore"
 )
 
@@ -42,7 +47,7 @@ const (
 	loopback            = "127.0.0.1"
 )
 
-var fixtureDrivers = []string{"local", "memory", "redis", "ftp", "sftp", "s3", "gcs", "rclone"}
+var fixtureDrivers = []string{"local", "memory", "redis", "ftp", "sftp", "s3", "gcs", "azureblob", "smb", "rclone"}
 
 // main cancels active transfers on interruption and reports failure after cleanup.
 func main() {
@@ -159,6 +164,23 @@ func configuration(ctx context.Context, name, root, token string) (storage.Drive
 			AccessKeyID: demoUser, SecretAccessKey: demoPassword, UsePathStyle: true,
 		}
 		return cfg, s3storage.PrepareBucketContext(ctx, cfg)
+	case "azureblob":
+		// Match the disposable Azurite account in compose.yaml.
+		fixtureKey := base64.StdEncoding.EncodeToString([]byte("storage-transfer-fixture"))
+		connection := "DefaultEndpointsProtocol=http;AccountName=storagetransfer;AccountKey=" +
+			fixtureKey + ";BlobEndpoint=http://" + loopback + ":10000/storagetransfer"
+		cfg := azureblobstorage.Config{Container: bucket, ConnectionString: connection}
+		client, err := azblob.NewClientFromConnectionString(cfg.ConnectionString, nil)
+		if err != nil {
+			return nil, err
+		}
+		_, err = client.CreateContainer(ctx, cfg.Container, nil)
+		if bloberror.HasCode(err, bloberror.ContainerAlreadyExists) {
+			err = nil
+		}
+		return cfg, err
+	case "smb":
+		return smbstorage.Config{Address: loopback + ":1445", Share: "storage", User: demoUser, Password: demoPassword}, nil
 	case "gcs":
 		return gcsstorage.Config{Bucket: bucket, Endpoint: "http://" + loopback + ":14443"}, nil
 	case "rclone":

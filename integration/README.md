@@ -7,6 +7,8 @@ It exists to run the same storage contract against multiple backends without sca
 ## Scope
 
 The centralized matrix currently covers:
+- `azureblob`
+- `smb`
 - `local`
 - `memory`
 - `redis`
@@ -53,6 +55,8 @@ INTEGRATION_DRIVER=local,gcs GOCACHE=/tmp/storage-gocache GOMODCACHE=/tmp/storag
 ```
 
 Accepted backend selectors today:
+- `azureblob`
+- `smb`
 - `local`
 - `memory`
 - `redis`
@@ -66,6 +70,8 @@ Accepted backend selectors today:
 ## Fixtures
 
 Current fixture model:
+- `azureblob`: Azurite via testcontainers
+- `smb`: signed SMB sessions against Samba via testcontainers
 - `local`: temp directory
 - `memory`: in-process storage
 - `redis`: Redis via testcontainers

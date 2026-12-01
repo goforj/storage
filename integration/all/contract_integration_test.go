@@ -97,6 +97,13 @@ func integrationFixtures(t *testing.T) []storageFactory {
 
 	var fixtures []storageFactory
 
+	if integrationDriverEnabled("azureblob") {
+		fixtures = append(fixtures, storageFactory{name: "azureblob", new: newAzureFixture})
+	}
+	if integrationDriverEnabled("smb") {
+		fixtures = append(fixtures, storageFactory{name: "smb", new: newSMBFixture})
+	}
+
 	if integrationDriverEnabled("local") {
 		fixtures = append(fixtures, storageFactory{
 			name: "local",

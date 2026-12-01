@@ -58,8 +58,9 @@ curl -fsS --retry 5 --retry-connrefused \
   'http://127.0.0.1:14443/storage/v1/b?project=storage-transfer'
 ```
 
-The Compose stack starts Redis, vsftpd, OpenSSH SFTP, RustFS, and a GCS
-emulator. Local, memory, and Rclone's local backend run in the Go process.
+The Compose stack starts Redis, vsftpd, OpenSSH SFTP, RustFS, a GCS emulator,
+Azurite, and Samba. Local, memory, and Rclone's local backend run in the Go
+process.
 
 ```sh
 # Smoke test with 100 MB per driver.
