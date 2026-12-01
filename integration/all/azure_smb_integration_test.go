@@ -171,6 +171,10 @@ func TestAzureBlobStreaming(t *testing.T) {
 	}); err != nil || len(keys) != 1 || keys[0] != opaque {
 		t.Fatalf("WalkObjects = %v, %v", keys, err)
 	}
+	stop := errors.New("stop object walk")
+	if err := objects.WalkObjectsContext(ctx, "raw/", func(storagecore.ObjectInfo) error { return stop }); !errors.Is(err, stop) {
+		t.Fatalf("WalkObjects callback error = %v", err)
+	}
 	if err := disk.Put("signed.txt", []byte("signed")); err != nil {
 		t.Fatal(err)
 	}
@@ -296,6 +300,7 @@ func TestDirectDriverConstructors(t *testing.T) {
 			t.Skip("SMB integration disabled")
 		}
 		cfg := smbFixtureConfig(t)
+		cfg.Prefix = ""
 		bad := cfg
 		bad.Share = "unknown-share"
 		if disk, err := smbstorage.New(bad); err == nil {
@@ -315,6 +320,15 @@ func TestDirectDriverConstructors(t *testing.T) {
 		checkDirectOperations(t, disk)
 		if err := disk.Put("prefix-is-file", nil); err != nil {
 			t.Fatal(err)
+		}
+		if err := disk.Put("prefix-is-file/nested/file", nil); !errors.Is(err, storage.ErrForbidden) {
+			t.Fatalf("Put through a file error = %v", err)
+		}
+		if err := disk.Copy("folder", "copy"); !errors.Is(err, storage.ErrForbidden) {
+			t.Fatalf("Copy directory error = %v", err)
+		}
+		if err := disk.Move("folder", "prefix-is-file/child"); !errors.Is(err, storage.ErrForbidden) {
+			t.Fatalf("Move into file path error = %v", err)
 		}
 		bad = cfg
 		bad.Prefix += "/prefix-is-file"
@@ -354,11 +368,23 @@ func checkDirectOperations(t *testing.T, disk storagecore.Storage) {
 	if err := disk.Move("folder/file", "folder/file"); err != nil {
 		t.Fatal(err)
 	}
+	if err := disk.Move("missing", "unused"); !errors.Is(err, storage.ErrNotFound) {
+		t.Fatalf("Move missing source error = %v", err)
+	}
+	if err := disk.Move("folder/file", "../outside"); !errors.Is(err, storage.ErrForbidden) {
+		t.Fatalf("Move outside disk error = %v", err)
+	}
+	if err := disk.Copy("folder", "folder"); err == nil {
+		t.Fatal("Copy accepted a directory")
+	}
 	if err := disk.Move("folder", "folder/child"); !errors.Is(err, storage.ErrForbidden) {
 		t.Fatalf("moving directory into itself error = %v", err)
 	}
 	if _, err := disk.List("folder/file"); !errors.Is(err, storage.ErrForbidden) {
 		t.Fatalf("List on file error = %v", err)
+	}
+	if _, err := disk.List("missing"); !errors.Is(err, storage.ErrNotFound) {
+		t.Fatalf("List missing directory error = %v", err)
 	}
 	if entries, err := disk.List(""); err != nil || len(entries) != 1 || entries[0].Path != "folder" {
 		t.Fatalf("List root = %v, %v", entries, err)
@@ -378,6 +404,21 @@ func checkDirectOperations(t *testing.T, disk storagecore.Storage) {
 		if err := disk.Walk(path, func(storagecore.Entry) error { return stop }); !errors.Is(err, stop) {
 			t.Fatalf("Walk(%q) callback error = %v", path, err)
 		}
+	}
+	// Cancel after the first entry while more entries remain in the directory.
+	if err := disk.Put("folder/other", nil); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	calls := 0
+	err := disk.(storagecore.ContextStorage).WalkContext(ctx, "folder", func(storagecore.Entry) error {
+		calls++
+		cancel()
+		return nil
+	})
+	if !errors.Is(err, context.Canceled) || calls != 1 {
+		t.Fatalf("canceled walk made %d callbacks and returned %v", calls, err)
 	}
 	if got, err := disk.Get("folder/file"); err != nil || string(got) != "original" {
 		t.Fatalf("Get file = %q, %v", got, err)

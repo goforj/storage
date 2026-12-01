@@ -109,3 +109,20 @@ func TestDefaultContextValidatesPaths(t *testing.T) {
 		t.Fatalf("alternate data stream path = %v", err)
 	}
 }
+
+// TestConnectionRefused reports transport errors when no SMB server is listening.
+func TestConnectionRefused(t *testing.T) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr := listener.Addr().String()
+	if err := listener.Close(); err != nil {
+		t.Fatal(err)
+	}
+	_, err = New(Config{Address: addr, Share: "backups", User: "storage", Password: "example"})
+	var op *net.OpError
+	if !errors.As(err, &op) || op.Op != "dial" {
+		t.Fatalf("New error = %v", err)
+	}
+}

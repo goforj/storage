@@ -224,3 +224,61 @@ func TestObjectStreamingValidation(t *testing.T) {
 		}
 	}
 }
+
+// TestPermissionErrors checks that failed metadata and listing requests remain distinguishable from missing blobs.
+func TestPermissionErrors(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodHead && strings.HasSuffix(r.URL.Path, "/unlisted") {
+			w.Header().Set("x-ms-error-code", "BlobNotFound")
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		w.Header().Set("x-ms-error-code", "AuthorizationPermissionMismatch")
+		w.WriteHeader(http.StatusForbidden)
+	}))
+	defer server.Close()
+	disk, err := New(Config{Container: "backups", ConnectionString: "BlobEndpoint=" + server.URL + ";SharedAccessSignature=example"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	objects, err := storagecore.Objects(disk)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, check := range []func() error{
+		func() error { _, err := disk.Stat("hidden"); return err },
+		func() error { _, err := disk.Stat("unlisted"); return err },
+		func() error { return disk.MakeDir("hidden") },
+		func() error { return disk.Walk("", func(storagecore.Entry) error { return nil }) },
+		func() error {
+			return objects.WalkObjectsContext(context.Background(), "", func(storagecore.ObjectInfo) error { return nil })
+		},
+	} {
+		if err := check(); !errors.Is(err, storagecore.ErrForbidden) {
+			t.Fatalf("permission failure returned %v", err)
+		}
+	}
+}
+
+// TestListRejectsNonportableNames detects object keys that cannot round-trip through Storage paths.
+func TestListRejectsNonportableNames(t *testing.T) {
+	for _, listing := range []string{
+		`<BlobPrefix><Name>scope/./</Name></BlobPrefix>`,
+		`<Blob><Name>scope/../../outside</Name><Properties><Content-Length>3</Content-Length></Properties></Blob>`,
+	} {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/xml")
+			_, _ = io.WriteString(w, "<EnumerationResults><Blobs>"+listing+"</Blobs></EnumerationResults>")
+		}))
+		t.Cleanup(server.Close)
+		disk, err := New(Config{
+			Container: "backups", Prefix: "scope", ConnectionString: "BlobEndpoint=" + server.URL + ";SharedAccessSignature=example",
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := disk.List(""); !errors.Is(err, storagecore.ErrUnsupported) {
+			t.Fatalf("nonportable name returned %v", err)
+		}
+	}
+}
