@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -247,7 +248,11 @@ func integrationFixtures(t *testing.T) []storageFactory {
 				t.Helper()
 				ctx := context.Background()
 				container, endpoint := startRustFSContainer(t, ctx)
-				if err := storagetest.EnsureS3Bucket(ctx, endpoint, "us-east-1", "storage-test", "storage-test-password", "storage-itest"); err != nil {
+				ready, cancel := context.WithTimeout(ctx, 35*time.Second)
+				defer cancel()
+				if err := waitForRustFSBucket(ready, func(ctx context.Context) error {
+					return storagetest.EnsureS3Bucket(ctx, endpoint, "us-east-1", "storage-test", "storage-test-password", "storage-itest")
+				}); err != nil {
 					shutdownContainer(t, container)
 					t.Fatalf("create RustFS bucket: %v", err)
 				}
@@ -344,6 +349,24 @@ func containsPath(paths []string, want string) bool {
 		}
 	}
 	return false
+}
+
+// waitForRustFSBucket retries temporary readiness failures after the HTTP health endpoint comes up.
+func waitForRustFSBucket(ctx context.Context, ensure func(context.Context) error) error {
+	ticker := time.NewTicker(250 * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		err := ensure(ctx)
+		var response interface{ HTTPStatusCode() int }
+		if !errors.As(err, &response) || response.HTTPStatusCode() != http.StatusServiceUnavailable {
+			return err
+		}
+		select {
+		case <-ctx.Done():
+			return errors.Join(err, ctx.Err())
+		case <-ticker.C:
+		}
+	}
 }
 
 // startRustFSContainer provides an isolated S3-compatible endpoint for the shared contract suite.
