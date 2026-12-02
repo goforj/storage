@@ -8,6 +8,9 @@ It exists to run the same storage contract against multiple backends without sca
 
 The centralized matrix currently covers:
 - `azureblob`
+- `googledrive`
+- `onedrive`
+- `webdav`
 - `smb`
 - `local`
 - `memory`
@@ -56,6 +59,9 @@ INTEGRATION_DRIVER=local,gcs GOCACHE=/tmp/storage-gocache GOMODCACHE=/tmp/storag
 
 Accepted backend selectors today:
 - `azureblob`
+- `googledrive`
+- `onedrive`
+- `webdav`
 - `smb`
 - `local`
 - `memory`
@@ -71,6 +77,9 @@ Accepted backend selectors today:
 
 Current fixture model:
 - `azureblob`: Azurite via testcontainers
+- `googledrive`: stateful Drive HTTP fixture for parent queries, media, copy, move, and trash
+- `onedrive`: stateful Microsoft Graph HTTP fixture scoped to a document library
+- `webdav`: filesystem-backed Go WebDAV server with basic authentication
 - `smb`: signed SMB sessions against Samba via testcontainers
 - `local`: temp directory
 - `memory`: in-process storage
@@ -82,6 +91,18 @@ Current fixture model:
 - `rclone_local`: in-memory rendered rclone local remote over a temp directory
 
 Dropbox is exercised with SDK fakes. The Rclone driver also tests a representative fake S3 endpoint in its own module.
+
+### WebDAV server override
+
+To run the same WebDAV contract against Nextcloud or another instance, provide
+`STORAGE_TEST_WEBDAV_URL`, `STORAGE_TEST_WEBDAV_USER`, and
+`STORAGE_TEST_WEBDAV_PASSWORD`, then select `INTEGRATION_DRIVER=webdav`.
+Use a disposable collection. The suite creates, overwrites, moves, and deletes
+test files inside it. The shared contract also passes against Nextcloud 35.0.1.
+
+The Google Drive and Graph fixtures exercise request and response behavior.
+Live tests are needed to verify OAuth setup, tenant permissions, and provider
+behavior outside the covered endpoints.
 
 ## Adding a backend
 

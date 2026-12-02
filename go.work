@@ -7,13 +7,16 @@ use (
 	./driver/dropboxstorage
 	./driver/ftpstorage
 	./driver/gcsstorage
+	./driver/googledrivestorage
 	./driver/localstorage
 	./driver/memorystorage
+	./driver/onedrivestorage
 	./driver/rclonestorage
 	./driver/redisstorage
 	./driver/s3storage
 	./driver/sftpstorage
 	./driver/smbstorage
+	./driver/webdavstorage
 	./examples
 	./integration
 	./storagecore

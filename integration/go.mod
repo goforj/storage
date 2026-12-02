@@ -9,13 +9,16 @@ require (
 	github.com/goforj/storage/driver/azureblobstorage v0.11.1
 	github.com/goforj/storage/driver/ftpstorage v0.11.1
 	github.com/goforj/storage/driver/gcsstorage v0.11.1
+	github.com/goforj/storage/driver/googledrivestorage v0.11.1
 	github.com/goforj/storage/driver/localstorage v0.11.1
 	github.com/goforj/storage/driver/memorystorage v0.11.1
+	github.com/goforj/storage/driver/onedrivestorage v0.11.1
 	github.com/goforj/storage/driver/rclonestorage v0.11.1
 	github.com/goforj/storage/driver/redisstorage v0.11.1
 	github.com/goforj/storage/driver/s3storage v0.11.1
 	github.com/goforj/storage/driver/sftpstorage v0.11.1
 	github.com/goforj/storage/driver/smbstorage v0.11.1
+	github.com/goforj/storage/driver/webdavstorage v0.11.1
 	github.com/goforj/storage/storagecore v0.11.1
 	github.com/goforj/storage/storagetest v0.11.1
 	github.com/goftp/server v0.0.0-20200708154336-f64f7c2d8a42
@@ -48,6 +51,9 @@ replace github.com/goforj/storage/driver/s3storage => ../driver/s3storage
 replace github.com/goforj/storage/driver/sftpstorage => ../driver/sftpstorage
 
 replace github.com/goforj/storage/driver/smbstorage => ../driver/smbstorage
+replace github.com/goforj/storage/driver/googledrivestorage => ../driver/googledrivestorage
+replace github.com/goforj/storage/driver/onedrivestorage => ../driver/onedrivestorage
+replace github.com/goforj/storage/driver/webdavstorage => ../driver/webdavstorage
 
 require (
 	cel.dev/expr v0.25.3 // indirect
@@ -282,7 +288,7 @@ require (
 	go.yaml.in/yaml/v3 v3.0.5 // indirect
 	golang.org/x/exp v0.0.0-20260813180055-c1d0aacb2297 // indirect
 	golang.org/x/image v0.47.0 // indirect
-	golang.org/x/net v0.63.0 // indirect
+	golang.org/x/net v0.63.0
 	golang.org/x/oauth2 v0.38.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/sys v0.50.0 // indirect
