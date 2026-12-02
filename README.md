@@ -260,7 +260,8 @@ to each call.
 - **Azure Blob** uses an existing container. Set `AccountURL` to use the
   Azure Identity credential chain or `ConnectionString` for account-key
   authentication and Azurite. `URL` requires a connection string with an
-  account key. See [Azure Blob configuration](#azureblobstorage-config).
+  account key. Streaming uploads support up to 3.05 TiB per blob with bounded
+  buffers. See [Azure Blob configuration](#azureblobstorage-config).
 - **SMB** connects to a share over SMB 2 or 3 using NTLM credentials and
   requires signing. Close the disk at shutdown. Restrict access with the
   server's share and filesystem permissions. Configure the server to enforce

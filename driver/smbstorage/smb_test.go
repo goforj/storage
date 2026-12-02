@@ -2,7 +2,10 @@ package smbstorage
 
 import (
 	"context"
+	"encoding/binary"
 	"errors"
+	"fmt"
+	"io"
 	"io/fs"
 	"net"
 	"testing"
@@ -82,13 +85,55 @@ func TestSetupFailureClosesTransport(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer listener.Close()
-	done := make(chan struct{})
+	deadline := time.Now().Add(5 * time.Second)
+	if err := listener.(*net.TCPListener).SetDeadline(deadline); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
 	go func() {
-		defer close(done)
 		conn, err := listener.Accept()
-		if err == nil {
-			conn.Close()
+		if err != nil {
+			done <- err
+			return
 		}
+		defer conn.Close()
+		if err := conn.SetDeadline(deadline); err != nil {
+			done <- err
+			return
+		}
+		var header [4]byte
+		if _, err := io.ReadFull(conn, header[:]); err != nil {
+			done <- err
+			return
+		}
+		size := binary.BigEndian.Uint32(header[:])
+		if size < 64 {
+			done <- fmt.Errorf("negotiate request size = %d; want at least 64", size)
+			return
+		}
+		var packet [64]byte
+		if _, err := io.ReadFull(conn, packet[:]); err != nil {
+			done <- err
+			return
+		}
+		if _, err := io.CopyN(io.Discard, conn, int64(size)-64); err != nil {
+			done <- err
+			return
+		}
+		// Preserve the message ID in a valid response header but omit the negotiation body.
+		binary.LittleEndian.PutUint32(packet[16:20], 1)
+		binary.BigEndian.PutUint32(header[:], uint32(len(packet)))
+		if _, err := conn.Write(append(header[:], packet[:]...)); err != nil {
+			done <- err
+			return
+		}
+		var extra [1]byte
+		n, err := conn.Read(extra[:])
+		if n != 0 || !errors.Is(err, io.EOF) {
+			done <- fmt.Errorf("client transport after failed negotiation: read %d bytes, error %v; want EOF", n, err)
+			return
+		}
+		done <- nil
 	}()
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
@@ -96,7 +141,9 @@ func TestSetupFailureClosesTransport(t *testing.T) {
 	if err == nil || ctx.Err() != nil {
 		t.Fatalf("setup error = %v, context = %v", err, ctx.Err())
 	}
-	<-done
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
 }
 
 // TestDefaultContextValidatesPaths exercises the nil-context route without a server.
