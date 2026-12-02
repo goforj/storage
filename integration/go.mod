@@ -3,8 +3,10 @@ module github.com/goforj/storage/integration
 go 1.26.0
 
 require (
+	github.com/Azure/azure-sdk-for-go/sdk/storage/azblob v1.8.2
 	github.com/fsouza/fake-gcs-server v1.56.1
 	github.com/goforj/storage v0.11.1
+	github.com/goforj/storage/driver/azureblobstorage v0.11.1
 	github.com/goforj/storage/driver/ftpstorage v0.11.1
 	github.com/goforj/storage/driver/gcsstorage v0.11.1
 	github.com/goforj/storage/driver/localstorage v0.11.1
@@ -13,6 +15,8 @@ require (
 	github.com/goforj/storage/driver/redisstorage v0.11.1
 	github.com/goforj/storage/driver/s3storage v0.11.1
 	github.com/goforj/storage/driver/sftpstorage v0.11.1
+	github.com/goforj/storage/driver/smbstorage v0.11.1
+	github.com/goforj/storage/storagecore v0.11.1
 	github.com/goforj/storage/storagetest v0.11.1
 	github.com/goftp/server v0.0.0-20200708154336-f64f7c2d8a42
 	github.com/testcontainers/testcontainers-go v0.45.0
@@ -24,6 +28,8 @@ replace github.com/goforj/storage/storagetest => ../storagetest
 replace github.com/goforj/storage => ./..
 
 replace github.com/goforj/storage/storagecore => ../storagecore
+
+replace github.com/goforj/storage/driver/azureblobstorage => ../driver/azureblobstorage
 
 replace github.com/goforj/storage/driver/ftpstorage => ../driver/ftpstorage
 
@@ -41,6 +47,8 @@ replace github.com/goforj/storage/driver/s3storage => ../driver/s3storage
 
 replace github.com/goforj/storage/driver/sftpstorage => ../driver/sftpstorage
 
+replace github.com/goforj/storage/driver/smbstorage => ../driver/smbstorage
+
 require (
 	cel.dev/expr v0.25.3 // indirect
 	cloud.google.com/go v0.123.0 // indirect
@@ -55,7 +63,6 @@ require (
 	github.com/Azure/azure-sdk-for-go/sdk/azcore v1.23.3 // indirect
 	github.com/Azure/azure-sdk-for-go/sdk/azidentity v1.15.0 // indirect
 	github.com/Azure/azure-sdk-for-go/sdk/internal v1.13.0 // indirect
-	github.com/Azure/azure-sdk-for-go/sdk/storage/azblob v1.8.2 // indirect
 	github.com/Azure/azure-sdk-for-go/sdk/storage/azfile v1.7.1 // indirect
 	github.com/Azure/azure-sdk-for-go/sdk/storage/internal v0.1.0 // indirect
 	github.com/Azure/go-ansiterm v0.0.0-20261006220739-8c912ac31dd4 // indirect
@@ -155,7 +162,6 @@ require (
 	github.com/go-resty/resty/v2 v2.17.2 // indirect
 	github.com/go-viper/mapstructure/v2 v2.5.0 // indirect
 	github.com/goccy/go-json v0.10.6 // indirect
-	github.com/goforj/storage/storagecore v0.11.1 // indirect
 	github.com/gofrs/flock v0.13.1 // indirect
 	github.com/gogo/protobuf v1.3.2 // indirect
 	github.com/golang-jwt/jwt/v5 v5.3.1 // indirect

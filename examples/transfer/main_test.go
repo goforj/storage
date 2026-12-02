@@ -22,6 +22,7 @@ func TestSelectDrivers(t *testing.T) {
 		{selection: "all", token: true, want: fixtureDrivers},
 		{selection: "local, memory", want: []string{"local", "memory"}},
 		{selection: "local-buffered", want: []string{"local-buffered"}},
+		{selection: "azureblob,smb", want: []string{"azureblob", "smb"}},
 		{selection: "dropbox", token: true, want: []string{"dropbox"}},
 		{selection: "dropbox", message: "requires STORAGE_TRANSFER_DROPBOX_TOKEN"},
 		{selection: "unknown", message: "unknown driver"},

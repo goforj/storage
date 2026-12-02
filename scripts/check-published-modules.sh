@@ -5,6 +5,7 @@ published_modules=(
   "."
   "storagecore"
   "storagetest"
+  "driver/azureblobstorage"
   "driver/dropboxstorage"
   "driver/ftpstorage"
   "driver/gcsstorage"
@@ -14,6 +15,7 @@ published_modules=(
   "driver/redisstorage"
   "driver/s3storage"
   "driver/sftpstorage"
+  "driver/smbstorage"
 )
 
 status=0

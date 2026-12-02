@@ -37,3 +37,22 @@ services:
     command: ["-scheme", "http", "-backend", "filesystem", "-external-url", "http://127.0.0.1:14443", "-public-host", "127.0.0.1:14443"]
     ports:
       - "127.0.0.1:14443:4443"
+
+  azureblob:
+    image: mcr.microsoft.com/azure-storage/azurite:3.35.0@sha256:647c63a91102a9d8e8000aab803436e1fc85fbb285e7ce830a82ee5d6661cf37
+    command: ["azurite-blob", "--blobHost", "0.0.0.0", "--skipApiVersionCheck", "--disableTelemetry"]
+    ports:
+      - "127.0.0.1:10000:10000"
+    environment:
+      AZURITE_ACCOUNTS: "storagetransfer:c3RvcmFnZS10cmFuc2Zlci1maXh0dXJl"
+
+  smb:
+    image: ghcr.io/dockur/samba:4.23.10@sha256:2a0452a12b7a244a22f18d0f233101bb8d4952b5500ae263905e3b9dad3bf2ae
+    healthcheck:
+      interval: 2s
+    ports:
+      - "127.0.0.1:1445:445"
+    environment:
+      NAME: storage
+      USER: storage
+      PASS: storage-transfer

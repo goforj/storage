@@ -3,7 +3,9 @@ module github.com/goforj/storage/examples
 go 1.26.0
 
 require (
+	github.com/Azure/azure-sdk-for-go/sdk/storage/azblob v1.8.2
 	github.com/goforj/storage v0.11.1
+	github.com/goforj/storage/driver/azureblobstorage v0.11.1
 	github.com/goforj/storage/driver/dropboxstorage v0.11.1
 	github.com/goforj/storage/driver/ftpstorage v0.11.1
 	github.com/goforj/storage/driver/gcsstorage v0.11.1
@@ -13,12 +15,15 @@ require (
 	github.com/goforj/storage/driver/redisstorage v0.11.1
 	github.com/goforj/storage/driver/s3storage v0.11.1
 	github.com/goforj/storage/driver/sftpstorage v0.11.1
+	github.com/goforj/storage/driver/smbstorage v0.11.1
 	github.com/goforj/storage/storagecore v0.11.1
 )
 
 replace github.com/goforj/storage => ./..
 
 replace github.com/goforj/storage/storagecore => ../storagecore
+
+replace github.com/goforj/storage/driver/azureblobstorage => ../driver/azureblobstorage
 
 replace github.com/goforj/storage/driver/dropboxstorage => ../driver/dropboxstorage
 
@@ -38,6 +43,8 @@ replace github.com/goforj/storage/driver/s3storage => ../driver/s3storage
 
 replace github.com/goforj/storage/driver/sftpstorage => ../driver/sftpstorage
 
+replace github.com/goforj/storage/driver/smbstorage => ../driver/smbstorage
+
 require (
 	cel.dev/expr v0.25.3 // indirect
 	cloud.google.com/go v0.123.0 // indirect
@@ -50,7 +57,6 @@ require (
 	github.com/Azure/azure-sdk-for-go/sdk/azcore v1.23.3 // indirect
 	github.com/Azure/azure-sdk-for-go/sdk/azidentity v1.15.0 // indirect
 	github.com/Azure/azure-sdk-for-go/sdk/internal v1.13.0 // indirect
-	github.com/Azure/azure-sdk-for-go/sdk/storage/azblob v1.8.2 // indirect
 	github.com/Azure/azure-sdk-for-go/sdk/storage/azfile v1.7.1 // indirect
 	github.com/Azure/azure-sdk-for-go/sdk/storage/internal v0.1.0 // indirect
 	github.com/Azure/go-ntlmssp v0.1.1 // indirect

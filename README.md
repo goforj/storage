@@ -120,6 +120,8 @@ minimum Go version.
 | <a href="https://pkg.go.dev/github.com/goforj/storage/driver/sftpstorage"><img src="https://img.shields.io/badge/sftp-1F6FEB?logo=gnu-bash&logoColor=white" alt="sftp"></a> | File transfers over SSH |
 | <a href="https://pkg.go.dev/github.com/goforj/storage/driver/s3storage"><img src="https://img.shields.io/badge/s3-569A31?logo=files&logoColor=white" alt="s3"></a> | Amazon S3 and compatible stores such as RustFS |
 | <a href="https://pkg.go.dev/github.com/goforj/storage/driver/gcsstorage"><img src="https://img.shields.io/badge/gcs-4285F4?logo=googlecloud&logoColor=white" alt="gcs"></a> | Google Cloud Storage buckets |
+| <a href="https://pkg.go.dev/github.com/goforj/storage/driver/azureblobstorage"><img src="https://img.shields.io/badge/azureblob-0078D4?logo=files&logoColor=white" alt="azureblob"></a> | Azure Blob Storage containers |
+| <a href="https://pkg.go.dev/github.com/goforj/storage/driver/smbstorage"><img src="https://img.shields.io/badge/smb-2563EB?logo=files&logoColor=white" alt="smb"></a> | Direct connections to Windows and NAS file shares |
 | <a href="https://pkg.go.dev/github.com/goforj/storage/driver/dropboxstorage"><img src="https://img.shields.io/badge/dropbox-0061FF?logo=dropbox&logoColor=white" alt="dropbox"></a> | Dropbox files and temporary access links |
 | <a href="https://pkg.go.dev/github.com/goforj/storage/driver/rclonestorage"><img src="https://img.shields.io/badge/rclone-5A45FF?logo=rclone&logoColor=white" alt="rclone"></a> | Any [Rclone remote](https://rclone.org/overview/), subject to its capabilities |
 
@@ -136,6 +138,8 @@ minimum Go version.
 | <img src="https://img.shields.io/badge/sftp-1F6FEB?logo=gnu-bash&logoColor=white" alt="sftp"> | Byte slices | Streamed, atomic replace | POSIX rename |
 | <img src="https://img.shields.io/badge/s3-569A31?logo=files&logoColor=white" alt="s3"> | Byte slices or `storage.Objects` streams | Server-side, preserves metadata | Copy, then ETag-checked delete |
 | <img src="https://img.shields.io/badge/gcs-4285F4?logo=googlecloud&logoColor=white" alt="gcs"> | Byte slices | Server-side, preserves metadata | Copy, then generation-checked delete |
+| <img src="https://img.shields.io/badge/azureblob-0078D4?logo=files&logoColor=white" alt="azureblob"> | Byte slices or `storage.Objects` streams | Streamed, preserves portable metadata | Copy, then ETag-checked delete |
+| <img src="https://img.shields.io/badge/smb-2563EB?logo=files&logoColor=white" alt="smb"> | Byte slices | Streamed, staged replacement | Server rename |
 | <img src="https://img.shields.io/badge/dropbox-0061FF?logo=dropbox&logoColor=white" alt="dropbox"> | Byte slices | Buffered download and upload | Provider move |
 | <img src="https://img.shields.io/badge/rclone-5A45FF?logo=rclone&logoColor=white" alt="rclone"> | Byte slices | Provider-native or streamed | Copy, then delete |
 
@@ -153,6 +157,8 @@ minimum Go version.
 | <img src="https://img.shields.io/badge/sftp-1F6FEB?logo=gnu-bash&logoColor=white" alt="sftp"> | Server directories | Empty only | POSIX rename | Unsupported | SFTP container with host-key verification |
 | <img src="https://img.shields.io/badge/s3-569A31?logo=files&logoColor=white" alt="s3"> | Prefixes and markers | Empty marker only | Copy, then ETag-checked delete | Signed GET, 15 min | RustFS and SDK fixtures |
 | <img src="https://img.shields.io/badge/gcs-4285F4?logo=googlecloud&logoColor=white" alt="gcs"> | Prefixes and markers | Empty marker only | Copy, then generation-checked delete | Signed GET, 15 min on GCS | GCS emulator |
+| <img src="https://img.shields.io/badge/azureblob-0078D4?logo=files&logoColor=white" alt="azureblob"> | Prefixes and markers | Empty marker only | Copy, then ETag-checked delete | Read SAS, 15 min with account key | Azurite |
+| <img src="https://img.shields.io/badge/smb-2563EB?logo=files&logoColor=white" alt="smb"> | Share directories | Empty only | Server rename | Unsupported | Samba |
 | <img src="https://img.shields.io/badge/dropbox-0061FF?logo=dropbox&logoColor=white" alt="dropbox"> | Provider folders | Unsupported | Provider move | Temporary file link | SDK fakes |
 | <img src="https://img.shields.io/badge/rclone-5A45FF?logo=rclone&logoColor=white" alt="rclone"> | Remote-dependent | Empty only, remote-dependent | Copy, then content-checked delete | Remote-dependent | Local contract and fake S3 tests |
 
@@ -201,7 +207,7 @@ go get github.com/goforj/storage github.com/goforj/storage/driver/s3storage
 | Modules | Minimum Go version |
 | --- | --- |
 | Root, storagecore, FTP, memory, and S3 | 1.24.4 |
-| Local storage | 1.25.0 |
+| Azure Blob, local storage, and SMB | 1.25.0 |
 | Dropbox, GCS, Rclone, Redis, SFTP, storagetest, examples, integration, and benchmarks | 1.26.0 |
 
 ## Usage
@@ -234,7 +240,7 @@ it later, so a crash can lose a write that already returned successfully.
 
 ### Streaming objects
 
-Get the S3 streaming API with [`storage.Objects(disk)`](#objects). Pass a context
+Get the S3 or Azure Blob streaming API with [`storage.Objects(disk)`](#objects). Pass a context
 to each call.
 
 - **Download** with `OpenObjectContext`. Close the returned reader.
@@ -252,6 +258,18 @@ to each call.
 - **Driver support** is listed in the [capability matrix](#capability-matrix). Unsupported drivers return `storage.ErrUnsupported`. For a direct driver handle, call `storagecore.Objects(disk)`.
 
 </details>
+
+### Azure Blob and SMB
+
+- **Azure Blob** uses an existing container. Set `AccountURL` to use the
+  Azure Identity credential chain or `ConnectionString` for account-key
+  authentication and Azurite. `URL` requires a connection string with an
+  account key. Streaming uploads support up to 3.05 TiB per blob with bounded
+  buffers. See [Azure Blob configuration](#azureblobstorage-config).
+- **SMB** connects to a share over SMB 2 or 3 using NTLM credentials and
+  requires signing. Close the disk at shutdown. Restrict access with the
+  server's share and filesystem permissions. Configure the server to enforce
+  encryption if your network requires it. See [SMB configuration](#smbstorage-config).
 
 ### Rclone
 
@@ -334,8 +352,8 @@ The API section below is autogenerated; do not edit between the markers.
 | **Construction** | [Build](#build) · [DriverConfig](#driverconfig) · [DriverFactory](#driverfactory) · [ResolvedConfig](#resolvedconfig) · [s3storage.PrepareBucketContext](#s3storage-preparebucketcontext) |
 | **Context** | [BuildContext](#buildcontext) · [CountFilesContext](#countfilescontext) |
 | **Core** | [CountFiles](#countfiles) · [DiskName](#diskname) · [Entry](#entry) · [ListPageResult](#listpageresult) · [PagedStorage](#pagedstorage) · [PagedStorage.ListPage](#pagedstorage-listpage) · [PaginateEntries](#paginateentries) · [Storage](#storage) · [Storage.Copy](#storage-copy) · [Storage.Delete](#storage-delete) · [Storage.Exists](#storage-exists) · [Storage.Get](#storage-get) · [Storage.List](#storage-list) · [Storage.MakeDir](#storage-makedir) · [Storage.Move](#storage-move) · [Storage.Put](#storage-put) · [Storage.Stat](#storage-stat) · [Storage.URL](#storage-url) · [Storage.Walk](#storage-walk) · [Storage.WithContext](#storage-withcontext) |
-| **Driver Config** | [Config.DriverName](#config-drivername) · [Config.ResolvedConfig](#config-resolvedconfig) · [dropboxstorage.Config](#dropboxstorage-config) · [ftpstorage.Config](#ftpstorage-config) · [gcsstorage.Config](#gcsstorage-config) · [localstorage.Config](#localstorage-config) · [memorystorage.Config](#memorystorage-config) · [rclonestorage.Config](#rclonestorage-config) · [redisstorage.Config](#redisstorage-config) · [s3storage.Config](#s3storage-config) · [sftpstorage.Config](#sftpstorage-config) |
-| **Driver Constructors** | [dropboxstorage.New](#dropboxstorage-new) · [ftpstorage.New](#ftpstorage-new) · [gcsstorage.New](#gcsstorage-new) · [localstorage.New](#localstorage-new) · [memorystorage.New](#memorystorage-new) · [rclonestorage.New](#rclonestorage-new) · [redisstorage.New](#redisstorage-new) · [s3storage.New](#s3storage-new) · [sftpstorage.New](#sftpstorage-new) |
+| **Driver Config** | [Config.DriverName](#config-drivername) · [Config.ResolvedConfig](#config-resolvedconfig) · [azureblobstorage.Config](#azureblobstorage-config) · [dropboxstorage.Config](#dropboxstorage-config) · [ftpstorage.Config](#ftpstorage-config) · [gcsstorage.Config](#gcsstorage-config) · [localstorage.Config](#localstorage-config) · [memorystorage.Config](#memorystorage-config) · [rclonestorage.Config](#rclonestorage-config) · [redisstorage.Config](#redisstorage-config) · [s3storage.Config](#s3storage-config) · [sftpstorage.Config](#sftpstorage-config) · [smbstorage.Config](#smbstorage-config) |
+| **Driver Constructors** | [azureblobstorage.New](#azureblobstorage-new) · [dropboxstorage.New](#dropboxstorage-new) · [ftpstorage.New](#ftpstorage-new) · [gcsstorage.New](#gcsstorage-new) · [localstorage.New](#localstorage-new) · [memorystorage.New](#memorystorage-new) · [rclonestorage.New](#rclonestorage-new) · [redisstorage.New](#redisstorage-new) · [s3storage.New](#s3storage-new) · [sftpstorage.New](#sftpstorage-new) · [smbstorage.New](#smbstorage-new) |
 | **Manager** | [Config](#config) · [Manager](#manager) · [Manager.Close](#manager-close) · [Manager.Default](#manager-default) · [Manager.Disk](#manager-disk) · [New](#new) · [RegisterDriver](#registerdriver) |
 | **Paths** | [JoinPrefix](#joinprefix) · [NormalizePath](#normalizepath) |
 | **Streaming** | [Objects](#objects) |
@@ -932,7 +950,23 @@ fmt.Println(string(data))
 
 ### <a id="config-drivername"></a>Config.DriverName
 
-DriverName returns the registry name for local storage.
+DriverName identifies Azure Blob Storage in the registry.
+
+_Example: identify the driver_
+
+```go
+fmt.Println((azureblobstorage.Config{}).DriverName())
+// Output: azureblob
+```
+
+_Example: identify the driver_
+
+```go
+fmt.Println((smbstorage.Config{}).DriverName())
+// Output: smb
+```
+
+_Example: identify a local driver config_
 
 ```go
 cfg := localstorage.Config{Root: "./data"}
@@ -942,13 +976,44 @@ fmt.Println(cfg.DriverName())
 
 ### <a id="config-resolvedconfig"></a>Config.ResolvedConfig
 
-ResolvedConfig translates Config into the shared driver boundary.
+ResolvedConfig carries Azure Blob settings to registry-based construction.
+
+_Example: inspect the disk prefix_
+
+```go
+cfg := azureblobstorage.Config{Prefix: "backups"}
+fmt.Println(cfg.ResolvedConfig().Prefix)
+// Output: backups
+```
+
+_Example: inspect the disk prefix_
+
+```go
+cfg := smbstorage.Config{Prefix: "backups"}
+fmt.Println(cfg.ResolvedConfig().Prefix)
+// Output: backups
+```
+
+_Example: inspect the resolved fields of a local config_
 
 ```go
 cfg := localstorage.Config{Root: "./data", Prefix: "uploads"}
 resolved := cfg.ResolvedConfig()
 fmt.Println(resolved.Driver, resolved.Remote, resolved.Prefix)
 // Output: local ./data uploads
+```
+
+### <a id="azureblobstorage-config"></a>azureblobstorage.Config
+
+Config selects a container and either an Entra-authenticated account URL or
+a connection string. The container must already exist.
+
+```go
+cfg := azureblobstorage.Config{
+	AccountURL: "https://example.blob.core.windows.net",
+	Container:  "backups",
+	Prefix:     "nightly",
+}
 ```
 
 ### <a id="dropboxstorage-config"></a>dropboxstorage.Config
@@ -1170,7 +1235,36 @@ cfg := sftpstorage.Config{
 }
 ```
 
+### <a id="smbstorage-config"></a>smbstorage.Config
+
+Config defines an authenticated SMB disk rooted at a share.
+
+```go
+cfg := smbstorage.Config{
+	Address:  "fileserver.example.com",
+	Share:    "backups",
+	User:     "storage",
+	Password: os.Getenv("SMB_PASSWORD"),
+	Domain:   "EXAMPLE",
+	Prefix:   "nightly",
+}
+```
+
 ## Driver Constructors
+
+### <a id="azureblobstorage-new"></a>azureblobstorage.New
+
+New prepares a client without contacting Azure or creating a container.
+
+```go
+disk, err := azureblobstorage.New(azureblobstorage.Config{
+	Container:       "backups",
+	ConnectionString: os.Getenv("AZURE_STORAGE_CONNECTION_STRING"),
+})
+if err != nil {
+	log.Fatal(err)
+}
+```
 
 ### <a id="dropboxstorage-new"></a>dropboxstorage.New
 
@@ -1284,6 +1378,23 @@ fs, _ := sftpstorage.New(sftpstorage.Config{
 	User:     "demo",
 	Password: "secret",
 })
+```
+
+### <a id="smbstorage-new"></a>smbstorage.New
+
+New opens a signed SMB session. Close the returned disk when it is no longer needed.
+
+```go
+disk, err := smbstorage.New(smbstorage.Config{
+	Address:  "fileserver.example.com",
+	Share:    "backups",
+	User:     "storage",
+	Password: os.Getenv("SMB_PASSWORD"),
+})
+if err != nil {
+	log.Fatal(err)
+}
+defer disk.(io.Closer).Close()
 ```
 
 ## Manager

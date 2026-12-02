@@ -128,6 +128,16 @@ type ResolvedConfig struct {
 	GCSCredentialsJSON string
 	GCSEndpoint        string
 
+	AzureBlobAccountURL       string
+	AzureBlobContainer        string
+	AzureBlobConnectionString string
+
+	SMBAddress  string
+	SMBShare    string
+	SMBUser     string
+	SMBPassword string
+	SMBDomain   string
+
 	RedisAddr     string
 	RedisUsername string
 	RedisPassword string

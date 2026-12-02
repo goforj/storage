@@ -92,6 +92,8 @@ func parseFuncs(root string) ([]*FuncDoc, error) {
 		return nil, err
 	}
 	for _, rel := range []string{
+		"driver/azureblobstorage",
+		"driver/smbstorage",
 		"driver/localstorage",
 		"driver/memorystorage",
 		"driver/redisstorage",

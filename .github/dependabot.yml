@@ -46,7 +46,10 @@ updates:
         versions: [">=0.43.0"]
   # These modules retain Go 1.25.0.
   - package-ecosystem: gomod
-    directory: /driver/localstorage
+    directories:
+      - /driver/azureblobstorage
+      - /driver/localstorage
+      - /driver/smbstorage
     schedule:
       interval: monthly
     cooldown:
@@ -60,6 +63,8 @@ updates:
         patterns: ["*"]
         update-types: [minor, patch]
     ignore:
+      - dependency-name: golang.org/x/crypto
+        versions: [">=0.56.0"]
       - dependency-name: golang.org/x/sys
         versions: [">=0.48.0"] # Requires Go 1.26.
   # These modules retain Go 1.26.0.

@@ -49,6 +49,8 @@ func run() error {
 		return err
 	}
 	for _, rel := range []string{
+		"driver/azureblobstorage",
+		"driver/smbstorage",
 		"driver/localstorage",
 		"driver/memorystorage",
 		"driver/redisstorage",
@@ -490,6 +492,7 @@ func writeExampleMain(base, slug string, fd *FuncDoc, ex Example, importPath str
 		{re: regexp.MustCompile(`\berrors\.`), imp: "errors"},
 		{re: regexp.MustCompile(`\bstrings\.`), imp: "strings"},
 		{re: regexp.MustCompile(`\bio\.`), imp: "io"},
+		{re: regexp.MustCompile(`\blog\.`), imp: "log"},
 		{re: regexp.MustCompile(`\bos\.`), imp: "os"},
 		{re: regexp.MustCompile(`\bhttp\.`), imp: "net/http"},
 		{re: regexp.MustCompile(`\bhttptest\.`), imp: "net/http/httptest"},
@@ -497,6 +500,8 @@ func writeExampleMain(base, slug string, fd *FuncDoc, ex Example, importPath str
 		{re: regexp.MustCompile(`\bregexp\.`), imp: "regexp"},
 		{re: regexp.MustCompile(`\btime\.`), imp: "time"},
 		{re: regexp.MustCompile(`\bfilepath\.`), imp: "path/filepath"},
+		{re: regexp.MustCompile(`\bazureblobstorage\.`), imp: "github.com/goforj/storage/driver/azureblobstorage"},
+		{re: regexp.MustCompile(`\bsmbstorage\.`), imp: "github.com/goforj/storage/driver/smbstorage"},
 		{re: regexp.MustCompile(`\blocalstorage\.`), imp: "github.com/goforj/storage/driver/localstorage"},
 		{re: regexp.MustCompile(`\bmemorystorage\.`), imp: "github.com/goforj/storage/driver/memorystorage"},
 		{re: regexp.MustCompile(`\bredisstorage\.`), imp: "github.com/goforj/storage/driver/redisstorage"},
