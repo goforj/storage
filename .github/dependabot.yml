@@ -21,8 +21,11 @@ updates:
   - package-ecosystem: gomod
     directories:
       - /driver/ftpstorage
+      - /driver/googledrivestorage
       - /driver/memorystorage
+      - /driver/onedrivestorage
       - /driver/s3storage
+      - /driver/webdavstorage
       - /storagecore
     schedule:
       interval: monthly

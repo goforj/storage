@@ -16,6 +16,9 @@ published_modules=(
   "driver/s3storage"
   "driver/sftpstorage"
   "driver/smbstorage"
+  "driver/googledrivestorage"
+  "driver/onedrivestorage"
+  "driver/webdavstorage"
 )
 
 status=0

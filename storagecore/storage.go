@@ -142,6 +142,15 @@ type ResolvedConfig struct {
 	RedisUsername string
 	RedisPassword string
 	RedisDB       int
+
+	GoogleDriveFolderID string
+	GoogleSharedDriveID string
+	OneDriveID          string
+	OneDriveFolderID    string
+	WebDAVUser          string
+	WebDAVPassword      string
+	RemoteEndpoint      string
+	RemoteAccessToken   *RemoteTokenSource
 }
 
 // NormalizePath converts separators and rejects paths that cannot be represented portably.

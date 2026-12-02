@@ -9,13 +9,16 @@ require (
 	github.com/goforj/storage/driver/dropboxstorage v0.11.1
 	github.com/goforj/storage/driver/ftpstorage v0.11.1
 	github.com/goforj/storage/driver/gcsstorage v0.11.1
+	github.com/goforj/storage/driver/googledrivestorage v0.11.1
 	github.com/goforj/storage/driver/localstorage v0.11.1
 	github.com/goforj/storage/driver/memorystorage v0.11.1
+	github.com/goforj/storage/driver/onedrivestorage v0.11.1
 	github.com/goforj/storage/driver/rclonestorage v0.11.1
 	github.com/goforj/storage/driver/redisstorage v0.11.1
 	github.com/goforj/storage/driver/s3storage v0.11.1
 	github.com/goforj/storage/driver/sftpstorage v0.11.1
 	github.com/goforj/storage/driver/smbstorage v0.11.1
+	github.com/goforj/storage/driver/webdavstorage v0.11.1
 	github.com/goforj/storage/storagecore v0.11.1
 )
 
@@ -44,6 +47,9 @@ replace github.com/goforj/storage/driver/s3storage => ../driver/s3storage
 replace github.com/goforj/storage/driver/sftpstorage => ../driver/sftpstorage
 
 replace github.com/goforj/storage/driver/smbstorage => ../driver/smbstorage
+replace github.com/goforj/storage/driver/googledrivestorage => ../driver/googledrivestorage
+replace github.com/goforj/storage/driver/onedrivestorage => ../driver/onedrivestorage
+replace github.com/goforj/storage/driver/webdavstorage => ../driver/webdavstorage
 
 require (
 	cel.dev/expr v0.25.3 // indirect

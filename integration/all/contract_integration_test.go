@@ -98,6 +98,16 @@ func integrationFixtures(t *testing.T) []storageFactory {
 
 	var fixtures []storageFactory
 
+	if integrationDriverEnabled("googledrive") {
+		fixtures = append(fixtures, storageFactory{name: "googledrive", new: newGoogleDriveFixture})
+	}
+	if integrationDriverEnabled("onedrive") {
+		fixtures = append(fixtures, storageFactory{name: "onedrive", new: newOneDriveFixture})
+	}
+	if integrationDriverEnabled("webdav") {
+		fixtures = append(fixtures, storageFactory{name: "webdav", new: newWebDAVFixture})
+	}
+
 	if integrationDriverEnabled("azureblob") {
 		fixtures = append(fixtures, storageFactory{name: "azureblob", new: newAzureFixture})
 	}
