@@ -52,6 +52,9 @@ func newDriveFixture() *driveFixture {
 
 // TestGoogleDriveConcurrentWrites checks shared parent creation and concurrent writes to one name.
 func TestGoogleDriveConcurrentWrites(t *testing.T) {
+	if !integrationDriverEnabled("googledrive") {
+		t.Skip("Google Drive integration disabled")
+	}
 	disk, cleanup := newGoogleDriveFixture(t)
 	defer cleanup()
 	ready := make(chan struct{})
@@ -79,6 +82,9 @@ func TestGoogleDriveConcurrentWrites(t *testing.T) {
 
 // TestGoogleDriveCaseSensitiveMove keeps actual descendants protected and permits case-distinct siblings.
 func TestGoogleDriveCaseSensitiveMove(t *testing.T) {
+	if !integrationDriverEnabled("googledrive") {
+		t.Skip("Google Drive integration disabled")
+	}
 	disk, cleanup := newGoogleDriveFixture(t)
 	defer cleanup()
 	if err := disk.Put("reports/January", []byte("first month")); err != nil {
