@@ -35,17 +35,14 @@ separate disks.
 ## Quickstart
 
 Write and read a file on a local disk. The local driver requires Go 1.25.0 or
-newer. In an empty directory, create a Go module and add Storage and the local
-driver.
+newer. From your Go module, add Storage and the local driver.
 
 ```sh
-go mod init example.com/storage-quickstart
 go get github.com/goforj/storage github.com/goforj/storage/driver/localstorage
 ```
 
-Save this program as `main.go`.
-
 ```go
+// storage-quickstart/main.go
 package main
 
 import (
@@ -91,9 +88,9 @@ func main() {
 }
 ```
 
-Run `go run .`. The program creates `data/notes/hello.txt`, prints its
-contents, and prints its path relative to the disk root. Running the program
-again overwrites the same file.
+Run `go run ./storage-quickstart`. The program creates
+`data/notes/hello.txt`, prints its contents, and prints its path relative to
+the disk root. Running the program again overwrites the same file.
 
 ### Copy, move, and delete
 
