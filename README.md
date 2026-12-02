@@ -19,6 +19,15 @@
 <!-- goforj:release-badges:end -->
 </p>
 
+<!-- goforj:navigation:start -->
+<p align="center">
+  <a href="#quickstart">Quick Start</a> ·
+  <a href="#driver-matrix">Drivers</a> ·
+  <a href="#capability-matrix">Capabilities</a> ·
+  <a href="#api-index">API</a>
+</p>
+<!-- goforj:navigation:end -->
+
 Give backups, uploads, and assets their own named disks. Each disk picks its
 driver through a typed Go config. Your application uses the same calls to copy,
 walk, and restore files.
