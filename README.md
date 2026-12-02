@@ -27,15 +27,11 @@
 </p>
 <!-- goforj:navigation:end -->
 
-Read, write, and list files through one Go interface. Choose a driver for
-each disk. Use a local directory for development, or a remote backend such as
-S3 for shared storage. Use a manager when backups, uploads, and assets need
-separate disks.
+Read, write, and list files through one Go interface. Choose a driver for each disk. Use a local directory for development, or a remote backend such as S3 for shared storage. Use a manager when backups, uploads, and assets need separate disks.
 
 ## Quickstart
 
-Write and read a file on a local disk. The local driver requires Go 1.25.0 or
-newer. From your Go module, add Storage and the local driver.
+Write and read a file on a local disk. The local driver requires Go 1.25.0 or newer. From your Go module, add Storage and the local driver.
 
 ```sh
 go get github.com/goforj/storage github.com/goforj/storage/driver/localstorage
@@ -88,9 +84,7 @@ func main() {
 }
 ```
 
-Run `go run ./storage-quickstart`. The program creates
-`data/notes/hello.txt`, prints its contents, and prints its path relative to
-the disk root. Running the program again overwrites the same file.
+Run `go run ./storage-quickstart`. The program creates `data/notes/hello.txt`, prints its contents, and prints its path relative to the disk root. Running the program again overwrites the same file.
 
 ### Copy, move, and delete
 
@@ -232,21 +226,12 @@ go get github.com/goforj/storage github.com/goforj/storage/driver/s3storage
 | Several named disks | [`storage.New(cfg)`](#new) and [`manager.Disk(name)`](#manager-disk). See the [backup example](examples/backup/README.md). |
 | Cancellation or a deadline for disk operations | [`disk.WithContext(ctx)`](#storage-withcontext) |
 
-Call [`manager.Close()`](#manager-close) at shutdown for disks the manager
-opens. If you build a standalone disk that implements `io.Closer`, close it
-after all users finish. Handles created with `disk.WithContext(ctx)` share
-the underlying disk. Closing one of those handles also closes the shared
-driver, so keep cleanup with the code that owns the disk.
+Call [`manager.Close()`](#manager-close) at shutdown. The owner of a standalone disk that implements `io.Closer` should close it after all users finish. Closing a handle created with `disk.WithContext(ctx)` also closes the shared driver if it supports closing.
 
 <details>
 <summary>Setup context and direct driver handles</summary>
 
-Use [`storage.BuildContext(ctx, cfg)`](#buildcontext) to pass a context during
-disk setup. Use `disk.WithContext(ctx)` to pass a context to the driver's
-context-aware operations. A deadline can stop work when the driver checks
-the context. A filesystem call already in progress can outlast the deadline.
-If you call a driver's `New(cfg)` directly, use `storagecore.ContextStorage`
-for its context-aware operations.
+Use [`storage.BuildContext(ctx, cfg)`](#buildcontext) to pass a context during disk setup. Use `disk.WithContext(ctx)` to pass a context to the driver's context-aware operations. A deadline can stop work when the driver checks the context. A filesystem call already in progress can outlast the deadline. If you call a driver's `New(cfg)` directly, use `storagecore.ContextStorage` for its context-aware operations.
 
 </details>
 
