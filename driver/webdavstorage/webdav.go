@@ -86,7 +86,7 @@ func open(ctx context.Context, cfg storagecore.ResolvedConfig) (storagecore.Stor
 	if err != nil {
 		return nil, err
 	}
-	return storagecore.NewRemotePathStorage(&backend{http: client}), nil
+	return storagecore.NewRemotePathStorage(&backend{http: client}, true), nil
 }
 
 type backend struct {
@@ -107,11 +107,11 @@ type davResponse struct {
 type propStat struct {
 	Status string `xml:"DAV: status"`
 	Props  struct {
-		ResourceType struct {
+		ResourceType *struct {
 			Collection *struct{} `xml:"DAV: collection"`
 		} `xml:"DAV: resourcetype"`
-		Size int64  `xml:"DAV: getcontentlength"`
-		ETag string `xml:"DAV: getetag"`
+		Size *int64  `xml:"DAV: getcontentlength"`
+		ETag *string `xml:"DAV: getetag"`
 	} `xml:"DAV: prop"`
 }
 
@@ -131,12 +131,32 @@ func (row davResponse) entry() (storagecore.Entry, string, error) {
 	if statusCode(row.Status) >= 400 {
 		return storagecore.Entry{}, "", fmt.Errorf("storage: WebDAV child returned HTTP %d", statusCode(row.Status))
 	}
+	var entry storagecore.Entry
+	var etag string
+	foundType := false
 	for _, candidate := range row.PropStats {
-		if statusCode(candidate.Status) == http.StatusOK {
-			return storagecore.Entry{IsDir: candidate.Props.ResourceType.Collection != nil, Size: candidate.Props.Size}, candidate.Props.ETag, nil
+		if code := statusCode(candidate.Status); code < 200 || code >= 300 {
+			continue
+		}
+		if candidate.Props.ResourceType != nil {
+			isDir := candidate.Props.ResourceType.Collection != nil
+			if foundType && entry.IsDir != isDir {
+				return storagecore.Entry{}, "", fmt.Errorf("%w: WebDAV response returned conflicting resource types", storagecore.ErrUnsupported)
+			}
+			entry.IsDir = isDir
+			foundType = true
+		}
+		if candidate.Props.Size != nil {
+			entry.Size = *candidate.Props.Size
+		}
+		if candidate.Props.ETag != nil {
+			etag = *candidate.Props.ETag
 		}
 	}
-	return storagecore.Entry{}, "", fmt.Errorf("%w: WebDAV response omitted resource properties", storagecore.ErrUnsupported)
+	if !foundType {
+		return storagecore.Entry{}, "", fmt.Errorf("%w: WebDAV response omitted a successful resource type", storagecore.ErrUnsupported)
+	}
+	return entry, etag, nil
 }
 
 // statusCode parses the HTTP status line carried by a multistatus response.
@@ -280,7 +300,7 @@ func (d *backend) MakeDir(ctx context.Context, name string) error {
 	return err
 }
 
-// Delete removes one file with revision protection when supported by the server.
+// Delete requires a strong revision so a substituted collection cannot be removed recursively.
 func (d *backend) Delete(ctx context.Context, name string) error {
 	entry, etag, err := d.propertiesOf(ctx, name)
 	if err != nil {
@@ -290,11 +310,23 @@ func (d *backend) Delete(ctx context.Context, name string) error {
 	if entry.IsDir {
 		return storagecore.ErrUnsupported
 	}
-	headers := make(http.Header)
-	if etag != "" && !strings.HasPrefix(etag, "W/") {
-		headers.Set("If-Match", etag)
+	if !strongETag(etag) {
+		return fmt.Errorf("%w: WebDAV file deletion requires a strong ETag", storagecore.ErrUnsupported)
 	}
-	return d.mutate(ctx, http.MethodDelete, name, nil, headers)
+	return d.mutate(ctx, http.MethodDelete, name, nil, http.Header{"If-Match": {etag}})
+}
+
+// strongETag accepts one quoted entity tag, excluding weak tags and wildcard conditions.
+func strongETag(etag string) bool {
+	if len(etag) < 2 || etag[0] != '"' || etag[len(etag)-1] != '"' {
+		return false
+	}
+	for i := 1; i < len(etag)-1; i++ {
+		if etag[i] < 0x21 || etag[i] == '"' || etag[i] == 0x7f {
+			return false
+		}
+	}
+	return true
 }
 
 // Copy asks the server to copy one file without replacing a destination collection.

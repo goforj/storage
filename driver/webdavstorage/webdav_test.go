@@ -2,6 +2,7 @@ package webdavstorage
 
 import (
 	"context"
+	"encoding/xml"
 	"errors"
 	"io"
 	"net/http"
@@ -133,5 +134,117 @@ func TestWebDAVSetup(t *testing.T) {
 	cancel()
 	if _, err := open(ctx, Config{Endpoint: "https://files.example"}.ResolvedConfig()); !errors.Is(err, context.Canceled) {
 		t.Fatalf("canceled setup = %v", err)
+	}
+}
+
+// TestSplitProperties preserves metadata returned in separate successful propstats.
+func TestSplitProperties(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		props string
+		isDir bool
+	}{
+		{"file", `<resourcetype/>`, false},
+		{"collection", `<resourcetype><collection/></resourcetype>`, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			body := `<propstat><prop><getcontentlength>17</getcontentlength><getetag>"revision"</getetag></prop><status>HTTP/1.1 200 OK</status></propstat>` +
+				`<propstat><prop>` + tc.props + `</prop><status>HTTP/1.1 200 OK</status></propstat>` +
+				`<propstat><prop><getcontentlength>99</getcontentlength><getetag>"failed"</getetag><resourcetype/></prop><status>HTTP/1.1 404 Not Found</status></propstat>`
+			var response multistatus
+			if err := xml.Unmarshal([]byte(responseStart+davRow("/files/item", body)+responseEnd), &response); err != nil {
+				t.Fatal(err)
+			}
+			entry, etag, err := response.Responses[0].entry()
+			if err != nil || entry.IsDir != tc.isDir || entry.Size != 17 || etag != `"revision"` {
+				t.Fatalf("split properties = %+v, %q, %v", entry, etag, err)
+			}
+		})
+	}
+}
+
+// TestDeleteRequiresSuccessfulTypeAndStrongETag prevents unguarded recursive deletion.
+func TestDeleteRequiresSuccessfulTypeAndStrongETag(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		props string
+	}{
+		{"missing type", `<propstat><prop><getetag>"revision"</getetag></prop><status>HTTP/1.1 200 OK</status></propstat>`},
+		{"failed type", `<propstat><prop><resourcetype/></prop><status>HTTP/1.1 404 Not Found</status></propstat><propstat><prop><getetag>"revision"</getetag></prop><status>HTTP/1.1 200 OK</status></propstat>`},
+		{"conflicting type", collection + regularFile},
+		{"missing etag", regularFile},
+		{"failed etag", regularFile + `<propstat><prop><getetag>"revision"</getetag></prop><status>HTTP/1.1 404 Not Found</status></propstat>`},
+		{"weak etag", regularFile + `<propstat><prop><getetag>W/"revision"</getetag></prop><status>HTTP/1.1 200 OK</status></propstat>`},
+		{"wildcard etag", regularFile + `<propstat><prop><getetag>*</getetag></prop><status>HTTP/1.1 200 OK</status></propstat>`},
+		{"unquoted etag", regularFile + `<propstat><prop><getetag>revision</getetag></prop><status>HTTP/1.1 200 OK</status></propstat>`},
+		{"etag list", regularFile + `<propstat><prop><getetag>"one", "two"</getetag></prop><status>HTTP/1.1 200 OK</status></propstat>`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.Method != "PROPFIND" {
+					t.Errorf("unsafe request = %s", r.Method)
+					w.WriteHeader(http.StatusBadRequest)
+					return
+				}
+				w.WriteHeader(http.StatusMultiStatus)
+				_, _ = io.WriteString(w, responseStart+davRow(r.URL.EscapedPath(), tc.props)+responseEnd)
+			}))
+			t.Cleanup(server.Close)
+			disk, err := New(Config{Endpoint: server.URL + "/files/"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := disk.Delete("item"); !errors.Is(err, storagecore.ErrUnsupported) {
+				t.Fatalf("unsafe delete = %v", err)
+			}
+		})
+	}
+}
+
+// TestDeleteRejectsSubstitutedCollection keeps the file revision on the DELETE request.
+func TestDeleteRejectsSubstitutedCollection(t *testing.T) {
+	deleted := false
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method {
+		case "PROPFIND":
+			w.WriteHeader(http.StatusMultiStatus)
+			props := `<propstat><prop><getetag>"file-revision"</getetag></prop><status>HTTP/1.1 200 OK</status></propstat>` + regularFile
+			_, _ = io.WriteString(w, responseStart+davRow(r.URL.EscapedPath(), props)+responseEnd)
+		case http.MethodDelete:
+			// The file has been replaced by a collection since PROPFIND.
+			if r.Header.Get("If-Match") == `"file-revision"` {
+				w.WriteHeader(http.StatusPreconditionFailed)
+				return
+			}
+			deleted = true
+			w.WriteHeader(http.StatusNoContent)
+		default:
+			t.Errorf("unexpected request = %s", r.Method)
+		}
+	}))
+	t.Cleanup(server.Close)
+	disk, err := New(Config{Endpoint: server.URL + "/files/"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := disk.Delete("item"); !errors.Is(err, storagecore.ErrConflict) {
+		t.Fatalf("substituted collection delete = %v", err)
+	}
+	if deleted {
+		t.Fatal("substituted collection was recursively deleted")
+	}
+}
+
+// TestStrongETag rejects malformed tags that cannot protect a file revision.
+func TestStrongETag(t *testing.T) {
+	for _, etag := range []string{`""`, `"revision"`, "\"\x80\""} {
+		if !strongETag(etag) {
+			t.Errorf("strong ETag rejected: %q", etag)
+		}
+	}
+	for _, etag := range []string{"", `W/"revision"`, `*`, `revision`, `"one", "two"`, "\"a b\"", "\"a\x7fb\"", "\"a\nb\""} {
+		if strongETag(etag) {
+			t.Errorf("unsafe ETag accepted: %q", etag)
+		}
 	}
 }

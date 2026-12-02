@@ -270,15 +270,18 @@ to each call.
 
 - [**Google Drive**](#googledrivestorage-config) accepts a token source and a
   folder or Shared Drive ID. Duplicate sibling names return `ErrConflict`.
-  The driver handles ordinary files and folders. Workspace documents and
-  shortcuts require provider-specific handling.
+  Share one disk handle across concurrent writers so it can coordinate
+  changes to the same path. Coordinate writes across separate handles or
+  processes if they share a folder. Workspace documents and shortcuts
+  require provider-specific handling.
 - [**OneDrive**](#onedrivestorage-config) uses a Microsoft Graph token source
   and a drive ID. Use the drive ID of a SharePoint document library for
   SharePoint files. Uploads and copies through this driver are limited to
   250 MB.
 - [**WebDAV**](#webdavstorage-config) takes the full collection URL and
   optional credentials. Copy and move require an unused destination.
-  Server support determines which WebDAV methods are available.
+  File deletion relies on the server honoring `If-Match` with a strong ETag.
+  Server support determines which other WebDAV methods are available.
 
 These drivers expose file deletion. Folder deletion through their provider
 APIs can remove descendants, so the drivers return `ErrUnsupported` for it.

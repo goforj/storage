@@ -15,6 +15,7 @@ import (
 	"path"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/goforj/storage/storagecore"
 )
@@ -107,7 +108,7 @@ func open(ctx context.Context, cfg storagecore.ResolvedConfig) (storagecore.Stor
 	if root == "" {
 		root = "root"
 	}
-	return storagecore.NewRemotePathStorage(&backend{http: client, root: root, drive: cfg.GoogleSharedDriveID}), nil
+	return storagecore.NewRemotePathStorage(&backend{http: client, root: root, drive: cfg.GoogleSharedDriveID}, false), nil
 }
 
 const folderType = "application/vnd.google-apps.folder"
@@ -125,6 +126,51 @@ type backend struct {
 	http  *storagecore.RemoteHTTP
 	root  string
 	drive string
+
+	destinationsMu sync.Mutex
+	destinations   map[destinationKey]chan struct{}
+}
+
+type destinationKey struct {
+	parentID string
+	name     string
+}
+
+type destination struct {
+	parent   item
+	existing item
+	release  func()
+}
+
+// lockDestination prevents simultaneous writes through this disk from creating duplicate siblings.
+func (d *backend) lockDestination(ctx context.Context, key destinationKey) (func(), error) {
+	for {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		d.destinationsMu.Lock()
+		pending := d.destinations[key]
+		if pending == nil {
+			if d.destinations == nil {
+				d.destinations = make(map[destinationKey]chan struct{})
+			}
+			pending = make(chan struct{})
+			d.destinations[key] = pending
+			d.destinationsMu.Unlock()
+			return func() {
+				d.destinationsMu.Lock()
+				delete(d.destinations, key)
+				close(pending)
+				d.destinationsMu.Unlock()
+			}, nil
+		}
+		d.destinationsMu.Unlock()
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-pending:
+		}
+	}
 }
 
 // itemURL constructs the metadata or media address for one exact file ID.
@@ -275,42 +321,52 @@ func (d *backend) Get(ctx context.Context, name string) ([]byte, error) {
 	return io.ReadAll(resp.Body)
 }
 
-// destination resolves the parent and checks the exact destination name once.
-func (d *backend) destination(ctx context.Context, name string) (item, item, error) {
+// destination keeps one parent ID and child name reserved until the caller completes its write.
+func (d *backend) destination(ctx context.Context, name string) (destination, error) {
 	parent, err := d.resolve(ctx, path.Dir(name))
 	if err != nil {
-		return item{}, item{}, err
+		return destination{}, err
 	}
 	if parent.Type != folderType {
-		return item{}, item{}, storagecore.ErrForbidden
+		return destination{}, storagecore.ErrForbidden
 	}
-	found, err := d.children(ctx, parent.ID, path.Base(name))
+	child := path.Base(name)
+	release, err := d.lockDestination(ctx, destinationKey{parentID: parent.ID, name: child})
 	if err != nil {
-		return item{}, item{}, err
+		return destination{}, err
 	}
+	found, err := d.children(ctx, parent.ID, child)
+	if err != nil {
+		release()
+		return destination{}, err
+	}
+	result := destination{parent: parent, release: release}
 	switch len(found) {
 	case 0:
-		return parent, item{}, nil
+		return result, nil
 	case 1:
-		return parent, found[0], nil
+		result.existing = found[0]
+		return result, nil
 	default:
-		return item{}, item{}, storagecore.ErrConflict
+		release()
+		return destination{}, storagecore.ErrConflict
 	}
 }
 
 // Put updates a resolved file ID or creates an ordinary file inside its parent.
 func (d *backend) Put(ctx context.Context, name string, data []byte) error {
-	parent, existing, err := d.destination(ctx, name)
+	dest, err := d.destination(ctx, name)
 	if err != nil {
 		return err
 	}
+	defer dest.release()
 	method, endpoint := http.MethodPost, "upload/drive/v3/files"
-	info := item{Name: path.Base(name), Parents: []string{parent.ID}}
-	if existing.ID != "" {
-		if err := binaryFile(existing); err != nil {
+	info := item{Name: path.Base(name), Parents: []string{dest.parent.ID}}
+	if dest.existing.ID != "" {
+		if err := binaryFile(dest.existing); err != nil {
 			return err
 		}
-		method, endpoint = http.MethodPatch, endpoint+"/"+url.PathEscape(existing.ID)
+		method, endpoint = http.MethodPatch, endpoint+"/"+url.PathEscape(dest.existing.ID)
 		info = item{}
 	}
 	return d.upload(ctx, method, endpoint, info, data)
@@ -369,15 +425,16 @@ func (d *backend) upload(ctx context.Context, method, endpoint string, info item
 
 // MakeDir creates a folder under an existing parent.
 func (d *backend) MakeDir(ctx context.Context, name string) error {
-	parent, existing, err := d.destination(ctx, name)
+	dest, err := d.destination(ctx, name)
 	if err != nil {
 		return err
 	}
-	if existing.ID != "" {
+	defer dest.release()
+	if dest.existing.ID != "" {
 		return storagecore.ErrConflict
 	}
 	return d.json(ctx, http.MethodPost, d.http.URL("drive/v3/files?supportsAllDrives=true"),
-		item{Name: path.Base(name), Type: folderType, Parents: []string{parent.ID}}, nil)
+		item{Name: path.Base(name), Type: folderType, Parents: []string{dest.parent.ID}}, nil)
 }
 
 // Delete moves ordinary files to the trash and rejects recursive folder deletion.
@@ -401,15 +458,16 @@ func (d *backend) Copy(ctx context.Context, src, dst string) error {
 	if err := binaryFile(file); err != nil {
 		return err
 	}
-	parent, existing, err := d.destination(ctx, dst)
+	dest, err := d.destination(ctx, dst)
 	if err != nil {
 		return err
 	}
-	if existing.ID != "" {
+	defer dest.release()
+	if dest.existing.ID != "" {
 		return storagecore.ErrConflict
 	}
 	return d.json(ctx, http.MethodPost, d.http.URL("drive/v3/files/"+url.PathEscape(file.ID)+"/copy?supportsAllDrives=true"),
-		item{Name: path.Base(dst), Parents: []string{parent.ID}}, nil)
+		item{Name: path.Base(dst), Parents: []string{dest.parent.ID}}, nil)
 }
 
 // Move updates the resolved item's parent and name without deleting a destination.
@@ -423,11 +481,12 @@ func (d *backend) Move(ctx context.Context, src, dst string) error {
 			return err
 		}
 	}
-	parent, existing, err := d.destination(ctx, dst)
+	dest, err := d.destination(ctx, dst)
 	if err != nil {
 		return err
 	}
-	if existing.ID != "" {
+	defer dest.release()
+	if dest.existing.ID != "" {
 		return storagecore.ErrConflict
 	}
 	sourceParent, err := d.resolve(ctx, path.Dir(src))
@@ -435,8 +494,8 @@ func (d *backend) Move(ctx context.Context, src, dst string) error {
 		return err
 	}
 	query := url.Values{}
-	if sourceParent.ID != parent.ID {
-		query.Set("addParents", parent.ID)
+	if sourceParent.ID != dest.parent.ID {
+		query.Set("addParents", dest.parent.ID)
 		query.Set("removeParents", sourceParent.ID)
 	}
 	return d.json(ctx, http.MethodPatch, d.itemURL(file.ID, query), item{Name: path.Base(dst)}, nil)

@@ -24,12 +24,13 @@ type RemotePathBackend interface {
 
 // RemotePathStorage applies common Storage path and directory semantics to a remote backend.
 type RemotePathStorage struct {
-	backend RemotePathBackend
+	backend         RemotePathBackend
+	caseInsensitive bool
 }
 
-// NewRemotePathStorage adapts a backend to the Storage interfaces.
-func NewRemotePathStorage(backend RemotePathBackend) *RemotePathStorage {
-	return &RemotePathStorage{backend: backend}
+// NewRemotePathStorage adapts a backend to the Storage interfaces and uses its path casing rules for containment.
+func NewRemotePathStorage(backend RemotePathBackend, caseInsensitive bool) *RemotePathStorage {
+	return &RemotePathStorage{backend: backend, caseInsensitive: caseInsensitive}
 }
 
 // remoteName normalizes one logical name and protects the synthetic root from mutation.
@@ -240,7 +241,11 @@ func (d *RemotePathStorage) relocate(ctx context.Context, src, dst string, move 
 	if source == target {
 		return nil
 	}
-	if entry.IsDir && strings.HasPrefix(strings.ToLower(target), strings.ToLower(source)+"/") {
+	ancestor, candidate := source, target
+	if d.caseInsensitive {
+		ancestor, candidate = strings.ToLower(ancestor), strings.ToLower(candidate)
+	}
+	if entry.IsDir && strings.HasPrefix(candidate, ancestor+"/") {
 		return fmt.Errorf("%w: destination is inside the source directory", ErrForbidden)
 	}
 	if err := d.MakeDirContext(ctx, path.Dir(target)); err != nil {

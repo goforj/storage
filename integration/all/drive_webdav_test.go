@@ -50,6 +50,55 @@ func newDriveFixture() *driveFixture {
 	}}
 }
 
+// TestGoogleDriveConcurrentWrites checks shared parent creation and concurrent writes to one name.
+func TestGoogleDriveConcurrentWrites(t *testing.T) {
+	disk, cleanup := newGoogleDriveFixture(t)
+	defer cleanup()
+	ready := make(chan struct{})
+	results := make(chan error, 8)
+	for i := range cap(results) {
+		go func() {
+			<-ready
+			results <- disk.Put("reports/week-"+strconv.Itoa(i%3), []byte("report"))
+		}()
+	}
+	close(ready)
+	for range cap(results) {
+		if err := <-results; err != nil {
+			t.Fatal(err)
+		}
+	}
+	entries, err := disk.List("reports")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 3 {
+		t.Fatalf("expected three unique reports, got %v", entries)
+	}
+}
+
+// TestGoogleDriveCaseSensitiveMove keeps actual descendants protected and permits case-distinct siblings.
+func TestGoogleDriveCaseSensitiveMove(t *testing.T) {
+	disk, cleanup := newGoogleDriveFixture(t)
+	defer cleanup()
+	if err := disk.Put("reports/January", []byte("first month")); err != nil {
+		t.Fatal(err)
+	}
+	if err := disk.MakeDir("Reports"); err != nil {
+		t.Fatal(err)
+	}
+	if err := disk.Move("reports", "reports/subdir/reports"); !errors.Is(err, storagecore.ErrForbidden) {
+		t.Fatalf("move into source descendant = %v", err)
+	}
+	if err := disk.Move("reports", "Reports/archive"); err != nil {
+		t.Fatal(err)
+	}
+	data, err := disk.Get("Reports/archive/January")
+	if err != nil || string(data) != "first month" {
+		t.Fatalf("moved report = %q, %v", data, err)
+	}
+}
+
 // fixtureToken represents a disposable authentication token checked by both provider fixtures.
 func fixtureToken(context.Context) (string, error) { return "fixture", nil }
 

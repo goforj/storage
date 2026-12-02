@@ -102,7 +102,7 @@ func open(ctx context.Context, cfg storagecore.ResolvedConfig) (storagecore.Stor
 	if cfg.OneDriveID != "" {
 		drive = "drives/" + url.PathEscape(cfg.OneDriveID)
 	}
-	return storagecore.NewRemotePathStorage(&backend{http: client, drive: drive, folder: cfg.OneDriveFolderID}), nil
+	return storagecore.NewRemotePathStorage(&backend{http: client, drive: drive, folder: cfg.OneDriveFolderID}, true), nil
 }
 
 // maxFileSize is the documented limit for Graph single-request uploads.
@@ -208,15 +208,20 @@ func (d *backend) Get(ctx context.Context, name string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	if file.File == nil {
-		return nil, storagecore.ErrForbidden
-	}
-	resp, err := d.http.Request(ctx, http.MethodGet, d.http.URL(d.itemPath(file.ID)+"/content"), nil, nil)
+	resp, err := d.download(ctx, file)
 	if err != nil {
 		return nil, err
 	}
 	defer resp.Body.Close()
 	return io.ReadAll(resp.Body)
+}
+
+// download opens the resolved item ID so a renamed path cannot select a different file.
+func (d *backend) download(ctx context.Context, file item) (*http.Response, error) {
+	if file.File == nil {
+		return nil, storagecore.ErrForbidden
+	}
+	return d.http.Request(ctx, http.MethodGet, d.http.URL(d.itemPath(file.ID)+"/content"), nil, nil)
 }
 
 // Put uploads or replaces an ordinary file using Graph's content API.
@@ -289,9 +294,20 @@ func (d *backend) Copy(ctx context.Context, src, dst string) error {
 	if file.Size > maxFileSize {
 		return fmt.Errorf("%w: OneDrive copy is limited to 250 MB", storagecore.ErrUnsupported)
 	}
-	data, err := d.Get(ctx, src)
+	if file.Size < 0 {
+		return fmt.Errorf("%w: Graph returned an invalid source size", storagecore.ErrConflict)
+	}
+	resp, err := d.download(ctx, file)
 	if err != nil {
 		return err
+	}
+	defer resp.Body.Close()
+	data, err := io.ReadAll(io.LimitReader(resp.Body, file.Size+1))
+	if err != nil {
+		return err
+	}
+	if int64(len(data)) != file.Size {
+		return fmt.Errorf("%w: Graph source size changed during copy", storagecore.ErrConflict)
 	}
 	return d.Put(ctx, dst, data)
 }

@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/goforj/storage/storagecore"
 )
@@ -253,5 +254,49 @@ func TestDriveMutationDestinations(t *testing.T) {
 	}
 	if count := moves.Load(); count != 1 {
 		t.Fatalf("sent %d update requests, want one", count)
+	}
+}
+
+// TestDriveDestinationLock preserves independent writes and honors a queued writer's deadline.
+func TestDriveDestinationLock(t *testing.T) {
+	ctx := context.Background()
+	d := &backend{}
+	report := destinationKey{parentID: "parent-id", name: "report"}
+	release, err := d.lockDestination(ctx, report)
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := d.lockDestination(ctx, destinationKey{parentID: "parent-id", name: "another-report"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	other()
+
+	wait, cancel := context.WithTimeout(ctx, 25*time.Millisecond)
+	defer cancel()
+	if _, err := d.lockDestination(wait, report); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("queued writer error = %v", err)
+	}
+	if _, err := d.lockDestination(wait, destinationKey{parentID: "parent-id", name: "new"}); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("expired writer error = %v", err)
+	}
+
+	started := make(chan struct{})
+	result := make(chan error, 1)
+	go func() {
+		close(started)
+		done, err := d.lockDestination(ctx, report)
+		if err == nil {
+			done()
+		}
+		result <- err
+	}()
+	<-started
+	release()
+	if err := <-result; err != nil {
+		t.Fatal(err)
+	}
+	if len(d.destinations) != 0 {
+		t.Fatal("released destinations were retained")
 	}
 }

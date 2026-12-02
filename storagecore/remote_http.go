@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"path"
 	"strings"
 )
 
@@ -35,7 +36,11 @@ func NewRemoteHTTP(endpoint string, authorize func(*http.Request) error, allowDo
 				(via[0].Method != http.MethodGet && via[0].Method != http.MethodHead) {
 				return http.ErrUseLastResponse
 			}
-			if !sameOrigin(base, req.URL) {
+			if sameOrigin(base, req.URL) {
+				if !withinRemoteEndpoint(base, req.URL) {
+					return http.ErrUseLastResponse
+				}
+			} else {
 				if !allowDownloadRedirect {
 					return http.ErrUseLastResponse
 				}
@@ -56,6 +61,16 @@ func safeRemoteURL(u *url.URL) bool {
 	host := u.Hostname()
 	return u.Scheme == "https" || (u.Scheme == "http" &&
 		(strings.EqualFold(host, "localhost") || net.ParseIP(host).IsLoopback()))
+}
+
+// withinRemoteEndpoint keeps same-origin redirects inside the configured mount path.
+func withinRemoteEndpoint(base, target *url.URL) bool {
+	if strings.ContainsAny(target.Path, "\\\x00") {
+		return false
+	}
+	root := strings.TrimSuffix(path.Clean("/"+strings.TrimPrefix(base.Path, "/")), "/")
+	candidate := path.Clean("/" + strings.TrimPrefix(target.Path, "/"))
+	return candidate == root || strings.HasPrefix(candidate, root+"/")
 }
 
 // sameOrigin compares the authority before forwarding credentials.
@@ -86,8 +101,8 @@ func (c *RemoteHTTP) URL(name string) string {
 // Request issues an authenticated request and returns an owned success body.
 func (c *RemoteHTTP) Request(ctx context.Context, method, target string, body io.Reader, headers http.Header) (*http.Response, error) {
 	req, err := http.NewRequestWithContext(ctx, method, target, body)
-	if err != nil || !sameOrigin(c.base, req.URL) || req.URL.User != nil {
-		return nil, fmt.Errorf("%w: invalid or cross-origin provider request", ErrForbidden)
+	if err != nil || !sameOrigin(c.base, req.URL) || req.URL.User != nil || !withinRemoteEndpoint(c.base, req.URL) {
+		return nil, fmt.Errorf("%w: invalid or out-of-scope provider request", ErrForbidden)
 	}
 	for key, values := range headers {
 		req.Header[key] = values

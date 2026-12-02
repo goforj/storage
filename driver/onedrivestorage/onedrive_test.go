@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/goforj/storage/storagecore"
@@ -143,5 +144,39 @@ func TestGraphSetup(t *testing.T) {
 	cancel()
 	if _, err := open(ctx, cfg.ResolvedConfig()); !errors.Is(err, context.Canceled) {
 		t.Fatalf("canceled setup = %v", err)
+	}
+}
+
+// TestCopyRejectsChangedSourceSize keeps an inconsistent download from replacing the destination.
+func TestCopyRejectsChangedSourceSize(t *testing.T) {
+	for _, tc := range []struct {
+		size    string
+		content string
+	}{
+		{size: "2", content: "larger than expected"},
+		{size: "8", content: "small"},
+		{size: "-1"},
+	} {
+		t.Run(tc.size, func(t *testing.T) {
+			var lookups atomic.Int32
+			d := newTestBackend(t, func(w http.ResponseWriter, r *http.Request) {
+				switch r.URL.Path {
+				case "/drives/library/root:/source":
+					lookups.Add(1)
+					_, _ = io.WriteString(w, `{"id":"source-id","name":"source","size":`+tc.size+`,"file":{}}`)
+				case "/drives/library/items/source-id/content":
+					_, _ = io.WriteString(w, tc.content)
+				default:
+					t.Errorf("unexpected request after source changed: %s %s", r.Method, r.URL.Path)
+					w.WriteHeader(http.StatusBadRequest)
+				}
+			})
+			if err := d.Copy(context.Background(), "source", "destination"); !errors.Is(err, storagecore.ErrConflict) {
+				t.Fatalf("Copy error = %v", err)
+			}
+			if got := lookups.Load(); got != 1 {
+				t.Fatalf("source lookups = %d, want one", got)
+			}
+		})
 	}
 }
