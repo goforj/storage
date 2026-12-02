@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -279,6 +280,51 @@ func TestListRejectsNonportableNames(t *testing.T) {
 		}
 		if _, err := disk.List(""); !errors.Is(err, storagecore.ErrUnsupported) {
 			t.Fatalf("nonportable name returned %v", err)
+		}
+	}
+}
+
+// TestUploadBlockSize covers rounding, block count boundaries, and overflow inputs.
+func TestUploadBlockSize(t *testing.T) {
+	const mib = int64(1 << 20)
+	for _, tc := range []struct {
+		name string
+		size int64
+		want int64
+	}{
+		{name: "empty", want: 4 * mib},
+		{name: "small", size: 1, want: 4 * mib},
+		{name: "four MiB boundary", size: 4 * mib * 50000, want: 4 * mib},
+		{name: "above four MiB boundary", size: 4*mib*50000 + 1, want: 5 * mib},
+		{name: "five MiB boundary", size: 5 * mib * 50000, want: 5 * mib},
+		{name: "above five MiB boundary", size: 5*mib*50000 + 1, want: 6 * mib},
+		{name: "below maximum", size: 64*mib*50000 - 1, want: 64 * mib},
+		{name: "maximum", size: 64 * mib * 50000, want: 64 * mib},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := uploadBlockSize(tc.size)
+			if err != nil || got != tc.want {
+				t.Fatalf("uploadBlockSize(%d) = %d, %v; want %d", tc.size, got, err, tc.want)
+			}
+			if (tc.size+got-1)/got > 50000 {
+				t.Fatalf("size %d needs more than 50,000 blocks of %d bytes", tc.size, got)
+			}
+		})
+	}
+	for _, size := range []int64{-1, 64*mib*50000 + 1, math.MaxInt64} {
+		if _, err := uploadBlockSize(size); !errors.Is(err, storagecore.ErrForbidden) {
+			t.Fatalf("uploadBlockSize(%d) error = %v", size, err)
+		}
+	}
+}
+
+// TestOversizedUploadDoesNotRead verifies rejection before accessing the stream or client.
+func TestOversizedUploadDoesNotRead(t *testing.T) {
+	for _, size := range []int64{64*(1<<20)*50000 + 1, math.MaxInt64} {
+		body := strings.NewReader("untouched")
+		_, err := (&driver{}).PutObjectContext(context.Background(), "object", body, storagecore.PutObjectOptions{Size: size})
+		if !errors.Is(err, storagecore.ErrForbidden) || body.Len() != len("untouched") {
+			t.Fatalf("size %d: error = %v, unread bytes = %d", size, err, body.Len())
 		}
 	}
 }

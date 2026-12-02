@@ -61,6 +61,7 @@ func (d *driver) OpenObjectContext(ctx context.Context, key string, opts storage
 }
 
 // PutObjectContext validates the exact byte count before the SDK commits uploaded blocks.
+// Uploads are limited to 3,355,443,200,000 bytes (50,000 blocks of at most 64 MiB).
 func (d *driver) PutObjectContext(ctx context.Context, key string, body io.Reader, opts storagecore.PutObjectOptions) (storagecore.ObjectInfo, error) {
 	ctx = normalizeContext(ctx)
 	if err := ctx.Err(); err != nil {
@@ -73,6 +74,10 @@ func (d *driver) PutObjectContext(ctx context.Context, key string, body io.Reade
 	if body == nil || opts.Size < 0 {
 		return storagecore.ObjectInfo{}, fmt.Errorf("%w: Azure Blob stream requires a reader and nonnegative size", storagecore.ErrForbidden)
 	}
+	blockSize, err := uploadBlockSize(opts.Size)
+	if err != nil {
+		return storagecore.ObjectInfo{}, err
+	}
 	m := opts.Metadata
 	values := make(map[string]*string, len(m.Values))
 	for k, v := range m.Values {
@@ -84,7 +89,7 @@ func (d *driver) PutObjectContext(ctx context.Context, key string, body io.Reade
 	}
 	reader := &exactReader{ctx: ctx, reader: io.LimitedReader{R: body, N: opts.Size}}
 	result, err := d.container.NewBlockBlobClient(name).UploadStream(ctx, reader, &blockblob.UploadStreamOptions{
-		BlockSize: 4 << 20, Concurrency: 2, Metadata: values,
+		BlockSize: blockSize, Concurrency: 2, Metadata: values,
 		HTTPHeaders: &blob.HTTPHeaders{
 			BlobContentType: optional(m.ContentType), BlobContentEncoding: optional(m.ContentEncoding),
 			BlobContentDisposition: optional(m.ContentDisposition), BlobCacheControl: optional(m.CacheControl),
@@ -97,6 +102,22 @@ func (d *driver) PutObjectContext(ctx context.Context, key string, body io.Reade
 		Key: key, Size: opts.Size, ETag: string(value(result.ETag)), Version: value(result.VersionID),
 		ModifiedAt: value(result.LastModified), Metadata: m,
 	}, nil
+}
+
+// uploadBlockSize keeps uploads within Azure's block count limit and bounds each buffer.
+func uploadBlockSize(size int64) (int64, error) {
+	const (
+		minBlockSize = 4 << 20
+		maxBlockSize = 64 << 20
+		blockUnit    = 1 << 20
+	)
+	if size < 0 || size > maxBlockSize*int64(blockblob.MaxBlocks) {
+		return 0, fmt.Errorf("%w: Azure Blob upload size must be between 0 and %d bytes", storagecore.ErrForbidden, maxBlockSize*int64(blockblob.MaxBlocks))
+	}
+	// Validate the upper bound before rounding so even an int64 maximum cannot overflow.
+	blockSize := (size + int64(blockblob.MaxBlocks) - 1) / int64(blockblob.MaxBlocks)
+	blockSize = (blockSize + blockUnit - 1) / blockUnit * blockUnit
+	return max(minBlockSize, blockSize), nil
 }
 
 // WalkObjectsContext visits the provider's pages without building a logical directory tree.
