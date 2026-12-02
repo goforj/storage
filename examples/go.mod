@@ -3,7 +3,7 @@ module github.com/goforj/storage/examples
 go 1.26.0
 
 require (
-	github.com/Azure/azure-sdk-for-go/sdk/storage/azblob v1.8.2
+	github.com/Azure/azure-sdk-for-go/sdk/storage/azblob v1.8.3
 	github.com/goforj/storage v0.11.1
 	github.com/goforj/storage/driver/azureblobstorage v0.11.1
 	github.com/goforj/storage/driver/dropboxstorage v0.11.1
@@ -47,8 +47,11 @@ replace github.com/goforj/storage/driver/s3storage => ../driver/s3storage
 replace github.com/goforj/storage/driver/sftpstorage => ../driver/sftpstorage
 
 replace github.com/goforj/storage/driver/smbstorage => ../driver/smbstorage
+
 replace github.com/goforj/storage/driver/googledrivestorage => ../driver/googledrivestorage
+
 replace github.com/goforj/storage/driver/onedrivestorage => ../driver/onedrivestorage
+
 replace github.com/goforj/storage/driver/webdavstorage => ../driver/webdavstorage
 
 require (
