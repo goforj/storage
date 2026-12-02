@@ -22,6 +22,7 @@ import (
 	"github.com/goforj/storage/driver/googledrivestorage"
 	"github.com/goforj/storage/driver/onedrivestorage"
 	"github.com/goforj/storage/driver/webdavstorage"
+	"github.com/goforj/storage/storagecore"
 	"golang.org/x/net/webdav"
 )
 
@@ -79,14 +80,20 @@ func newOneDriveFixture(t *testing.T) (storage.Storage, func()) {
 // newWebDAVFixture runs a real filesystem-backed WebDAV implementation.
 func newWebDAVFixture(t *testing.T) (storage.Storage, func()) {
 	t.Helper()
+	disk, err := storage.Build(webDAVFixtureConfig(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return disk, func() {}
+}
+
+// webDAVFixtureConfig selects either the explicitly configured test server or an embedded one.
+func webDAVFixtureConfig(t *testing.T) webdavstorage.Config {
+	t.Helper()
 	if endpoint := os.Getenv("STORAGE_TEST_WEBDAV_URL"); endpoint != "" {
-		disk, err := storage.Build(webdavstorage.Config{
+		return webdavstorage.Config{
 			Endpoint: endpoint, User: os.Getenv("STORAGE_TEST_WEBDAV_USER"), Password: os.Getenv("STORAGE_TEST_WEBDAV_PASSWORD"),
-		})
-		if err != nil {
-			t.Fatal(err)
 		}
-		return disk, func() {}
 	}
 	handler := &webdav.Handler{Prefix: "/files", FileSystem: webdav.Dir(t.TempDir()), LockSystem: webdav.NewMemLS()}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -97,11 +104,7 @@ func newWebDAVFixture(t *testing.T) (storage.Storage, func()) {
 		handler.ServeHTTP(w, r)
 	}))
 	t.Cleanup(server.Close)
-	disk, err := storage.Build(webdavstorage.Config{Endpoint: server.URL + "/files/", User: "fixture", Password: "dav"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return disk, func() {}
+	return webdavstorage.Config{Endpoint: server.URL + "/files/", User: "fixture", Password: "dav"}
 }
 
 // fixtureResponse writes a provider response with the expected media type.
@@ -420,5 +423,66 @@ func TestPersonalOneDrive(t *testing.T) {
 	}
 	if content, err := disk.Get("hello"); err != nil || string(content) != "personal" {
 		t.Fatalf("personal drive read = %q, %v", content, err)
+	}
+}
+
+// TestDirectWebDAV covers the synchronous API that the three native drivers share.
+func TestDirectWebDAV(t *testing.T) {
+	if !integrationDriverEnabled("webdav") || os.Getenv("STORAGE_TEST_WEBDAV_URL") != "" {
+		t.Skip("standalone WebDAV test needs an isolated fixture")
+	}
+	disk, err := webdavstorage.New(webDAVFixtureConfig(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, action := range []func() error{
+		func() error { return disk.MakeDir("folder") },
+		func() error { return disk.Put("folder/file", []byte("payload")) },
+		func() error { return disk.Copy("folder/file", "folder/copy") },
+		func() error { return disk.Move("folder/copy", "folder/archive") },
+		func() error { return disk.Delete("folder/archive") },
+	} {
+		if err := action(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got, err := disk.Get("folder/file"); err != nil || string(got) != "payload" {
+		t.Fatalf("Get = %q, %v", got, err)
+	}
+	if entry, err := disk.Stat("folder/file"); err != nil || entry.Path != "folder/file" || entry.IsDir {
+		t.Fatalf("Stat = %+v, %v", entry, err)
+	}
+	if present, err := disk.Exists("folder/archive"); err != nil || present {
+		t.Fatalf("Exists after delete = %t, %v", present, err)
+	}
+	if entries, err := disk.List("folder"); err != nil || len(entries) != 1 || entries[0].Path != "folder/file" {
+		t.Fatalf("List = %v, %v", entries, err)
+	}
+	if page, err := disk.(storagecore.PagedStorage).ListPage("folder", 0, 1); err != nil || len(page.Entries) != 1 {
+		t.Fatalf("ListPage = %+v, %v", page, err)
+	}
+	stop := errors.New("stop walk")
+	for _, name := range []string{"folder", "folder/file"} {
+		if err := disk.Walk(name, func(storagecore.Entry) error { return stop }); !errors.Is(err, stop) {
+			t.Fatalf("Walk(%q) = %v", name, err)
+		}
+	}
+	if err := disk.Move("folder", "folder/child"); !errors.Is(err, storage.ErrForbidden) {
+		t.Fatalf("move beneath source = %v", err)
+	}
+	if err := disk.Copy("folder", "copy"); !errors.Is(err, storage.ErrUnsupported) {
+		t.Fatalf("copy directory = %v", err)
+	}
+	if err := disk.Copy("folder/file", "folder/file"); err != nil {
+		t.Fatalf("copy to itself = %v", err)
+	}
+	if _, err := disk.URL("folder/file"); !errors.Is(err, storage.ErrUnsupported) {
+		t.Fatalf("private WebDAV URL = %v", err)
+	}
+	if err := disk.Delete("/"); !errors.Is(err, storage.ErrForbidden) {
+		t.Fatalf("root deletion = %v", err)
+	}
+	if err := disk.Put("folder/file/child", nil); !errors.Is(err, storage.ErrForbidden) {
+		t.Fatalf("writing through a file = %v", err)
 	}
 }

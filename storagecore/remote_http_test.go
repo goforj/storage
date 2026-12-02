@@ -57,3 +57,51 @@ func TestRemoteHTTPRejectsUnsafeEndpoints(t *testing.T) {
 		}
 	}
 }
+
+// TestRemoteHTTPStatus preserves portable error identities from provider status codes.
+func TestRemoteHTTPStatus(t *testing.T) {
+	for _, tc := range []struct {
+		status int
+		want   error
+	}{
+		{http.StatusForbidden, ErrForbidden},
+		{http.StatusPreconditionFailed, ErrConflict},
+		{http.StatusMethodNotAllowed, ErrUnsupported},
+		{http.StatusGone, ErrNotFound},
+	} {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(tc.status)
+		}))
+		t.Cleanup(server.Close)
+		client, err := NewRemoteHTTP(server.URL, func(*http.Request) error { return nil }, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := client.Request(context.Background(), http.MethodGet, client.URL("file"), nil, nil); !errors.Is(err, tc.want) {
+			t.Fatalf("HTTP %d = %v, want %v", tc.status, err, tc.want)
+		}
+	}
+}
+
+// TestRemoteBearerRejectsInvalidTokens verifies that authentication failures happen before I/O.
+func TestRemoteBearerRejectsInvalidTokens(t *testing.T) {
+	providerErr := errors.New("token refresh failed")
+	for _, tc := range []struct {
+		token       string
+		providerErr error
+		want        error
+	}{
+		{providerErr: providerErr, want: providerErr},
+		{token: "two words", want: ErrForbidden},
+		{token: "", want: ErrForbidden},
+	} {
+		source := RemoteTokenSource(func(context.Context) (string, error) { return tc.token, tc.providerErr })
+		client, err := NewRemoteHTTP("https://files.example", RemoteBearer(&source), false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := client.Request(context.Background(), http.MethodGet, client.URL("file"), nil, nil); !errors.Is(err, tc.want) {
+			t.Fatalf("credential error = %v, want %v", err, tc.want)
+		}
+	}
+}
