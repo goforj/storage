@@ -1,6 +1,6 @@
 github.com/dropbox/dropbox-sdk-go-unofficial/v6 v6.6.4 h1:esz3gYajpm2OdM7kwi9v3Ji5kpEwX0bOARYctLBkOMY=
 github.com/dropbox/dropbox-sdk-go-unofficial/v6 v6.6.4/go.mod h1:94hvIjV6FZIOiHudKXEwTCV9NFoa0CP6E8S0es17wxQ=
-github.com/goforj/storage/storagecore v0.11.1 h1:o2K9sBVho+CQP2jV9tH18DE6ACDxk4PDhn5hd+laZp8=
-github.com/goforj/storage/storagecore v0.11.1/go.mod h1:n6epEk/dinioVPKa8VkWduaf0b1ggcnycXRmd6nURCY=
+github.com/goforj/storage/storagecore v0.12.0 h1:8H4/0vpwSoF6vfSfi2I8MjcBxsKAKK9Sr3blzygrmA0=
+github.com/goforj/storage/storagecore v0.12.0/go.mod h1:n6epEk/dinioVPKa8VkWduaf0b1ggcnycXRmd6nURCY=
 golang.org/x/oauth2 v0.38.0 h1:uW7XQbcu1eoiQS7uMJvLOjPMl04bTbmY1VeRPxvbspI=
 golang.org/x/oauth2 v0.38.0/go.mod h1:IxwZNxUULJmpBFf9K/9NTMSIfZZuvuTy1gGxhigP/58=

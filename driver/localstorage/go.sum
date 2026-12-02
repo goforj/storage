@@ -1,4 +1,4 @@
-github.com/goforj/storage/storagecore v0.11.1 h1:o2K9sBVho+CQP2jV9tH18DE6ACDxk4PDhn5hd+laZp8=
-github.com/goforj/storage/storagecore v0.11.1/go.mod h1:n6epEk/dinioVPKa8VkWduaf0b1ggcnycXRmd6nURCY=
+github.com/goforj/storage/storagecore v0.12.0 h1:8H4/0vpwSoF6vfSfi2I8MjcBxsKAKK9Sr3blzygrmA0=
+github.com/goforj/storage/storagecore v0.12.0/go.mod h1:n6epEk/dinioVPKa8VkWduaf0b1ggcnycXRmd6nURCY=
 golang.org/x/sys v0.47.0 h1:o7XGOvZQCADBQQ4Y7VNq2dRWQR7JmOUW8Kxx4ZsNgWs=
 golang.org/x/sys v0.47.0/go.mod h1:4GL1E5IUh+htKOUEOaiffhrAeqysfVGipDYzABqnCmw=
