@@ -36,6 +36,8 @@ import (
 //	_ = disk
 type Storage interface {
 	// WithContext returns a derived storage handle bound to ctx for subsequent operations.
+	// Closing a derived handle also closes the shared driver if it supports
+	// Close. Let the owner close the disk after all users finish.
 	//
 	// Example: bind a timeout to storage operations
 	//

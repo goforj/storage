@@ -27,66 +27,73 @@
 </p>
 <!-- goforj:navigation:end -->
 
-Give backups, uploads, and assets their own named disks. Each disk picks its
-driver through a typed Go config. Your application uses the same calls to copy,
-walk, and restore files.
+Read, write, and list files through one Go interface. Choose a driver for
+each disk. Use a local directory for development, or a remote backend such as
+S3 for shared storage. Use a manager when backups, uploads, and assets need
+separate disks.
 
 ## Quickstart
 
-From your Go project, add Storage and the local filesystem driver. The local
-driver requires Go 1.25.0 or newer.
+Write and read a file on a local disk. The local driver requires Go 1.25.0 or
+newer. In an empty directory, create a Go module and add Storage and the local
+driver.
 
 ```sh
+go mod init example.com/storage-quickstart
 go get github.com/goforj/storage github.com/goforj/storage/driver/localstorage
 ```
+
+Save this program as `main.go`.
 
 ```go
 package main
 
 import (
-    "context"
-    "fmt"
-    "log"
-    "time"
+	"context"
+	"fmt"
+	"log"
+	"time"
 
-    "github.com/goforj/storage"
-    "github.com/goforj/storage/driver/localstorage"
+	"github.com/goforj/storage"
+	"github.com/goforj/storage/driver/localstorage"
 )
 
 func main() {
-    // Open a local disk rooted at ./data. Switching drivers only changes this setup.
-    disk, err := storage.Build(localstorage.Config{Root: "./data"})
-    if err != nil {
-        log.Fatal(err)
-    }
+	disk, err := storage.Build(localstorage.Config{Root: "./data"})
+	if err != nil {
+		log.Fatal(err)
+	}
 
-    // Give the storage calls one deadline so a slow backend can't block indefinitely.
-    ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-    defer cancel()
-    disk = disk.WithContext(ctx)
+	// Share one deadline across the write, read, and listing.
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	disk = disk.WithContext(ctx)
 
-    // Use a path relative to the disk root for both the write and the read.
-    if err := disk.Put("notes/hello.txt", []byte("hello from storage")); err != nil {
-        log.Fatal(err)
-    }
-    body, err := disk.Get("notes/hello.txt")
-    if err != nil {
-        log.Fatal(err)
-    }
-    fmt.Println(string(body))
-    // Output: hello from storage
+	if err := disk.Put("notes/hello.txt", []byte("hello from storage")); err != nil {
+		log.Fatal(err)
+	}
+	body, err := disk.Get("notes/hello.txt")
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(string(body))
+	// Output: hello from storage
 
-    // List the immediate children of notes.
-    entries, err := disk.List("notes")
-    if err != nil {
-        log.Fatal(err)
-    }
-    for _, entry := range entries {
-        fmt.Println(entry.Path)
-    }
-    // Output: notes/hello.txt
+	// List the immediate children of notes.
+	entries, err := disk.List("notes")
+	if err != nil {
+		log.Fatal(err)
+	}
+	for _, entry := range entries {
+		fmt.Println(entry.Path)
+	}
+	// Output: notes/hello.txt
 }
 ```
+
+Run `go run .`. The program creates `data/notes/hello.txt`, prints its
+contents, and prints its path relative to the disk root. Running the program
+again overwrites the same file.
 
 ### Copy, move, and delete
 
@@ -95,13 +102,13 @@ original stays in `notes`.
 
 ```go
 if err := disk.Copy("notes/hello.txt", "notes/hello-copy.txt"); err != nil {
-    log.Fatal(err)
+	log.Fatal(err)
 }
 if err := disk.Move("notes/hello-copy.txt", "archive/hello.txt"); err != nil {
-    log.Fatal(err)
+	log.Fatal(err)
 }
 if err := disk.Delete("archive/hello.txt"); err != nil {
-    log.Fatal(err)
+	log.Fatal(err)
 }
 ```
 
@@ -228,14 +235,21 @@ go get github.com/goforj/storage github.com/goforj/storage/driver/s3storage
 | Several named disks | [`storage.New(cfg)`](#new) and [`manager.Disk(name)`](#manager-disk). See the [backup example](examples/backup/README.md). |
 | Cancellation or a deadline for disk operations | [`disk.WithContext(ctx)`](#storage-withcontext) |
 
-At shutdown, call [`manager.Close()`](#manager-close). Close standalone disks that implement `io.Closer`.
+Call [`manager.Close()`](#manager-close) at shutdown for disks the manager
+opens. If you build a standalone disk that implements `io.Closer`, close it
+after all users finish. Handles created with `disk.WithContext(ctx)` share
+the underlying disk. Closing one of those handles also closes the shared
+driver, so keep cleanup with the code that owns the disk.
 
 <details>
 <summary>Setup context and direct driver handles</summary>
 
 Use [`storage.BuildContext(ctx, cfg)`](#buildcontext) to pass a context during
-disk setup. If you call a driver's `New(cfg)` directly, use
-`storagecore.ContextStorage` for its context-aware operations.
+disk setup. Use `disk.WithContext(ctx)` to pass a context to the driver's
+context-aware operations. A deadline can stop work when the driver checks
+the context. A filesystem call already in progress can outlast the deadline.
+If you call a driver's `New(cfg)` directly, use `storagecore.ContextStorage`
+for its context-aware operations.
 
 </details>
 
@@ -959,6 +973,8 @@ fmt.Println(err == nil)
 ### <a id="storage-withcontext"></a>Storage.WithContext
 
 WithContext returns a derived storage handle bound to ctx for subsequent operations.
+Closing a derived handle also closes the shared driver if it supports
+Close. Let the owner close the disk after all users finish.
 
 ```go
 disk, _ := storage.Build(localstorage.Config{
