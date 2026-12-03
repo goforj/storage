@@ -151,7 +151,7 @@ If a backend would benefit from a first-class driver, [open an issue](https://gi
 
 ## Transfer files
 
-Use `storage.WriteStream` to write from an `io.Reader` to a local or S3 disk. The caller closes the reader. S3 accepts streams of unknown length through multipart upload. S3 buffers small files in 64 KiB and uses 16 MiB parts for larger transfers, up to 10,000 parts. The previous object stays available while the new upload is in progress.
+Use `storage.WriteStream` to write from an `io.Reader` to a local, S3, GCS, or Azure Blob disk. The caller closes the reader. The stream can have an unknown length. The write replaces the destination after the reader reaches EOF.
 
 The [CSV import example](examples/import_csv/main.go) streams an HTTP response into S3. To run it, start the RustFS service from the [backup example](examples/backup/README.md). Run `go run ./import_csv <export-url>` from `examples` with a working HTTP export URL. The command writes the response to `exports/orders.csv`.
 
@@ -160,6 +160,20 @@ When the source is another disk, pass both disks to `storage.CopyFile`. The sour
 ```go
 err := storage.CopyFile(ctx, local, "exports/orders.csv", archive, "orders.csv")
 ```
+
+S3 buffers small files in 64 KiB and uses 16 MiB parts for larger streams, up to 10,000 parts. GCS uses 4 MiB resumable chunks. Azure Blob uses 4 MiB blocks, up to 50,000 blocks. Use the sized object API on Azure Blob when you need larger blocks.
+
+## Move or delete a listed S3 entry
+
+S3 can store a file named `reports` alongside the folder `reports/`. When an application acts on a row from a cursor page, pass the row's `storage.Entry` to `storage.MoveEntry` or `storage.DeleteEntry`. The entry's kind selects the file or folder at that path.
+
+```go
+err := storage.MoveEntry(ctx, disk, entry, "archive/reports")
+```
+
+Move a directory to an unused destination and keep exclusive access to that destination until the move completes. `DeleteEntry` deletes files and empty directory markers. A directory with children returns `storage.ErrForbidden`. An object with data at a trailing-slash key returns `storage.ErrUnsupported` during a directory move or deletion.
+
+S3 directory markers require a backend that supports conditional writes and deletes. `MakeDir` returns `storage.ErrConflict` if the marker key already contains data. Deleting a marker whose ETag changed also returns `storage.ErrConflict`. On Amazon S3, grant `s3:GetObject`, `s3:PutObject`, and `s3:DeleteObject` for the marker keys used by these operations.
 
 ## Sign requests for clients
 
@@ -587,7 +601,7 @@ if err := manager.Close(); err != nil {
 
 GetWithLimit reads a file into memory with a caller-supplied byte limit. It returns `ErrTooLarge` and no data if the file exceeds the limit. A zero limit accepts only an empty file. Drivers without streaming reads return `ErrUnsupported`.
 
-Local, S3, GCS, and Azure Blob support bounded reads and `storage.ReadStream`. Local and S3 support `storage.WriteStream`. Both commit the replacement after the stream reaches EOF.
+Local, S3, GCS, and Azure Blob support bounded reads and `storage.ReadStream`. All four also support `storage.WriteStream` and commit the replacement after the stream reaches EOF.
 
 See the [local streaming example](examples/local_stream/main.go) for a write and read.
 

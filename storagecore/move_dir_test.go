@@ -548,3 +548,35 @@ func TestMoveDirIgnoresDisappearedSourceEntries(t *testing.T) {
 	}
 	assertNoCallPrefix(t, deleteCalls(store.calls), "delete:src/dir")
 }
+
+type typedRollbackFixture struct {
+	*moveTestStorage
+	removed []Entry
+}
+
+// DeleteMoveDestination records the kind of each destination removed during rollback.
+func (s *typedRollbackFixture) DeleteMoveDestination(_ context.Context, entry Entry) error {
+	s.removed = append(s.removed, entry)
+	return nil
+}
+
+// TestMoveDirRollbackSeparatesEntryKinds verifies both destination kinds are cleaned up in reverse order.
+func TestMoveDirRollbackSeparatesEntryKinds(t *testing.T) {
+	base := newMoveTestStorage()
+	base.walkEntriesSet = true
+	base.walkEntries = []Entry{{Path: "src/collision", IsDir: true}, {Path: "src/collision"}}
+	base.data["src/collision"] = []byte("file")
+	failed := errors.New("copy failed after attempted write")
+	base.putHook = func(*moveTestStorage, context.Context, string, []byte) error {
+		return failed
+	}
+	disk := &typedRollbackFixture{moveTestStorage: base}
+	err := MoveDir(t.Context(), disk, "src", "dst")
+	want := []Entry{{Path: "dst/collision"}, {Path: "dst/collision", IsDir: true}, {Path: "dst", IsDir: true}}
+	if !errors.Is(err, failed) || !slices.Equal(disk.removed, want) {
+		t.Fatalf("move: %v, removed %+v, want %+v", err, disk.removed, want)
+	}
+	if got := deleteCalls(base.calls); len(got) != 0 {
+		t.Fatalf("unexpected generic delete: %v", got)
+	}
+}

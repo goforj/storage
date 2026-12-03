@@ -286,14 +286,28 @@ func (d *driver) MakeDir(ctx context.Context, p string) error {
 	if err != nil {
 		return err
 	}
+	markerKey := aws.String(key + "/")
 	_, err = d.client.PutObject(ctx, &s3.PutObjectInput{
 		Bucket:        aws.String(d.bucket),
-		Key:           aws.String(key + "/"),
+		Key:           markerKey,
 		Body:          bytes.NewReader(nil),
 		ContentLength: aws.Int64(0),
+		IfNoneMatch:   aws.String("*"),
 	})
-	if err != nil {
-		return wrapError(err)
+	err = wrapError(err)
+	if !errors.Is(err, storagecore.ErrConflict) {
+		return err
+	}
+	// A repeated mkdir is successful only when an empty marker is present.
+	marker, headErr := d.client.HeadObject(ctx, &s3.HeadObjectInput{Bucket: aws.String(d.bucket), Key: markerKey})
+	if isNotFound(headErr) {
+		return err
+	}
+	if headErr != nil {
+		return wrapError(headErr)
+	}
+	if marker.ContentLength == nil || *marker.ContentLength != 0 {
+		return fmt.Errorf("%w: S3 key %q already exists and is not a verified empty marker", storagecore.ErrConflict, *markerKey)
 	}
 	return nil
 }
@@ -322,17 +336,10 @@ func (d *driver) Delete(ctx context.Context, p string) error {
 	if entry.IsDir {
 		return d.DeleteMoveDirectory(ctx, p)
 	}
-	_, err = d.client.DeleteObject(ctx, &s3.DeleteObjectInput{
-		Bucket: aws.String(d.bucket),
-		Key:    aws.String(key),
-	})
-	if err != nil {
-		return wrapError(err)
-	}
-	return nil
+	return d.deleteFileKey(ctx, key)
 }
 
-// DeleteMoveDirectory removes only an empty directory marker, even if a file appears at its logical path.
+// DeleteMoveDirectory removes an empty directory marker only if its observed ETag still matches.
 func (d *driver) DeleteMoveDirectory(ctx context.Context, p string) error {
 	ctx = normalizeContext(ctx)
 	if err := ctx.Err(); err != nil {
@@ -353,16 +360,38 @@ func (d *driver) DeleteMoveDirectory(ctx context.Context, p string) error {
 	if err != nil {
 		return wrapError(err)
 	}
-	for _, object := range out.Contents {
-		if aws.ToString(object.Key) != key+"/" {
-			return fmt.Errorf("%w: directory not empty", storagecore.ErrForbidden)
-		}
-	}
-	if len(out.CommonPrefixes) > 0 || aws.ToBool(out.IsTruncated) {
+	if len(out.CommonPrefixes) > 0 || aws.ToBool(out.IsTruncated) || len(out.Contents) > 1 {
 		return fmt.Errorf("%w: directory not empty", storagecore.ErrForbidden)
 	}
-	_, err = d.client.DeleteObject(ctx, &s3.DeleteObjectInput{Bucket: aws.String(d.bucket), Key: aws.String(key + "/")})
+	if len(out.Contents) == 0 {
+		return nil
+	}
+	marker := out.Contents[0]
+	markerKey := key + "/"
+	if aws.ToString(marker.Key) != markerKey {
+		return fmt.Errorf("%w: directory not empty", storagecore.ErrForbidden)
+	}
+	revision, err := emptyMarkerRevision(marker)
+	if err != nil {
+		return err
+	}
+	_, err = d.client.DeleteObject(ctx, &s3.DeleteObjectInput{
+		Bucket: aws.String(d.bucket), Key: aws.String(markerKey), IfMatch: aws.String(revision),
+	})
 	return wrapError(err)
+}
+
+// emptyMarkerRevision verifies a trailing-slash object is an empty marker that can be deleted conditionally.
+func emptyMarkerRevision(marker types.Object) (string, error) {
+	key := aws.ToString(marker.Key)
+	if aws.ToInt64(marker.Size) != 0 {
+		return "", fmt.Errorf("%w: S3 directory key %q contains object data", storagecore.ErrUnsupported, key)
+	}
+	revision := strings.TrimSpace(aws.ToString(marker.ETag))
+	if marker.Size == nil || revision == "" || revision == "*" {
+		return "", fmt.Errorf("%w: S3 did not return the size and a specific ETag for marker %q", storagecore.ErrUnsupported, key)
+	}
+	return revision, nil
 }
 
 // Stat resolves files, explicit directory markers, and implicit S3 directories.
@@ -567,8 +596,19 @@ func (d *driver) Walk(ctx context.Context, p string, fn func(storagecore.Entry) 
 		prefix += "/"
 	}
 
+	return d.walkDirectory(ctx, requestedPath, prefix, false, fn)
+}
+
+// walkDirectory lists descendants and preserves both entry kinds for typed directory moves.
+func (d *driver) walkDirectory(ctx context.Context, requestedPath, prefix string, separateKinds bool, fn func(storagecore.Entry) error) error {
 	entryByPath := map[string]storagecore.Entry{}
-	found := normalized == ""
+	directoryEntries := entryByPath
+	var seenTokens map[string]struct{}
+	if separateKinds {
+		directoryEntries = map[string]storagecore.Entry{}
+		seenTokens = make(map[string]struct{})
+	}
+	found := requestedPath == ""
 	var token *string
 	for {
 		out, err := d.client.ListObjectsV2(ctx, &s3.ListObjectsV2Input{
@@ -584,6 +624,9 @@ func (d *driver) Walk(ctx context.Context, p string, fn func(storagecore.Entry) 
 				return err
 			}
 			key := aws.ToString(obj.Key)
+			if separateKinds && !strings.HasPrefix(key, prefix) {
+				return fmt.Errorf("%w: S3 listing returned an object outside %q", storagecore.ErrUnsupported, requestedPath)
+			}
 			if key != "" {
 				found = true
 			}
@@ -591,12 +634,17 @@ func (d *driver) Walk(ctx context.Context, p string, fn func(storagecore.Entry) 
 				return err
 			}
 			if strings.HasSuffix(key, "/") {
+				if separateKinds {
+					if _, err := emptyMarkerRevision(obj); err != nil {
+						return err
+					}
+				}
 				dir := strings.TrimSuffix(d.stripPrefix(key), "/")
 				if dir != "" && dir != requestedPath && (requestedPath == "" || strings.HasPrefix(dir, requestedPath+"/")) {
-					addDirectoryEntry(entryByPath, dir)
+					addDirectoryEntry(directoryEntries, dir)
 					for _, parent := range recursiveParentDirs(dir + "/marker") {
 						if parent != requestedPath && (requestedPath == "" || strings.HasPrefix(parent, requestedPath+"/")) {
-							addDirectoryEntry(entryByPath, parent)
+							addDirectoryEntry(directoryEntries, parent)
 						}
 					}
 				}
@@ -610,13 +658,20 @@ func (d *driver) Walk(ctx context.Context, p string, fn func(storagecore.Entry) 
 				if dir == requestedPath || (requestedPath != "" && !strings.HasPrefix(dir, requestedPath+"/")) {
 					continue
 				}
-				addDirectoryEntry(entryByPath, dir)
+				addDirectoryEntry(directoryEntries, dir)
 			}
 			entryByPath[rel] = storagecore.Entry{
 				Path:  rel,
 				Size:  aws.ToInt64(obj.Size),
 				IsDir: false,
 			}
+		}
+		if separateKinds && aws.ToBool(out.IsTruncated) {
+			next := aws.ToString(out.NextContinuationToken)
+			if _, seen := seenTokens[next]; next == "" || seen {
+				return fmt.Errorf("%w: S3 directory listing did not advance", storagecore.ErrUnsupported)
+			}
+			seenTokens[next] = struct{}{}
 		}
 		if aws.ToBool(out.IsTruncated) && out.NextContinuationToken != nil {
 			token = out.NextContinuationToken
@@ -630,6 +685,11 @@ func (d *driver) Walk(ctx context.Context, p string, fn func(storagecore.Entry) 
 	entries := make([]storagecore.Entry, 0, len(entryByPath))
 	for _, entry := range entryByPath {
 		entries = append(entries, entry)
+	}
+	if separateKinds {
+		for _, entry := range directoryEntries {
+			entries = append(entries, entry)
+		}
 	}
 	slices.SortFunc(entries, func(a, b storagecore.Entry) int {
 		return strings.Compare(a.Path, b.Path)
@@ -741,7 +801,7 @@ func (d *driver) Move(ctx context.Context, src, dst string) error {
 		return nil
 	}
 	if srcEntry.IsDir {
-		return storagecore.MoveDir(ctx, d, src, dst)
+		return d.MoveEntry(ctx, srcEntry, normalizedDst)
 	}
 	revision, err := d.CopyMoveFile(ctx, src, dst)
 	if err != nil {

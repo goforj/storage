@@ -32,6 +32,11 @@ type moveDirectories interface {
 	DeleteMoveDirectory(ctx context.Context, name string) error
 }
 
+// typedMoveDestination lets a backend roll back colliding file and directory entries by kind.
+type typedMoveDestination interface {
+	DeleteMoveDestination(ctx context.Context, entry Entry) error
+}
+
 // MoveDir moves a directory tree using a copy phase followed by source
 // deletion. It rolls back destination entries when copying fails. Once source
 // deletion begins, an error may leave the complete destination and the
@@ -78,10 +83,10 @@ func MoveDir(ctx context.Context, disk DirMoveStorage, src, dst string) error {
 	if err != nil {
 		return err
 	}
-	created := make([]string, 0, len(entries)+1)
+	created := make([]Entry, 0, len(entries)+1)
 	deleteFiles := make(map[string]func(context.Context) error)
 	revisioned, _ := disk.(revisionedMoveFiles)
-	created = append(created, dstPath)
+	created = append(created, Entry{Path: dstPath, IsDir: true})
 	if err := disk.MakeDir(ctx, dstPath); err != nil {
 		return rollbackMove(ctx, disk, created, fmt.Errorf("storage: create move destination %q: %w", dstPath, err))
 	}
@@ -93,14 +98,14 @@ func MoveDir(ctx context.Context, disk DirMoveStorage, src, dst string) error {
 		rel := strings.TrimPrefix(entry.Path, srcPath+"/")
 		targetPath := path.Join(dstPath, rel)
 		if entry.IsDir {
-			created = append(created, targetPath)
+			created = append(created, Entry{Path: targetPath, IsDir: true})
 			if err := disk.MakeDir(ctx, targetPath); err != nil {
 				return rollbackMove(ctx, disk, created, fmt.Errorf("storage: create move directory %q: %w", targetPath, err))
 			}
 			continue
 		}
 		if revisioned != nil {
-			created = append(created, targetPath)
+			created = append(created, Entry{Path: targetPath})
 			revision, err := revisioned.CopyMoveFile(ctx, entry.Path, targetPath)
 			if err != nil {
 				return rollbackMove(ctx, disk, created, fmt.Errorf("storage: copy move source %q: %w", entry.Path, err))
@@ -115,7 +120,7 @@ func MoveDir(ctx context.Context, disk DirMoveStorage, src, dst string) error {
 			return rollbackMove(ctx, disk, created, fmt.Errorf("storage: read move source %q: %w", entry.Path, err))
 		}
 		checksum := sha256.Sum256(data)
-		created = append(created, targetPath)
+		created = append(created, Entry{Path: targetPath})
 		if err := disk.Put(ctx, targetPath, data); err != nil {
 			return rollbackMove(ctx, disk, created, fmt.Errorf("storage: write move destination %q: %w", targetPath, err))
 		}
@@ -190,7 +195,8 @@ func deleteUnchangedMoveFile(ctx context.Context, disk DirMoveStorage, name stri
 // destination mutation so walk failures cannot leave partial destinations.
 func collectMoveEntries(ctx context.Context, disk DirMoveStorage, srcPath string) ([]Entry, error) {
 	var entries []Entry
-	seen := make(map[string]struct{})
+	seen := make(map[Entry]struct{})
+	_, supportsCollisions := disk.(typedMoveDestination)
 	err := disk.Walk(ctx, srcPath, func(entry Entry) error {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -202,10 +208,11 @@ func collectMoveEntries(ctx context.Context, disk DirMoveStorage, srcPath string
 		if err != nil || entryPath != entry.Path || !strings.HasPrefix(entryPath, srcPath+"/") {
 			return fmt.Errorf("%w: walk returned path %q outside source %q", ErrForbidden, entry.Path, srcPath)
 		}
-		if _, exists := seen[entryPath]; exists {
+		identity := Entry{Path: entryPath, IsDir: supportsCollisions && entry.IsDir}
+		if _, exists := seen[identity]; exists {
 			return fmt.Errorf("%w: walk returned duplicate path %q", ErrForbidden, entryPath)
 		}
-		seen[entryPath] = struct{}{}
+		seen[identity] = struct{}{}
 		entry.Path = entryPath
 		entries = append(entries, entry)
 		return nil
@@ -233,17 +240,25 @@ func collectMoveEntries(ctx context.Context, disk DirMoveStorage, srcPath string
 
 // rollbackMove removes destination paths in reverse creation order using a
 // context detached from caller cancellation so cancellation cannot skip cleanup.
-func rollbackMove(ctx context.Context, disk DirMoveStorage, created []string, moveErr error) error {
+func rollbackMove(ctx context.Context, disk DirMoveStorage, created []Entry, moveErr error) error {
 	cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
 	defer cancel()
 	var cleanupErrs []error
+	typed, _ := disk.(typedMoveDestination)
 	for i := len(created) - 1; i >= 0; i-- {
 		if err := cleanupCtx.Err(); err != nil {
 			cleanupErrs = append(cleanupErrs, fmt.Errorf("storage: move rollback deadline: %w", err))
 			break
 		}
-		if err := disk.Delete(cleanupCtx, created[i]); err != nil && !errors.Is(err, ErrNotFound) {
-			cleanupErrs = append(cleanupErrs, fmt.Errorf("storage: roll back move destination %q: %w", created[i], err))
+		entry := created[i]
+		var err error
+		if typed != nil {
+			err = typed.DeleteMoveDestination(cleanupCtx, entry)
+		} else {
+			err = disk.Delete(cleanupCtx, entry.Path)
+		}
+		if err != nil && !errors.Is(err, ErrNotFound) {
+			cleanupErrs = append(cleanupErrs, fmt.Errorf("storage: roll back move destination %q: %w", entry.Path, err))
 		}
 	}
 	if len(cleanupErrs) == 0 {

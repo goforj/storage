@@ -50,7 +50,7 @@ func WriteStream(ctx context.Context, disk Storage, path string, src io.Reader) 
 
 // GetWithLimit reads a file into memory with a caller-supplied byte limit. It returns `ErrTooLarge` and no data if the file exceeds the limit. A zero limit accepts only an empty file. Drivers without streaming reads return `ErrUnsupported`.
 //
-// Local, S3, GCS, and Azure Blob support bounded reads and `storage.ReadStream`. Local and S3 support `storage.WriteStream`. Both commit the replacement after the stream reaches EOF.
+// Local, S3, GCS, and Azure Blob support bounded reads and `storage.ReadStream`. All four also support `storage.WriteStream` and commit the replacement after the stream reaches EOF.
 //
 // See the [local streaming example](examples/local_stream/main.go) for a write and read.
 // @group Streaming

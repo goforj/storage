@@ -59,7 +59,7 @@ type gcsBucketHandle interface {
 
 type gcsObjectHandle interface {
 	NewReader(ctx context.Context) (io.ReadCloser, error)
-	NewWriter(ctx context.Context) gcsWriter
+	NewWriter(ctx context.Context, chunkSize int) gcsWriter
 	Delete(ctx context.Context) error
 	Attrs(ctx context.Context) (*storage.ObjectAttrs, error)
 }
@@ -238,12 +238,25 @@ func (d *driver) ReadStream(ctx context.Context, p string) (io.ReadCloser, error
 
 // Put uploads an object and aborts the writer if copying or cancellation fails.
 func (d *driver) Put(ctx context.Context, p string, contents []byte) error {
+	return d.write(ctx, p, bytes.NewReader(contents), 0)
+}
+
+// WriteStream uploads from a reader with a bounded resumable-upload buffer.
+func (d *driver) WriteStream(ctx context.Context, p string, src io.Reader) error {
+	return d.write(ctx, p, src, 4<<20)
+}
+
+// write commits the object only after the source reaches EOF.
+func (d *driver) write(ctx context.Context, p string, src io.Reader, chunkSize int) error {
 	ctx = normalizeContext(ctx)
 	if err := d.closedError(); err != nil {
 		return err
 	}
 	if err := ctx.Err(); err != nil {
 		return err
+	}
+	if src == nil {
+		return fmt.Errorf("%w: a GCS upload reader is required", storagecore.ErrForbidden)
 	}
 	key, err := d.key(p)
 	if err != nil {
@@ -252,8 +265,8 @@ func (d *driver) Put(ctx context.Context, p string, contents []byte) error {
 	if d.stripPrefix(key) == "" {
 		return fmt.Errorf("%w: logical root cannot be used as an object", storagecore.ErrForbidden)
 	}
-	w := d.client.Bucket(d.bucket).Object(key).NewWriter(ctx)
-	if _, err := copyContext(ctx, w, bytes.NewReader(contents)); err != nil {
+	w := d.client.Bucket(d.bucket).Object(key).NewWriter(ctx, chunkSize)
+	if _, err := copyContext(ctx, w, src); err != nil {
 		return joinCleanup(wrapError(err), wrapError(w.CloseWithError(err)))
 	}
 	if err := ctx.Err(); err != nil {
@@ -281,7 +294,7 @@ func (d *driver) MakeDir(ctx context.Context, p string) error {
 	if d.stripPrefix(key) == "" {
 		return nil
 	}
-	w := d.client.Bucket(d.bucket).Object(key + "/").NewWriter(ctx)
+	w := d.client.Bucket(d.bucket).Object(key+"/").NewWriter(ctx, 0)
 	if err := w.Close(); err != nil {
 		return wrapError(err)
 	}
@@ -828,12 +841,14 @@ func joinCleanup(primary, cleanup error) error {
 func copyContext(ctx context.Context, dst io.Writer, src io.Reader) (int64, error) {
 	buffer := make([]byte, 32*1024)
 	var total int64
+	emptyReads := 0
 	for {
 		if err := ctx.Err(); err != nil {
 			return total, err
 		}
 		read, readErr := src.Read(buffer)
 		if read > 0 {
+			emptyReads = 0
 			written, writeErr := dst.Write(buffer[:read])
 			total += int64(written)
 			if writeErr != nil {
@@ -841,6 +856,11 @@ func copyContext(ctx context.Context, dst io.Writer, src io.Reader) (int64, erro
 			}
 			if written != read {
 				return total, io.ErrShortWrite
+			}
+		} else if readErr == nil {
+			emptyReads++
+			if emptyReads == 100 {
+				return total, io.ErrNoProgress
 			}
 		}
 		if readErr != nil {
@@ -925,10 +945,10 @@ func (o realGCSObject) NewReader(ctx context.Context) (io.ReadCloser, error) {
 	return o.object.NewReader(ctx)
 }
 
-// NewWriter disables chunk retries so each testable upload has one completion boundary.
-func (o realGCSObject) NewWriter(ctx context.Context) gcsWriter {
+// NewWriter selects a single request for buffered input or resumable chunks for streams.
+func (o realGCSObject) NewWriter(ctx context.Context, chunkSize int) gcsWriter {
 	w := o.object.NewWriter(ctx)
-	w.ChunkSize = 0
+	w.ChunkSize = chunkSize
 	return w
 }
 
