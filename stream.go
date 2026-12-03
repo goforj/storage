@@ -28,6 +28,11 @@ func ReadStream(ctx context.Context, disk Storage, path string) (io.ReadCloser, 
 	return stream.ReadStream(ctx, path)
 }
 
+// streamWriter is the optional capability shared by uploads and cross-disk copies.
+type streamWriter interface {
+	WriteStream(context.Context, string, io.Reader) error
+}
+
 // WriteStream stores the contents of src at a logical path. The caller owns src.
 // Drivers without streaming writes return ErrUnsupported.
 // @group GoDoc
@@ -36,9 +41,7 @@ func WriteStream(ctx context.Context, disk Storage, path string, src io.Reader) 
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	stream, ok := disk.(interface {
-		WriteStream(context.Context, string, io.Reader) error
-	})
+	stream, ok := disk.(streamWriter)
 	if !ok {
 		return ErrUnsupported
 	}
@@ -47,7 +50,7 @@ func WriteStream(ctx context.Context, disk Storage, path string, src io.Reader) 
 
 // GetWithLimit reads a file into memory with a caller-supplied byte limit. It returns `ErrTooLarge` and no data if the file exceeds the limit. A zero limit accepts only an empty file. Drivers without streaming reads return `ErrUnsupported`.
 //
-// Local, S3, GCS, and Azure Blob support bounded reads and `storage.ReadStream`. Call `storage.WriteStream` to stream writes to a local disk. Local writes replace the destination atomically after the stream completes.
+// Local, S3, GCS, and Azure Blob support bounded reads and `storage.ReadStream`. Local and S3 support `storage.WriteStream`. Both commit the replacement after the stream reaches EOF.
 //
 // See the [local streaming example](examples/local_stream/main.go) for a write and read.
 // @group Streaming
