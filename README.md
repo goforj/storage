@@ -152,7 +152,7 @@ import (
 	"github.com/goforj/storage/storagetest"
 )
 
-// TestWriteNote checks that the fake disk returns the text as written.
+// TestWriteNote starts with an empty disk to isolate the write from other tests.
 func TestWriteNote(t *testing.T) {
 	disk := storagetest.Fake(t)
 	if err := disk.Put("notes/hello.txt", []byte("hello from storage")); err != nil {
