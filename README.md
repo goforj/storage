@@ -129,7 +129,9 @@ All drivers read and write byte slices. S3 and Azure Blob also support [streamin
 | <a href="https://pkg.go.dev/github.com/goforj/storage/driver/googledrivestorage"><img src="https://img.shields.io/badge/googledrive-4285F4?logo=googledrive&logoColor=white" alt="googledrive"></a> | Google Drive folders and Shared Drives | Provider copy, unused destination | Rename or reparent by ID | Unsupported |
 | <a href="https://pkg.go.dev/github.com/goforj/storage/driver/onedrivestorage"><img src="https://img.shields.io/badge/onedrive-0078D4?logo=files&logoColor=white" alt="onedrive"></a> | OneDrive and SharePoint document libraries | Buffered download and upload | Rename or reparent by ID | Unsupported |
 | <a href="https://pkg.go.dev/github.com/goforj/storage/driver/webdavstorage"><img src="https://img.shields.io/badge/webdav-64748B?logo=files&logoColor=white" alt="webdav"></a> | WebDAV collections such as Nextcloud | Server COPY, unused destination | Server MOVE | Unsupported |
-| <a href="https://pkg.go.dev/github.com/goforj/storage/driver/rclonestorage"><img src="https://img.shields.io/badge/rclone-5A45FF?logo=rclone&logoColor=white" alt="rclone"></a> | Any [Rclone remote](https://rclone.org/overview/), subject to its capabilities | Provider-native or streamed | Copy, then delete for files. Directories use copy, then content-checked delete. | Remote-dependent |
+| <a href="https://pkg.go.dev/github.com/goforj/storage/driver/rclonestorage"><img src="https://img.shields.io/badge/rclone-5A45FF?logo=rclone&logoColor=white" alt="rclone"></a> | Any configured Rclone remote, subject to its capabilities | Provider-native or streamed | Copy, then delete for files. Directories use copy, then content-checked delete. | Remote-dependent |
+
+If a backend would benefit from a first-class driver, [open an issue](https://github.com/goforj/storage/issues/new) and tell us what you need it to support. For other backends, see the [full list of Rclone backends](https://rclone.org/overview/).
 
 <a id="directories-and-access"></a>
 
