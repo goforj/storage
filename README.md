@@ -40,10 +40,8 @@ go get github.com/goforj/storage github.com/goforj/storage/driver/localstorage
 package main
 
 import (
-	"context"
 	"fmt"
 	"log"
-	"time"
 
 	"github.com/goforj/storage"
 	"github.com/goforj/storage/driver/localstorage"
@@ -52,38 +50,26 @@ import (
 func main() {
 	disk, err := storage.Build(localstorage.Config{Root: "./data"})
 	if err != nil {
-		log.Fatal(err)
+		log.Fatalf("open local disk: %v", err)
 	}
 
-	// Share one deadline across the write, read, and listing.
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	disk = disk.WithContext(ctx)
-
-	if err := disk.Put("notes/hello.txt", []byte("hello from storage")); err != nil {
-		log.Fatal(err)
+	const path = "notes/hello.txt"
+	if err := disk.Put(path, []byte("hello from storage")); err != nil {
+		log.Fatalf("write %s: %v", path, err)
 	}
-	body, err := disk.Get("notes/hello.txt")
+
+	body, err := disk.Get(path)
 	if err != nil {
-		log.Fatal(err)
+		log.Fatalf("read %s: %v", path, err)
 	}
 	fmt.Println(string(body))
 	// Output: hello from storage
-
-	entries, err := disk.List("notes")
-	if err != nil {
-		log.Fatal(err)
-	}
-	for _, entry := range entries {
-		fmt.Println(entry.Path)
-	}
-	// Output: notes/hello.txt
 }
 ```
 
 ### Copy, move, and delete
 
-Add these calls after the listing inside `main`. The program copies the original, moves the copy to `archive/hello.txt`, reads it there, and then deletes it.
+Add these calls at the end of `main` to copy the file, move the copy to `archive/hello.txt`, read it there, and delete it.
 
 ```go
 if err := disk.Copy("notes/hello.txt", "notes/hello-copy.txt"); err != nil {
