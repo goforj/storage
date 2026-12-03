@@ -176,6 +176,9 @@ func verifyS3EntryMutations(t *testing.T, disk storage.Storage) {
 	if err := disk.MakeDir(ctx, "typed/shared"); err != nil {
 		t.Fatal(err)
 	}
+	if err := disk.MakeDir(ctx, "typed/shared"); err != nil {
+		t.Fatalf("repeating MakeDir on an empty marker: %v", err)
+	}
 	if err := storage.DeleteEntry(ctx, disk, storage.Entry{Path: "typed/shared", IsDir: true}); err != nil {
 		t.Fatal(err)
 	}
@@ -223,6 +226,9 @@ func verifyS3EntryMutations(t *testing.T, disk storage.Storage) {
 		t.Fatalf("path-based move returned %v, want ErrUnsupported", err)
 	}
 	storagetest.AssertContents(t, disk, "typed/payload/child.txt", []byte("keep this child"))
+	if err := disk.MakeDir(ctx, "typed/payload"); !errors.Is(err, storage.ErrConflict) {
+		t.Errorf("creating a directory over a trailing-slash object returned %v, want ErrConflict", err)
+	}
 	original, err := objects.OpenObject(ctx, rawKey, storagecore.OpenObjectOptions{})
 	if err != nil {
 		t.Fatal(err)

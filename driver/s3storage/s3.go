@@ -286,14 +286,28 @@ func (d *driver) MakeDir(ctx context.Context, p string) error {
 	if err != nil {
 		return err
 	}
+	markerKey := aws.String(key + "/")
 	_, err = d.client.PutObject(ctx, &s3.PutObjectInput{
 		Bucket:        aws.String(d.bucket),
-		Key:           aws.String(key + "/"),
+		Key:           markerKey,
 		Body:          bytes.NewReader(nil),
 		ContentLength: aws.Int64(0),
+		IfNoneMatch:   aws.String("*"),
 	})
-	if err != nil {
-		return wrapError(err)
+	err = wrapError(err)
+	if !errors.Is(err, storagecore.ErrConflict) {
+		return err
+	}
+	// A repeated mkdir is successful only when an empty marker is present.
+	marker, headErr := d.client.HeadObject(ctx, &s3.HeadObjectInput{Bucket: aws.String(d.bucket), Key: markerKey})
+	if isNotFound(headErr) {
+		return err
+	}
+	if headErr != nil {
+		return wrapError(headErr)
+	}
+	if marker.ContentLength == nil || *marker.ContentLength != 0 {
+		return fmt.Errorf("%w: S3 key %q already exists and is not a verified empty marker", storagecore.ErrConflict, *markerKey)
 	}
 	return nil
 }

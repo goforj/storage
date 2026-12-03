@@ -579,6 +579,36 @@ func TestS3MoreBranches(t *testing.T) {
 	})
 }
 
+// TestMakeDirPreservesExistingObjects checks marker creation and idempotent retries.
+func TestMakeDirPreservesExistingObjects(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		size *int64
+		head error
+		want error
+	}{
+		{name: "existing empty marker", size: aws.Int64(0)},
+		{name: "existing object with data", size: aws.Int64(5), want: storagecore.ErrConflict},
+		{name: "unknown size", want: storagecore.ErrConflict},
+		{name: "disappeared before the check", head: &types.NotFound{}, want: storagecore.ErrConflict},
+		{name: "permission denied", head: &smithy.GenericAPIError{Code: "AccessDenied"}, want: storagecore.ErrForbidden},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			client := &fakeS3{putErr: &smithy.GenericAPIError{Code: "PreconditionFailed"}, headErr: tc.head}
+			if tc.head == nil {
+				client.headByKey = map[string]*s3.HeadObjectOutput{"folder/": {ContentLength: tc.size}}
+			}
+			d := &driver{client: client, bucket: "bucket"}
+			if err := d.MakeDir(t.Context(), "folder"); !errors.Is(err, tc.want) {
+				t.Fatalf("MakeDir returned %v, want %v", err, tc.want)
+			}
+			if len(client.putInputs) != 1 || aws.ToString(client.putInputs[0].IfNoneMatch) != "*" || len(client.headInputs) != 1 {
+				t.Fatal("expected one conditional create and one exact-key size check")
+			}
+		})
+	}
+}
+
 // TestS3DirectoryMarkersAndSafeDelete prevents recursive or ambiguous directory deletion.
 func TestS3DirectoryMarkersAndSafeDelete(t *testing.T) {
 	t.Run("make directory marker", func(t *testing.T) {
