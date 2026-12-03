@@ -1140,3 +1140,18 @@ func TestWriteStreamEnablesResumableUpload(t *testing.T) {
 		t.Fatalf("stream error %v, chunk size %d, closes %d, aborts %d", err, obj.chunkSize, obj.closeCalls, obj.abortCalls)
 	}
 }
+
+type stuckStream struct{}
+
+// Read models a source that repeatedly returns no data and no error.
+func (stuckStream) Read([]byte) (int, error) { return 0, nil }
+
+// TestWriteStreamAbortsReaderWithoutProgress prevents a stuck reader from spinning indefinitely.
+func TestWriteStreamAbortsReaderWithoutProgress(t *testing.T) {
+	obj := &fakeGCSObject{}
+	d := &driver{client: fakeGCSClient{bucket: &fakeGCSBucket{object: obj}}}
+	err := d.WriteStream(t.Context(), "report", stuckStream{})
+	if !errors.Is(err, io.ErrNoProgress) || obj.closeCalls != 0 || obj.abortCalls != 1 {
+		t.Fatalf("stream error %v, closes %d, aborts %d", err, obj.closeCalls, obj.abortCalls)
+	}
+}

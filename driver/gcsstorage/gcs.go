@@ -841,12 +841,14 @@ func joinCleanup(primary, cleanup error) error {
 func copyContext(ctx context.Context, dst io.Writer, src io.Reader) (int64, error) {
 	buffer := make([]byte, 32*1024)
 	var total int64
+	emptyReads := 0
 	for {
 		if err := ctx.Err(); err != nil {
 			return total, err
 		}
 		read, readErr := src.Read(buffer)
 		if read > 0 {
+			emptyReads = 0
 			written, writeErr := dst.Write(buffer[:read])
 			total += int64(written)
 			if writeErr != nil {
@@ -854,6 +856,11 @@ func copyContext(ctx context.Context, dst io.Writer, src io.Reader) (int64, erro
 			}
 			if written != read {
 				return total, io.ErrShortWrite
+			}
+		} else if readErr == nil {
+			emptyReads++
+			if emptyReads == 100 {
+				return total, io.ErrNoProgress
 			}
 		}
 		if readErr != nil {
