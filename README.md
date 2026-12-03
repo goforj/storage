@@ -92,13 +92,7 @@ Run the example from your module root.
 go run ./storage-quickstart
 ```
 
-Expect `hello from storage` followed by `notes/hello.txt` on a fresh disk. The path is relative to the disk root. Check the file directly to confirm that the local driver wrote the expected bytes under `./data`.
-
-```sh
-printf '%s' 'hello from storage' | cmp - data/notes/hello.txt
-```
-
-A matching file produces no output. Running the program again overwrites the same file.
+On a fresh disk, the program prints `hello from storage` followed by `notes/hello.txt`. The listed path is relative to the disk root.
 
 ### Copy, move, and delete
 
