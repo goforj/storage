@@ -47,7 +47,7 @@ func CountFiles(disk fileCounterWalker, p string) (int, error) {
 //	defer cancel()
 //	total, err := storage.CountFilesContext(ctx, disk, "docs")
 //	if err != nil {
-//		panic(err)
+//		log.Fatalf("count files: %v", err)
 //	}
 //	fmt.Println(total)
 //	// Output: 1

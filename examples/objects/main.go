@@ -9,6 +9,7 @@ import (
 	"github.com/goforj/storage"
 	"github.com/goforj/storage/driver/s3storage"
 	"github.com/goforj/storage/storagecore"
+	"log"
 	"strings"
 )
 
@@ -34,18 +35,18 @@ func main() {
 		SecretAccessKey: "storage-demo-password",
 	})
 	if err != nil {
-		panic(err)
+		log.Fatalf("build S3 disk: %v", err)
 	}
 	objects, err := storage.Objects(disk)
 	if err != nil {
-		panic(err)
+		log.Fatalf("open object streaming API: %v", err)
 	}
 	body := strings.NewReader("hello from storage")
 	info, err := objects.PutObjectContext(ctx, "stream.txt", body, storagecore.PutObjectOptions{
 		Size: body.Size(),
 	})
 	if err != nil {
-		panic(err)
+		log.Fatalf("upload object: %v", err)
 	}
 	fmt.Println(info.Key, info.Size)
 	// Output: stream.txt 18

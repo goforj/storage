@@ -96,19 +96,19 @@ type Storage interface {
 	//		Root: "/tmp/storage-delete",
 	//	})
 	//	if err != nil {
-	//		panic(err)
+	//		log.Fatalf("build local disk: %v", err)
 	//	}
 	//	const path = "docs/readme.txt"
 	//	if err := disk.Put(path, []byte("hello")); err != nil {
-	//		panic(err)
+	//		log.Fatalf("write file: %v", err)
 	//	}
 	//	if err := disk.Delete(path); err != nil {
-	//		panic(err)
+	//		log.Fatalf("delete file: %v", err)
 	//	}
 	//
 	//	exists, err := disk.Exists(path)
 	//	if err != nil {
-	//		panic(err)
+	//		log.Fatalf("check whether file exists: %v", err)
 	//	}
 	//	fmt.Println(exists)
 	//	// Output: false
@@ -292,11 +292,11 @@ type PagedStorage interface {
 	//	_ = disk.Put("docs/b.txt", []byte("b"))
 	//	paged, ok := disk.(storage.PagedStorage)
 	//	if !ok {
-	//		panic("disk does not support pagination")
+	//		log.Fatal("disk does not support pagination")
 	//	}
 	//	page, err := paged.ListPage("docs", 0, 1)
 	//	if err != nil {
-	//		panic(err)
+	//		log.Fatalf("list directory page: %v", err)
 	//	}
 	//	fmt.Println(page.Entries[0].Path, page.HasMore)
 	//	// Output: docs/a.txt true

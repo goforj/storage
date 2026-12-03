@@ -112,10 +112,10 @@ func New(cfg Config) (*Manager, error) {
 //		},
 //	})
 //	if err != nil {
-//		panic(err)
+//		log.Fatalf("create storage manager: %v", err)
 //	}
 //	if err := manager.Close(); err != nil {
-//		panic(err)
+//		log.Fatalf("close storage manager: %v", err)
 //	}
 //	fmt.Println("storage closed")
 //	// Output: storage closed

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"github.com/goforj/storage"
 	"github.com/goforj/storage/driver/localstorage"
+	"log"
 )
 
 // main keeps this generated storage example executable so documentation drift fails during compilation.
@@ -18,19 +19,19 @@ func main() {
 		Root: "/tmp/storage-delete",
 	})
 	if err != nil {
-		panic(err)
+		log.Fatalf("build local disk: %v", err)
 	}
 	const path = "docs/readme.txt"
 	if err := disk.Put(path, []byte("hello")); err != nil {
-		panic(err)
+		log.Fatalf("write file: %v", err)
 	}
 	if err := disk.Delete(path); err != nil {
-		panic(err)
+		log.Fatalf("delete file: %v", err)
 	}
 
 	exists, err := disk.Exists(path)
 	if err != nil {
-		panic(err)
+		log.Fatalf("check whether file exists: %v", err)
 	}
 	fmt.Println(exists)
 	// Output: false

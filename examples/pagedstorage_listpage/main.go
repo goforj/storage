@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"github.com/goforj/storage"
 	"github.com/goforj/storage/driver/memorystorage"
+	"log"
 )
 
 // main keeps this generated storage example executable so documentation drift fails during compilation.
@@ -22,11 +23,11 @@ func main() {
 	_ = disk.Put("docs/b.txt", []byte("b"))
 	paged, ok := disk.(storage.PagedStorage)
 	if !ok {
-		panic("disk does not support pagination")
+		log.Fatal("disk does not support pagination")
 	}
 	page, err := paged.ListPage("docs", 0, 1)
 	if err != nil {
-		panic(err)
+		log.Fatalf("list directory page: %v", err)
 	}
 	fmt.Println(page.Entries[0].Path, page.HasMore)
 	// Output: docs/a.txt true

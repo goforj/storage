@@ -469,7 +469,7 @@ cfg := s3storage.Config{
 	SecretAccessKey: "storage-demo-password",
 }
 if err := s3storage.PrepareBucketContext(ctx, cfg); err != nil {
-	panic(err)
+	log.Fatalf("prepare S3 bucket: %v", err)
 }
 fmt.Println("bucket ready")
 // Output: bucket ready
@@ -502,7 +502,7 @@ ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 defer cancel()
 total, err := storage.CountFilesContext(ctx, disk, "docs")
 if err != nil {
-	panic(err)
+	log.Fatalf("count files: %v", err)
 }
 fmt.Println(total)
 // Output: 1
@@ -601,11 +601,11 @@ _ = disk.Put("docs/a.txt", []byte("a"))
 _ = disk.Put("docs/b.txt", []byte("b"))
 paged, ok := disk.(storage.PagedStorage)
 if !ok {
-	panic("disk does not support pagination")
+	log.Fatal("disk does not support pagination")
 }
 page, err := paged.ListPage("docs", 0, 1)
 if err != nil {
-	panic(err)
+	log.Fatalf("list directory page: %v", err)
 }
 fmt.Println(page.Entries[0].Path, page.HasMore)
 // Output: docs/a.txt true
@@ -675,19 +675,19 @@ disk, err := storage.Build(localstorage.Config{
 	Root: "/tmp/storage-delete",
 })
 if err != nil {
-	panic(err)
+	log.Fatalf("build local disk: %v", err)
 }
 const path = "docs/readme.txt"
 if err := disk.Put(path, []byte("hello")); err != nil {
-	panic(err)
+	log.Fatalf("write file: %v", err)
 }
 if err := disk.Delete(path); err != nil {
-	panic(err)
+	log.Fatalf("delete file: %v", err)
 }
 
 exists, err := disk.Exists(path)
 if err != nil {
-	panic(err)
+	log.Fatalf("check whether file exists: %v", err)
 }
 fmt.Println(exists)
 // Output: false
@@ -1527,10 +1527,10 @@ manager, err := storage.New(storage.Config{
 	},
 })
 if err != nil {
-	panic(err)
+	log.Fatalf("create storage manager: %v", err)
 }
 if err := manager.Close(); err != nil {
-	panic(err)
+	log.Fatalf("close storage manager: %v", err)
 }
 fmt.Println("storage closed")
 // Output: storage closed
@@ -1643,18 +1643,18 @@ disk, err := storage.Build(s3storage.Config{
 	SecretAccessKey: "storage-demo-password",
 })
 if err != nil {
-	panic(err)
+	log.Fatalf("build S3 disk: %v", err)
 }
 objects, err := storage.Objects(disk)
 if err != nil {
-	panic(err)
+	log.Fatalf("open object streaming API: %v", err)
 }
 body := strings.NewReader("hello from storage")
 info, err := objects.PutObjectContext(ctx, "stream.txt", body, storagecore.PutObjectOptions{
 	Size: body.Size(),
 })
 if err != nil {
-	panic(err)
+	log.Fatalf("upload object: %v", err)
 }
 fmt.Println(info.Key, info.Size)
 // Output: stream.txt 18

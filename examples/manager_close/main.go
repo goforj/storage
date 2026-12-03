@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"github.com/goforj/storage"
 	"github.com/goforj/storage/driver/memorystorage"
+	"log"
 )
 
 // main keeps this generated storage example executable so documentation drift fails during compilation.
@@ -21,10 +22,10 @@ func main() {
 		},
 	})
 	if err != nil {
-		panic(err)
+		log.Fatalf("create storage manager: %v", err)
 	}
 	if err := manager.Close(); err != nil {
-		panic(err)
+		log.Fatalf("close storage manager: %v", err)
 	}
 	fmt.Println("storage closed")
 	// Output: storage closed

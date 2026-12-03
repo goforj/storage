@@ -37,7 +37,7 @@ type bucketAPI interface {
 //		SecretAccessKey: "storage-demo-password",
 //	}
 //	if err := s3storage.PrepareBucketContext(ctx, cfg); err != nil {
-//		panic(err)
+//		log.Fatalf("prepare S3 bucket: %v", err)
 //	}
 //	fmt.Println("bucket ready")
 //	// Output: bucket ready
