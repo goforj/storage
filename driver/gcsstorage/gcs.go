@@ -121,7 +121,7 @@ func (c Config) ResolvedConfig() storagecore.ResolvedConfig {
 //	if err != nil {
 //		log.Fatal(err)
 //	}
-//	defer disk.(io.Closer).Close()
+//	defer disk.Close()
 func New(cfg Config) (storagecore.Storage, error) {
 	return newFromDiskConfig(context.Background(), cfg.ResolvedConfig())
 }

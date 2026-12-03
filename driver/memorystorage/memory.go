@@ -48,6 +48,9 @@ func (c Config) ResolvedConfig() storagecore.ResolvedConfig {
 	}
 }
 
+// Close returns nil because the memory driver owns no external resources.
+func (d *driver) Close() error { return nil }
+
 // New constructs in-memory storage.
 // @group Driver Constructors
 //
@@ -57,7 +60,7 @@ func (c Config) ResolvedConfig() storagecore.ResolvedConfig {
 //	if err != nil {
 //		log.Fatal(err)
 //	}
-//	_ = disk
+//	defer disk.Close()
 func New(cfg Config) (storagecore.Storage, error) {
 	return newFromDiskConfig(context.Background(), cfg.ResolvedConfig())
 }

@@ -4,7 +4,6 @@ package rclonestorage
 
 import (
 	"bytes"
-	"io"
 	"io/fs"
 	"path/filepath"
 	"strings"
@@ -24,7 +23,7 @@ func TestRcloneZstdRoundTrip(t *testing.T) {
 		t.Fatalf("New: %v", err)
 	}
 	t.Cleanup(func() {
-		if err := store.(io.Closer).Close(); err != nil {
+		if err := store.Close(); err != nil {
 			t.Errorf("Close: %v", err)
 		}
 	})

@@ -104,6 +104,9 @@ func (c Config) ResolvedConfig() storagecore.ResolvedConfig {
 	}
 }
 
+// Close returns nil because the AWS SDK manages the client transport.
+func (d *driver) Close() error { return nil }
+
 // New prepares an S3 disk for an existing bucket. This example uses the default AWS credential chain.
 // @group Driver Constructors
 //
@@ -116,7 +119,7 @@ func (c Config) ResolvedConfig() storagecore.ResolvedConfig {
 //	if err != nil {
 //		log.Fatal(err)
 //	}
-//	_ = disk
+//	defer disk.Close()
 func New(cfg Config) (storagecore.Storage, error) {
 	return newFromDiskConfig(context.Background(), cfg.ResolvedConfig())
 }

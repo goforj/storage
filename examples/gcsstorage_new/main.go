@@ -5,7 +5,6 @@ package main
 
 import (
 	"github.com/goforj/storage/driver/gcsstorage"
-	"io"
 	"log"
 )
 
@@ -20,5 +19,5 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	defer disk.(io.Closer).Close()
+	defer disk.Close()
 }

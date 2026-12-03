@@ -83,7 +83,7 @@ func newSMBFixture(t *testing.T) (storage.Storage, func()) {
 		t.Fatal(err)
 	}
 	return disk, func() {
-		if err := disk.(io.Closer).Close(); err != nil {
+		if err := disk.Close(); err != nil {
 			t.Errorf("close SMB disk: %v", err)
 		}
 	}
@@ -305,16 +305,15 @@ func TestDirectDriverConstructors(t *testing.T) {
 		bad := cfg
 		bad.Share = "unknown-share"
 		if disk, err := smbstorage.New(bad); err == nil {
-			disk.(io.Closer).Close()
+			disk.Close()
 			t.Fatal("mounted a missing share")
 		}
 		disk, err := smbstorage.New(cfg)
 		if err != nil {
 			t.Fatal(err)
 		}
-		closer := disk.(io.Closer)
 		t.Cleanup(func() {
-			if err := errors.Join(closer.Close(), closer.Close()); err != nil {
+			if err := errors.Join(disk.Close(), disk.Close()); err != nil {
 				t.Errorf("close SMB disk: %v", err)
 			}
 		})
@@ -335,7 +334,7 @@ func TestDirectDriverConstructors(t *testing.T) {
 		bad.Prefix += "/prefix-is-file"
 		if unexpected, err := smbstorage.New(bad); !errors.Is(err, storage.ErrForbidden) {
 			if unexpected != nil {
-				unexpected.(io.Closer).Close()
+				unexpected.Close()
 			}
 			t.Fatalf("SMB config accepted a file as a prefix: %v", err)
 		}

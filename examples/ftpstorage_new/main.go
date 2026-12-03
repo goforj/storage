@@ -5,7 +5,6 @@ package main
 
 import (
 	"github.com/goforj/storage/driver/ftpstorage"
-	"io"
 	"log"
 	"os"
 )
@@ -23,5 +22,5 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	defer disk.(io.Closer).Close()
+	defer disk.Close()
 }

@@ -61,6 +61,9 @@ func (c Config) ResolvedConfig() storagecore.ResolvedConfig {
 	}
 }
 
+// Close returns nil because filesystem handles are closed by the operations that open them.
+func (d *driver) Close() error { return nil }
+
 // New constructs local storage rooted at cfg.Root with an optional prefix.
 // @group Driver Constructors
 //
@@ -73,7 +76,7 @@ func (c Config) ResolvedConfig() storagecore.ResolvedConfig {
 //	if err != nil {
 //		log.Fatal(err)
 //	}
-//	_ = disk
+//	defer disk.Close()
 func New(cfg Config) (storagecore.Storage, error) {
 	return newFromDiskConfig(context.Background(), cfg.ResolvedConfig())
 }

@@ -355,9 +355,7 @@ func newS3BenchmarkFixture(ctx context.Context) (*benchmarkFixture, error) {
 // benchmarkStoreCleanup releases driver-owned connections and workers before the next fixture.
 func benchmarkStoreCleanup(store storage.Storage) func() {
 	return func() {
-		if closer, ok := store.(io.Closer); ok {
-			_ = closer.Close()
-		}
+		_ = store.Close()
 	}
 }
 

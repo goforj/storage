@@ -27,7 +27,13 @@ import (
 //
 // @group Files
 type Storage interface {
-	// WithContext returns a derived storage handle bound to ctx for subsequent operations. Closing a derived handle also closes the shared driver if it supports Close. Let the owner close the disk after all users finish.
+	// Close releases the resources owned by a disk. Close the manager for disks it opened.
+	// Handles returned by WithContext share the same underlying disk.
+	//
+	// When upgrading, add `Close() error` to custom drivers and test doubles. Return `nil` when the disk has no resources to release.
+	Close() error
+
+	// WithContext returns a derived storage handle bound to ctx for subsequent operations. Closing the derived handle also closes the shared disk. Let the owner close the disk after all users finish.
 	// @group Context
 	//
 	// Example: observe cancellation during an operation

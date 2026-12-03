@@ -57,6 +57,7 @@ func main() {
 	if err != nil {
 		log.Fatalf("open local disk: %v", err)
 	}
+	defer disk.Close()
 
 	// Paths are relative to the disk root, so this file lives under ./data.
 	const path = "notes/hello.txt"
@@ -216,7 +217,7 @@ Use `storagetest.FakeManager` when the code under test selects a disk by name.
 
 | Group | Functions |
 |------:|-----------|
-| **Files** | [Storage](#storage) · [Copy](#storage-copy) · [Delete](#storage-delete) · [Exists](#storage-exists) · [Get](#storage-get) · [Move](#storage-move) · [Put](#storage-put) · [Stat](#storage-stat) · [URL](#storage-url) |
+| **Files** | [Storage](#storage) · [Close](#storage-close) · [Copy](#storage-copy) · [Delete](#storage-delete) · [Exists](#storage-exists) · [Get](#storage-get) · [Move](#storage-move) · [Put](#storage-put) · [Stat](#storage-stat) · [URL](#storage-url) |
 | **Directories** | [CountFiles](#countfiles) · [Entry](#entry) · [ListPageResult](#listpageresult) · [PagedStorage](#pagedstorage) · [PagedStorage.ListPage](#pagedstorage-listpage) · [PaginateEntries](#paginateentries) · [List](#storage-list) · [MakeDir](#storage-makedir) · [Walk](#storage-walk) |
 | **Construction** | [Build](#build) |
 | **Manager** | [Config](#config) · [DiskName](#diskname) · [Manager](#manager) · [Manager.Close](#manager-close) · [Manager.Default](#manager-default) · [Manager.Disk](#manager-disk) · [New](#new) · [RegisterDriver](#registerdriver) |
@@ -252,6 +253,13 @@ the source may leave a complete destination alongside the undeleted source remai
 Reserve the destination for an emulated move. Some backends also require exclusive
 access to the source because they cannot condition deletion on its original revision.
 - Unsupported operations should return ErrUnsupported.
+
+### <a id="storage-close"></a>Storage.Close
+
+Close releases the resources owned by a disk. Close the manager for disks it opened.
+Handles returned by WithContext share the same underlying disk.
+
+When upgrading, add `Close() error` to custom drivers and test doubles. Return `nil` when the disk has no resources to release.
 
 ### <a id="storage-copy"></a>Storage.Copy
 
@@ -522,6 +530,18 @@ if err := disk.Walk("docs", func(entry storage.Entry) error {
 Build constructs a single storage backend from a typed driver config without
 a Manager.
 
+```go
+disk, err := storage.Build(memorystorage.Config{})
+if err != nil {
+	log.Fatal(err)
+}
+defer disk.Close()
+
+if err := disk.Put("notes/hello.txt", []byte("hello")); err != nil {
+	log.Fatal(err)
+}
+```
+
 ## Manager
 
 ### <a id="config"></a>Config
@@ -610,7 +630,7 @@ path using the caller-provided context.
 
 ### <a id="storage-withcontext"></a>Storage.WithContext
 
-WithContext returns a derived storage handle bound to ctx for subsequent operations. Closing a derived handle also closes the shared driver if it supports Close. Let the owner close the disk after all users finish.
+WithContext returns a derived storage handle bound to ctx for subsequent operations. Closing the derived handle also closes the shared disk. Let the owner close the disk after all users finish.
 
 ```go
 disk, err := storage.Build(memorystorage.Config{})
@@ -798,6 +818,7 @@ disk, err := azureblobstorage.New(azureblobstorage.Config{
 if err != nil {
 	log.Fatal(err)
 }
+defer disk.Close()
 ```
 
 ### <a id="dropboxstorage-new"></a>dropboxstorage.New
@@ -811,6 +832,7 @@ disk, err := dropboxstorage.New(dropboxstorage.Config{
 if err != nil {
 	log.Fatal(err)
 }
+defer disk.Close()
 ```
 
 ### <a id="ftpstorage-new"></a>ftpstorage.New
@@ -826,7 +848,7 @@ disk, err := ftpstorage.New(ftpstorage.Config{
 if err != nil {
 	log.Fatal(err)
 }
-defer disk.(io.Closer).Close()
+defer disk.Close()
 ```
 
 ### <a id="gcsstorage-new"></a>gcsstorage.New
@@ -840,7 +862,7 @@ disk, err := gcsstorage.New(gcsstorage.Config{
 if err != nil {
 	log.Fatal(err)
 }
-defer disk.(io.Closer).Close()
+defer disk.Close()
 ```
 
 ### <a id="googledrivestorage-new"></a>googledrivestorage.New
@@ -857,6 +879,7 @@ disk, err := googledrivestorage.New(googledrivestorage.Config{
 if err != nil {
 	log.Fatal(err)
 }
+defer disk.Close()
 ```
 
 ### <a id="localstorage-new"></a>localstorage.New
@@ -871,6 +894,7 @@ disk, err := localstorage.New(localstorage.Config{
 if err != nil {
 	log.Fatal(err)
 }
+defer disk.Close()
 ```
 
 ### <a id="memorystorage-new"></a>memorystorage.New
@@ -882,6 +906,7 @@ disk, err := memorystorage.New(memorystorage.Config{})
 if err != nil {
 	log.Fatal(err)
 }
+defer disk.Close()
 ```
 
 ### <a id="onedrivestorage-new"></a>onedrivestorage.New
@@ -898,6 +923,7 @@ disk, err := onedrivestorage.New(onedrivestorage.Config{
 if err != nil {
 	log.Fatal(err)
 }
+defer disk.Close()
 ```
 
 ### <a id="rclonestorage-new"></a>rclonestorage.New
@@ -911,7 +937,7 @@ disk, err := rclonestorage.New(rclonestorage.Config{
 if err != nil {
 	log.Fatal(err)
 }
-defer disk.(io.Closer).Close()
+defer disk.Close()
 ```
 
 ### <a id="redisstorage-new"></a>redisstorage.New
@@ -926,7 +952,7 @@ disk, err := redisstorage.New(redisstorage.Config{
 if err != nil {
 	log.Fatal(err)
 }
-defer disk.(io.Closer).Close()
+defer disk.Close()
 ```
 
 ### <a id="s3storage-new"></a>s3storage.New
@@ -941,6 +967,7 @@ disk, err := s3storage.New(s3storage.Config{
 if err != nil {
 	log.Fatal(err)
 }
+defer disk.Close()
 ```
 
 ### <a id="s3storage-preparebucketcontext"></a>s3storage.PrepareBucketContext
@@ -982,7 +1009,7 @@ disk, err := sftpstorage.New(sftpstorage.Config{
 if err != nil {
 	log.Fatal(err)
 }
-defer disk.(io.Closer).Close()
+defer disk.Close()
 ```
 
 ### <a id="smbstorage-new"></a>smbstorage.New
@@ -999,7 +1026,7 @@ disk, err := smbstorage.New(smbstorage.Config{
 if err != nil {
 	log.Fatal(err)
 }
-defer disk.(io.Closer).Close()
+defer disk.Close()
 ```
 
 ### <a id="webdavstorage-new"></a>webdavstorage.New
@@ -1015,6 +1042,7 @@ disk, err := webdavstorage.New(webdavstorage.Config{
 if err != nil {
 	log.Fatal(err)
 }
+defer disk.Close()
 ```
 
 ## Rclone Config

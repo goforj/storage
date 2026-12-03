@@ -8,6 +8,18 @@ import (
 // Build constructs a single storage backend from a typed driver config without
 // a Manager.
 // @group Construction
+//
+// Example: build a standalone disk
+//
+//	disk, err := storage.Build(memorystorage.Config{})
+//	if err != nil {
+//		log.Fatal(err)
+//	}
+//	defer disk.Close()
+//
+//	if err := disk.Put("notes/hello.txt", []byte("hello")); err != nil {
+//		log.Fatal(err)
+//	}
 func Build(cfg DriverConfig) (Storage, error) {
 	return BuildContext(context.Background(), cfg)
 }

@@ -126,6 +126,9 @@ func TestConditionalDelete(t *testing.T) {
 	if err := disk.(*driver).DeleteMoveFileContext(context.Background(), "source", `"etag"`); !errors.Is(err, storagecore.ErrConflict) {
 		t.Fatalf("delete error = %v", err)
 	}
+	if err := disk.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
 	request := <-requests
 	if request.Method != http.MethodDelete || request.URL.Path != "/backups/scope/source" || request.Header.Get("If-Match") != `"etag"` {
 		t.Fatalf("request = %s %s, If-Match %q", request.Method, request.URL.Path, request.Header.Get("If-Match"))

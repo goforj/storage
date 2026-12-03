@@ -58,7 +58,7 @@ func init() { storagecore.RegisterDriver((Config{}).DriverName(), open) }
 //	if err != nil {
 //		log.Fatal(err)
 //	}
-//	_ = disk
+//	defer disk.Close()
 func New(cfg Config) (storagecore.Storage, error) {
 	return open(context.Background(), cfg.ResolvedConfig())
 }

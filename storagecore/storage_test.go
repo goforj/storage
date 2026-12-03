@@ -6,6 +6,29 @@ import (
 	"testing"
 )
 
+type callerOwnedRemoteBackend struct {
+	RemotePathBackend
+	closed bool
+}
+
+// Close records whether the caller-owned backend was closed.
+func (b *callerOwnedRemoteBackend) Close() error {
+	b.closed = true
+	return nil
+}
+
+// TestRemotePathStorageCloseLeavesBackendOpen verifies the adapter does not close a backend it borrows.
+func TestRemotePathStorageCloseLeavesBackendOpen(t *testing.T) {
+	backend := &callerOwnedRemoteBackend{}
+	var disk Storage = NewRemotePathStorage(backend, false)
+	if err := disk.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+	if backend.closed {
+		t.Fatal("Close closed the caller-owned backend")
+	}
+}
+
 // TestPaginateEntriesClampsBounds verifies untrusted page values cannot overflow slice bounds.
 func TestPaginateEntriesClampsBounds(t *testing.T) {
 	entries := []Entry{{Path: "a"}, {Path: "b"}, {Path: "c"}}

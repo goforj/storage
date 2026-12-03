@@ -66,6 +66,9 @@ type driver struct {
 // init registers the driver for typed construction.
 func init() { storagecore.RegisterDriver((Config{}).DriverName(), open) }
 
+// Close returns nil because the Azure SDK manages the client transport.
+func (d *driver) Close() error { return nil }
+
 // New prepares a client without contacting Azure or creating a container.
 // @group Driver Constructors
 //
@@ -78,7 +81,7 @@ func init() { storagecore.RegisterDriver((Config{}).DriverName(), open) }
 //	if err != nil {
 //		log.Fatal(err)
 //	}
-//	_ = disk
+//	defer disk.Close()
 func New(cfg Config) (storagecore.Storage, error) {
 	return open(context.Background(), cfg.ResolvedConfig())
 }

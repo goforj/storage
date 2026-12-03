@@ -55,6 +55,7 @@ func TestS3StorageWithFakeS3(t *testing.T) {
 	require.NoError(t, fs.Put("nonempty/file.txt", []byte("child")))
 	err = fs.Delete("nonempty")
 	require.ErrorIs(t, err, storagecore.ErrForbidden)
+	require.NoError(t, fs.Close())
 }
 
 // fakeServer binds IPv4 explicitly so endpoint tests do not depend on host IPv6 availability.

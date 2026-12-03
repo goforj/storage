@@ -59,6 +59,9 @@ func (c Config) ResolvedConfig() storagecore.ResolvedConfig {
 	}
 }
 
+// Close returns nil because the Dropbox SDK manages the client transport.
+func (d *driver) Close() error { return nil }
+
 // New prepares a Dropbox disk using an access token.
 // @group Driver Constructors
 //
@@ -70,7 +73,7 @@ func (c Config) ResolvedConfig() storagecore.ResolvedConfig {
 //	if err != nil {
 //		log.Fatal(err)
 //	}
-//	_ = disk
+//	defer disk.Close()
 func New(cfg Config) (storagecore.Storage, error) {
 	return newFromDiskConfig(context.Background(), cfg.ResolvedConfig())
 }

@@ -5,7 +5,6 @@ package main
 
 import (
 	"github.com/goforj/storage/driver/sftpstorage"
-	"io"
 	"log"
 	"os"
 )
@@ -24,5 +23,5 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	defer disk.(io.Closer).Close()
+	defer disk.Close()
 }

@@ -192,9 +192,7 @@ func integrationFixtures(t *testing.T) []storageFactory {
 					t.Fatalf("build redis storage: %v", err)
 				}
 				return store, func() {
-					if closer, ok := store.(interface{ Close() error }); ok {
-						_ = closer.Close()
-					}
+					_ = store.Close()
 					shutdownContainer(t, container)
 				}
 			},
@@ -318,9 +316,7 @@ func integrationFixtures(t *testing.T) []storageFactory {
 					time.Sleep(250 * time.Millisecond)
 				}
 				return store, func() {
-					if closer, ok := store.(io.Closer); ok {
-						_ = closer.Close()
-					}
+					_ = store.Close()
 				}
 			},
 		})

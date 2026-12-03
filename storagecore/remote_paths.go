@@ -33,6 +33,9 @@ func NewRemotePathStorage(backend RemotePathBackend, caseInsensitive bool) *Remo
 	return &RemotePathStorage{backend: backend, caseInsensitive: caseInsensitive}
 }
 
+// Close returns nil because this adapter owns no resources.
+func (d *RemotePathStorage) Close() error { return nil }
+
 // remoteName normalizes one logical name and protects the synthetic root from mutation.
 func remoteName(ctx context.Context, name string, allowRoot bool) (string, error) {
 	if err := ctx.Err(); err != nil {

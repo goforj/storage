@@ -14,7 +14,7 @@ import (
 
 // main keeps this generated storage example executable so documentation drift fails during compilation.
 func main() {
-	// WithContext returns a derived storage handle bound to ctx for subsequent operations. Closing a derived handle also closes the shared driver if it supports Close. Let the owner close the disk after all users finish.
+	// WithContext returns a derived storage handle bound to ctx for subsequent operations. Closing the derived handle also closes the shared disk. Let the owner close the disk after all users finish.
 
 	// Example: observe cancellation during an operation
 	disk, err := storage.Build(memorystorage.Config{})
