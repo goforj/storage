@@ -115,15 +115,6 @@ if err := disk.Delete("archive/hello.txt"); err != nil {
 }
 ```
 
-Run `go run ./storage-quickstart` again and look for `Archived copy: hello from storage`. Then check that the original still has the expected bytes and both copy paths are gone.
-
-```sh
-printf '%s' 'hello from storage' | cmp - data/notes/hello.txt &&
-	test ! -e data/notes/hello-copy.txt &&
-	test ! -e data/archive/hello.txt &&
-	printf '%s\n' 'Original kept. Copy paths removed.'
-```
-
 ## Driver Matrix
 
 Install the driver modules you use. Each driver has its own dependencies and
