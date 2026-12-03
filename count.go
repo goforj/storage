@@ -15,8 +15,7 @@ type fileCounterContextWalker interface {
 
 // CountFiles returns the recursive count of non-directory entries under path.
 //
-// CountFiles uses Walk under the hood, so it works across drivers that support
-// recursive traversal.
+// Use `CountFilesContext` when a request needs cancellation or a deadline.
 // @group Directories
 //
 // Example: count files on a disk
@@ -43,7 +42,7 @@ func CountFiles(disk fileCounterWalker, p string) (int, error) {
 
 // CountFilesContext returns the recursive count of non-directory entries under
 // path using the caller-provided context.
-// @group Context
+// @group GoDoc
 func CountFilesContext(ctx context.Context, disk any, p string) (int, error) {
 	ctx = normalizeContext(ctx)
 	if err := ctx.Err(); err != nil {

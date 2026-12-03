@@ -6,7 +6,7 @@ import (
 )
 
 // LocalRemote defines a local backend configuration.
-// @group Rclone Config
+// @group GoDoc
 type LocalRemote struct {
 	Name string
 }
@@ -35,7 +35,7 @@ func RenderLocal(remote LocalRemote) (string, error) {
 }
 
 // MustRenderLocal panics on error.
-// @group Rclone Config
+// @group GoDoc
 func MustRenderLocal(remote LocalRemote) string {
 	s, err := RenderLocal(remote)
 	if err != nil {

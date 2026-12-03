@@ -217,52 +217,20 @@ Use `storagetest.FakeManager` when the code under test selects a disk by name.
 
 | Group | Functions |
 |------:|-----------|
-| **Files** | [Storage](#storage) · [Close](#storage-close) · [Copy](#storage-copy) · [Delete](#storage-delete) · [Exists](#storage-exists) · [Get](#storage-get) · [Move](#storage-move) · [Put](#storage-put) · [Stat](#storage-stat) · [URL](#storage-url) |
-| **Directories** | [CountFiles](#countfiles) · [Entry](#entry) · [ListPageResult](#listpageresult) · [PagedStorage](#pagedstorage) · [PagedStorage.ListPage](#pagedstorage-listpage) · [PaginateEntries](#paginateentries) · [List](#storage-list) · [MakeDir](#storage-makedir) · [Walk](#storage-walk) |
+| **Files** | [Delete](#storage-delete) · [Move](#storage-move) · [Put](#storage-put) · [URL](#storage-url) |
+| **Directories** | [CountFiles](#countfiles) · [PagedStorage.ListPage](#pagedstorage-listpage) · [PaginateEntries](#paginateentries) · [List](#storage-list) · [Walk](#storage-walk) |
 | **Construction** | [Build](#build) |
-| **Manager** | [Config](#config) · [DiskName](#diskname) · [Manager](#manager) · [Manager.Close](#manager-close) · [Manager.Default](#manager-default) · [Manager.Disk](#manager-disk) · [New](#new) · [RegisterDriver](#registerdriver) |
-| **Context** | [BuildContext](#buildcontext) · [CountFilesContext](#countfilescontext) · [WithContext](#storage-withcontext) |
+| **Manager** | [New](#new) |
+| **Context** | [BuildContext](#buildcontext) · [WithContext](#storage-withcontext) |
 | **Streaming** | [Objects](#objects) |
 | **Paths** | [JoinPrefix](#joinprefix) · [NormalizePath](#normalizepath) |
 | **Driver Constructors** | [azureblob](#azureblobstorage-new) · [dropbox](#dropboxstorage-new) · [ftp](#ftpstorage-new) · [gcs](#gcsstorage-new) · [googledrive](#googledrivestorage-new) · [local](#localstorage-new) · [memory](#memorystorage-new) · [onedrive](#onedrivestorage-new) · [rclone](#rclonestorage-new) · [redis](#redisstorage-new) · [s3](#s3storage-new) · [s3storage.PrepareBucketContext](#s3storage-preparebucketcontext) · [sftp](#sftpstorage-new) · [smb](#smbstorage-new) · [webdav](#webdavstorage-new) |
-| **Rclone Config** | [LocalRemote](#rclonestorage-localremote) · [MustRenderLocal](#rclonestorage-mustrenderlocal) · [MustRenderS3](#rclonestorage-mustrenders3) · [RenderLocal](#rclonestorage-renderlocal) · [RenderS3](#rclonestorage-renders3) · [S3Remote](#rclonestorage-s3remote) |
+| **Rclone Config** | [RenderLocal](#rclonestorage-renderlocal) · [RenderS3](#rclonestorage-renders3) |
 
 
 <a id="core"></a>
 
 ## Files
-
-### <a id="storage"></a>Storage
-
-Storage is the public interface for interacting with a storage backend.
-
-Semantics:
-- Put overwrites an existing object at the same path.
-- MakeDir creates a directory-like prefix and may be implemented as a
-backend-specific directory marker on object stores.
-- List is one-level, non-recursive, and sorted lexicographically by Path.
-- List with an empty path lists from the disk root or prefix root.
-- Walk visits entries recursively in deterministic, driver-specific order.
-List and Walk reject backend names that cannot round-trip through the path API.
-- URL returns a usable access URL when the driver supports it.
-- Copy overwrites the destination object when the backend supports copy semantics.
-- Move relocates an object or directory tree and may be implemented as copy followed by delete.
-Directory moves roll back destination entries if copying fails. A failure while deleting
-the source may leave a complete destination alongside the undeleted source remainder.
-Reserve the destination for an emulated move. Some backends also require exclusive
-access to the source because they cannot condition deletion on its original revision.
-- Unsupported operations should return ErrUnsupported.
-
-### <a id="storage-close"></a>Storage.Close
-
-Close releases the resources owned by a disk. Close the manager for disks it opened.
-Handles returned by WithContext share the same underlying disk.
-
-When upgrading, add `Close() error` to custom drivers and test doubles. Return `nil` when the disk has no resources to release.
-
-### <a id="storage-copy"></a>Storage.Copy
-
-Copy copies the object at src to dst.
 
 ### <a id="storage-delete"></a>Storage.Delete
 
@@ -289,21 +257,12 @@ fmt.Println(exists)
 // Output: false
 ```
 
-### <a id="storage-exists"></a>Storage.Exists
-
-Exists reports whether an object exists at path.
-
-### <a id="storage-get"></a>Storage.Get
-
-Get reads the object at path.
-
 ### <a id="storage-move"></a>Storage.Move
 
 Move moves the object or directory tree at src to dst.
 
 For directory moves implemented as copy and delete, reserve the destination
-for the move. If source deletion fails, the complete destination and some
-source entries can both remain.
+for the move. If copying fails, the driver rolls back entries it copied. If source deletion fails, the complete destination and some source entries can both remain.
 
 Pause writes to the source during Rclone moves. Rclone checks the source
 before deleting it in a separate step. If it detects a change, it returns
@@ -350,10 +309,6 @@ fmt.Println(entry.Path, entry.Size)
 // Output: docs/readme.txt 5
 ```
 
-### <a id="storage-stat"></a>Storage.Stat
-
-Stat returns the entry at path.
-
 ### <a id="storage-url"></a>Storage.URL
 
 URL returns a usable access URL when the driver supports it.
@@ -379,8 +334,7 @@ fmt.Println("URL unsupported:", errors.Is(err, storage.ErrUnsupported))
 
 CountFiles returns the recursive count of non-directory entries under path.
 
-CountFiles uses Walk under the hood, so it works across drivers that support
-recursive traversal.
+Use `CountFilesContext` when a request needs cancellation or a deadline.
 
 ```go
 disk, err := storage.Build(memorystorage.Config{})
@@ -400,24 +354,6 @@ if err != nil {
 fmt.Println(total)
 // Output: 2
 ```
-
-### <a id="entry"></a>Entry
-
-Entry represents an item returned by List.
-
-Path is relative to the storage namespace, not an OS-native path.
-Directory-like entries are listing artifacts, not a promise of POSIX-style
-storage semantics.
-
-### <a id="listpageresult"></a>ListPageResult
-
-ListPageResult describes a paginated one-level directory listing.
-
-### <a id="pagedstorage"></a>PagedStorage
-
-PagedStorage exposes paginated one-level listing when a backend can support it.
-Use Storage for the common path and type-assert to PagedStorage when you need
-backend-driven pagination.
 
 ### <a id="pagedstorage-listpage"></a>PagedStorage.ListPage
 
@@ -473,7 +409,9 @@ fmt.Println(page.Entries[0].Path, page.HasMore)
 
 ### <a id="storage-list"></a>Storage.List
 
-List returns the immediate children under path.
+List returns immediate children sorted by path. Pass an empty path to list the disk root.
+
+Each entry path is relative to the disk root. Use Walk to visit descendants.
 
 ```go
 disk, err := storage.Build(memorystorage.Config{})
@@ -493,10 +431,6 @@ for _, entry := range entries {
 }
 // Output: docs/readme.txt
 ```
-
-### <a id="storage-makedir"></a>Storage.MakeDir
-
-MakeDir creates a directory-like entry at path.
 
 ### <a id="storage-walk"></a>Storage.Walk
 
@@ -526,8 +460,9 @@ if err := disk.Walk("docs", func(entry storage.Entry) error {
 
 ### <a id="build"></a>Build
 
-Build constructs a single storage backend from a typed driver config without
-a Manager.
+Build opens a standalone disk from a driver configuration. Close it when you finish using it.
+
+If you implement a custom driver or test double, add `Close() error`. Return `nil` when the disk has no resources to release.
 
 ```go
 disk, err := storage.Build(memorystorage.Config{})
@@ -543,33 +478,9 @@ if err := disk.Put("notes/hello.txt", []byte("hello")); err != nil {
 
 ## Manager
 
-### <a id="config"></a>Config
-
-Config defines named disks using typed driver configs.
-
-### <a id="diskname"></a>DiskName
-
-DiskName is a typed identifier for configured disks.
-
-### <a id="manager"></a>Manager
-
-Manager holds named storage disks.
-
-### <a id="manager-close"></a>Manager.Close
-
-Close releases all initialized disks once in reverse deterministic construction order.
-
-### <a id="manager-default"></a>Manager.Default
-
-Default returns the default disk or panics if misconfigured.
-
-### <a id="manager-disk"></a>Manager.Disk
-
-Disk returns a named disk or an error if it does not exist.
-
 ### <a id="new"></a>New
 
-New constructs a Manager and eagerly initializes all disks.
+New opens the configured disks. Set `Default` to one of their names and call `manager.Close()` at shutdown to close them all.
 
 ```go
 manager, err := storage.New(storage.Config{
@@ -603,10 +514,6 @@ if err := manager.Close(); err != nil {
 }
 ```
 
-### <a id="registerdriver"></a>RegisterDriver
-
-RegisterDriver makes a driver available to the Manager. It panics on duplicate registrations.
-
 ## Context
 
 ### <a id="buildcontext"></a>BuildContext
@@ -621,11 +528,6 @@ _, err := storage.BuildContext(ctx, memorystorage.Config{})
 fmt.Println(errors.Is(err, context.Canceled))
 // Output: true
 ```
-
-### <a id="countfilescontext"></a>CountFilesContext
-
-CountFilesContext returns the recursive count of non-directory entries under
-path using the caller-provided context.
 
 ### <a id="storage-withcontext"></a>Storage.WithContext
 
@@ -974,18 +876,6 @@ defer disk.Close()
 
 ## Rclone Config
 
-### <a id="rclonestorage-localremote"></a>rclonestorage.LocalRemote
-
-LocalRemote defines a local backend configuration.
-
-### <a id="rclonestorage-mustrenderlocal"></a>rclonestorage.MustRenderLocal
-
-MustRenderLocal panics on error.
-
-### <a id="rclonestorage-mustrenders3"></a>rclonestorage.MustRenderS3
-
-MustRenderS3 panics on error.
-
 ### <a id="rclonestorage-renderlocal"></a>rclonestorage.RenderLocal
 
 RenderLocal returns ini-formatted rclone config for a local backend.
@@ -1021,10 +911,6 @@ header, _, _ := strings.Cut(cfg, "\n")
 fmt.Println(header)
 // Output: [assets]
 ```
-
-### <a id="rclonestorage-s3remote"></a>rclonestorage.S3Remote
-
-S3Remote defines parameters for constructing an rclone S3 remote.
 <!-- api:embed:end -->
 
 ## Development

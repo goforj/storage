@@ -12,7 +12,9 @@ import (
 
 // main keeps this generated storage example executable so documentation drift fails during compilation.
 func main() {
-	// List returns the immediate children under path.
+	// List returns immediate children sorted by path. Pass an empty path to list the disk root.
+	//
+	// Each entry path is relative to the disk root. Use Walk to visit descendants.
 
 	// Example: list a directory
 	disk, err := storage.Build(memorystorage.Config{})

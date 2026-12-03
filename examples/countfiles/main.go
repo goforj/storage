@@ -14,8 +14,7 @@ import (
 func main() {
 	// CountFiles returns the recursive count of non-directory entries under path.
 	//
-	// CountFiles uses Walk under the hood, so it works across drivers that support
-	// recursive traversal.
+	// Use `CountFilesContext` when a request needs cancellation or a deadline.
 
 	// Example: count files on a disk
 	disk, err := storage.Build(memorystorage.Config{})

@@ -5,8 +5,9 @@ import (
 	"fmt"
 )
 
-// Build constructs a single storage backend from a typed driver config without
-// a Manager.
+// Build opens a standalone disk from a driver configuration. Close it when you finish using it.
+//
+// If you implement a custom driver or test double, add `Close() error`. Return `nil` when the disk has no resources to release.
 // @group Construction
 //
 // Example: build a standalone disk

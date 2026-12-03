@@ -25,7 +25,7 @@ import (
 //     access to the source because they cannot condition deletion on its original revision.
 //   - Unsupported operations should return ErrUnsupported.
 //
-// @group Files
+// @group GoDoc
 type Storage interface {
 	// Close releases the resources owned by a disk. Close the manager for disks it opened.
 	// Handles returned by WithContext share the same underlying disk.
@@ -55,6 +55,7 @@ type Storage interface {
 	Get(p string) ([]byte, error)
 
 	// Put writes an object at path, overwriting any existing object.
+	// @group Files
 	//
 	// Example: write an object
 	//
@@ -75,10 +76,10 @@ type Storage interface {
 	Put(p string, contents []byte) error
 
 	// MakeDir creates a directory-like entry at path.
-	// @group Directories
 	MakeDir(p string) error
 
 	// Delete removes the object at path.
+	// @group Files
 	//
 	// Example: delete an object
 	//
@@ -108,7 +109,9 @@ type Storage interface {
 	// Exists reports whether an object exists at path.
 	Exists(p string) (bool, error)
 
-	// List returns the immediate children under path.
+	// List returns immediate children sorted by path. Pass an empty path to list the disk root.
+	//
+	// Each entry path is relative to the disk root. Use Walk to visit descendants.
 	// @group Directories
 	//
 	// Example: list a directory
@@ -161,12 +164,12 @@ type Storage interface {
 	// Move moves the object or directory tree at src to dst.
 	//
 	// For directory moves implemented as copy and delete, reserve the destination
-	// for the move. If source deletion fails, the complete destination and some
-	// source entries can both remain.
+	// for the move. If copying fails, the driver rolls back entries it copied. If source deletion fails, the complete destination and some source entries can both remain.
 	//
 	// Pause writes to the source during Rclone moves. Rclone checks the source
 	// before deleting it in a separate step. If it detects a change, it returns
 	// ErrConflict and keeps the changed source.
+	// @group Files
 	//
 	// Example: move an object
 	//
@@ -190,6 +193,7 @@ type Storage interface {
 	Move(src, dst string) error
 
 	// URL returns a usable access URL when the driver supports it.
+	// @group Files
 	//
 	// Example: handle unsupported url generation
 	//
@@ -209,18 +213,19 @@ type Storage interface {
 }
 
 // ListPageResult describes a paginated one-level directory listing.
-// @group Directories
+// @group GoDoc
 type ListPageResult = storagecore.ListPageResult
 
 // PagedStorage exposes paginated one-level listing when a backend can support it.
 // Use Storage for the common path and type-assert to PagedStorage when you need
 // backend-driven pagination.
-// @group Directories
+// @group GoDoc
 type PagedStorage interface {
 	// ListPage returns one page of immediate children under path.
 	//
 	// Most drivers fetch the full current listing on each call. On S3, use
 	// WalkObjectsContext to process one provider page at a time.
+	// @group Directories
 	//
 	// Example: list one child at a time
 	//
@@ -263,7 +268,7 @@ type PagedStorage interface {
 // Path is relative to the storage namespace, not an OS-native path.
 // Directory-like entries are listing artifacts, not a promise of POSIX-style
 // storage semantics.
-// @group Directories
+// @group GoDoc
 type Entry = storagecore.Entry
 
 var (
@@ -291,7 +296,7 @@ func PaginateEntries(entries []Entry, offset, limit int) ListPageResult {
 }
 
 // DiskName is a typed identifier for configured disks.
-// @group Manager
+// @group GoDoc
 type DiskName = storagecore.DiskName
 
 // DriverConfig is implemented by typed driver configs such as localstorage.Config or
@@ -303,7 +308,7 @@ type DriverConfig interface {
 }
 
 // Config defines named disks using typed driver configs.
-// @group Manager
+// @group GoDoc
 type Config struct {
 	Default DiskName
 	Disks   map[DiskName]DriverConfig

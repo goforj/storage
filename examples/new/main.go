@@ -12,7 +12,7 @@ import (
 
 // main keeps this generated storage example executable so documentation drift fails during compilation.
 func main() {
-	// New constructs a Manager and eagerly initializes all disks.
+	// New opens the configured disks. Set `Default` to one of their names and call `manager.Close()` at shutdown to close them all.
 
 	// Example: build a manager with named disks
 	manager, err := storage.New(storage.Config{

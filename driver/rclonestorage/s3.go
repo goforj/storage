@@ -6,7 +6,7 @@ import (
 )
 
 // S3Remote defines parameters for constructing an rclone S3 remote.
-// @group Rclone Config
+// @group GoDoc
 type S3Remote struct {
 	Name               string
 	Endpoint           string
@@ -78,7 +78,7 @@ func RenderS3(opts S3Remote) (string, error) {
 }
 
 // MustRenderS3 panics on error.
-// @group Rclone Config
+// @group GoDoc
 func MustRenderS3(opts S3Remote) string {
 	s, err := RenderS3(opts)
 	if err != nil {

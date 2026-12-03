@@ -9,7 +9,7 @@ import (
 )
 
 // Manager holds named storage disks.
-// @group Manager
+// @group GoDoc
 type Manager struct {
 	defaultDisk DiskName
 	disks       map[DiskName]Storage
@@ -18,7 +18,7 @@ type Manager struct {
 	closeErr    error
 }
 
-// New constructs a Manager and eagerly initializes all disks.
+// New opens the configured disks. Set `Default` to one of their names and call `manager.Close()` at shutdown to close them all.
 // @group Manager
 //
 // Example: build a manager with named disks
@@ -112,7 +112,7 @@ func New(cfg Config) (*Manager, error) {
 }
 
 // Close releases all initialized disks once in reverse deterministic construction order.
-// @group Manager
+// @group GoDoc
 func (m *Manager) Close() error {
 	if m == nil {
 		return nil
@@ -153,7 +153,7 @@ func joinManagerCleanup(initErr, cleanupErr error) error {
 }
 
 // Default returns the default disk or panics if misconfigured.
-// @group Manager
+// @group GoDoc
 func (m *Manager) Default() Storage {
 	d, ok := m.disks[m.defaultDisk]
 	if !ok {
@@ -163,7 +163,7 @@ func (m *Manager) Default() Storage {
 }
 
 // Disk returns a named disk or an error if it does not exist.
-// @group Manager
+// @group GoDoc
 func (m *Manager) Disk(name DiskName) (Storage, error) {
 	d, ok := m.disks[name]
 	if !ok {

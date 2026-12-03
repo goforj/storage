@@ -12,7 +12,7 @@ import (
 type DriverFactory func(ctx context.Context, cfg ResolvedConfig) (Storage, error)
 
 // RegisterDriver makes a driver available to the Manager. It panics on duplicate registrations.
-// @group Manager
+// @group GoDoc
 func RegisterDriver(name string, factory DriverFactory) {
 	if factory == nil {
 		panic(fmt.Sprintf("storage: driver %q factory is nil", name))
