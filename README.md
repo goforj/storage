@@ -71,15 +71,18 @@ func main() {
 
 ### Copy, move, and delete
 
-Add these calls at the end of `main` to copy the file, move the copy to `archive/hello.txt`, read it there, and delete it.
+Add these calls at the end of `main`.
 
 ```go
+// Work on a copy so the original stays in notes.
 if err := disk.Copy("notes/hello.txt", "notes/hello-copy.txt"); err != nil {
 	log.Fatal(err)
 }
 if err := disk.Move("notes/hello-copy.txt", "archive/hello.txt"); err != nil {
 	log.Fatal(err)
 }
+
+// Read from the destination to verify the move before cleanup.
 archived, err := disk.Get("archive/hello.txt")
 if err != nil {
 	log.Fatal(err)
