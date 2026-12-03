@@ -16,7 +16,7 @@ func (d *driver) DeleteEntry(ctx context.Context, entry storagecore.Entry) error
 		return err
 	}
 	if entry.IsDir {
-		return d.deleteDirectoryMarker(ctx, entry.Path, true)
+		return d.DeleteMoveDirectory(ctx, entry.Path)
 	}
 	key, err := d.fileKey(entry.Path)
 	if err != nil {
@@ -92,11 +92,6 @@ func (m *explicitDirectoryMove) Walk(ctx context.Context, p string, fn func(stor
 		return err
 	}
 	return m.walkDirectory(ctx, p, key+"/", true, fn)
-}
-
-// DeleteMoveDirectory uses conditional marker deletion during explicit moves.
-func (m *explicitDirectoryMove) DeleteMoveDirectory(ctx context.Context, p string) error {
-	return m.deleteDirectoryMarker(ctx, p, true)
 }
 
 // DeleteMoveDestination rolls back only the destination kind created by this move.

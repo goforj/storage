@@ -106,7 +106,8 @@ func TestExplicitDirectoryProbeFailures(t *testing.T) {
 	}{
 		{&s3.ListObjectsV2Output{Contents: []types.Object{{Key: aws.String("scope/outside/report")}}}, "outside"},
 		{&s3.ListObjectsV2Output{IsTruncated: aws.Bool(true)}, "did not advance"},
-		{&s3.ListObjectsV2Output{Contents: []types.Object{{Key: aws.String("scope/src/data/"), Size: aws.Int64(7)}}}, "not an empty marker"},
+		{&s3.ListObjectsV2Output{Contents: []types.Object{{Key: aws.String("scope/src/data/"), Size: aws.Int64(7)}}}, "contains object data"},
+		{&s3.ListObjectsV2Output{Contents: []types.Object{{Key: aws.String("scope/src/"), Size: aws.Int64(0)}}}, "specific ETag"},
 	} {
 		provider := &fakeS3{listSeq: []*s3.ListObjectsV2Output{
 			{Contents: []types.Object{{Key: aws.String("scope/src/")}}}, {}, tc.page,
@@ -131,6 +132,7 @@ func TestDeleteDirectoryEntryProtectsMarkerData(t *testing.T) {
 		{name: "object with data", items: []types.Object{{Key: aws.String("reports/"), Size: aws.Int64(7), ETag: aws.String("data")}}, want: storagecore.ErrUnsupported},
 		{name: "missing size", items: []types.Object{{Key: aws.String("reports/"), ETag: aws.String("unknown")}}, want: storagecore.ErrUnsupported},
 		{name: "missing revision", items: []types.Object{{Key: aws.String("reports/"), Size: aws.Int64(0)}}, want: storagecore.ErrUnsupported},
+		{name: "wildcard revision", items: []types.Object{{Key: aws.String("reports/"), Size: aws.Int64(0), ETag: aws.String("*")}}, want: storagecore.ErrUnsupported},
 		{name: "empty marker", items: []types.Object{{Key: aws.String("reports/"), Size: aws.Int64(0), ETag: aws.String("empty")}}, revision: "empty"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -169,17 +171,31 @@ func TestMoveDirectoryEntryRejectsRepeatedPageToken(t *testing.T) {
 	}
 }
 
-// TestDeleteDirectoryEntryReportsChangedMarker verifies a revision mismatch does not trigger an unconditional delete.
-func TestDeleteDirectoryEntryReportsChangedMarker(t *testing.T) {
-	client := &fakeS3{
-		listOut: &s3.ListObjectsV2Output{Contents: []types.Object{{Key: aws.String("reports/"), Size: aws.Int64(0), ETag: aws.String(`"original"`)}}},
-		delErr:  &smithy.GenericAPIError{Code: "PreconditionFailed"},
-	}
-	disk := &driver{client: client, bucket: "bucket"}
-	if err := disk.DeleteEntry(t.Context(), storagecore.Entry{Path: "reports", IsDir: true}); !errors.Is(err, storagecore.ErrConflict) {
-		t.Fatalf("delete returned %v, want ErrConflict", err)
-	}
-	if len(client.deleteInputs) != 1 || aws.ToString(client.deleteInputs[0].IfMatch) != `"original"` {
-		t.Fatal("expected exactly one delete using the original ETag")
+// TestDirectoryDeletionReportsChangedMarker verifies that each directory deletion path uses the observed ETag.
+func TestDirectoryDeletionReportsChangedMarker(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		delete func(*driver) error
+	}{
+		{"typed", func(d *driver) error {
+			return d.DeleteEntry(t.Context(), storagecore.Entry{Path: "reports", IsDir: true})
+		}},
+		{"path based", func(d *driver) error { return d.Delete(t.Context(), "reports") }},
+		{"move cleanup", func(d *driver) error { return d.DeleteMoveDirectory(t.Context(), "reports") }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			client := &fakeS3{
+				headByKey: map[string]*s3.HeadObjectOutput{"reports/": {}},
+				listOut:   &s3.ListObjectsV2Output{Contents: []types.Object{{Key: aws.String("reports/"), Size: aws.Int64(0), ETag: aws.String(`"original"`)}}},
+				delErr:    &smithy.GenericAPIError{Code: "PreconditionFailed"},
+			}
+			disk := &driver{client: client, bucket: "bucket"}
+			if err := tc.delete(disk); !errors.Is(err, storagecore.ErrConflict) {
+				t.Fatalf("delete returned %v, want ErrConflict", err)
+			}
+			if len(client.deleteInputs) != 1 || aws.ToString(client.deleteInputs[0].IfMatch) != `"original"` {
+				t.Fatal("expected exactly one delete using the original ETag")
+			}
+		})
 	}
 }

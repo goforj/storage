@@ -173,6 +173,8 @@ err := storage.MoveEntry(ctx, disk, entry, "archive/reports")
 
 Move a directory to an unused destination and keep exclusive access to that destination until the move completes. `DeleteEntry` deletes files and empty directory markers. A directory with children returns `storage.ErrForbidden`. An object with data at a trailing-slash key returns `storage.ErrUnsupported` during a directory move or deletion.
 
+Removing an S3 directory marker requires a backend that supports conditional deletes by ETag. On Amazon S3, grant `s3:GetObject` and `s3:DeleteObject` for the marker keys. A changed ETag returns `storage.ErrConflict`.
+
 ## Sign requests for clients
 
 On S3, use `storage.SignDownload` or `storage.SignUpload` when a client needs temporary access to one object. Pass the TTL in whole seconds, from one second to seven days. Temporary credentials can expire sooner. Send the returned URL, method, and headers to the client.

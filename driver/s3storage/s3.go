@@ -325,13 +325,8 @@ func (d *driver) Delete(ctx context.Context, p string) error {
 	return d.deleteFileKey(ctx, key)
 }
 
-// DeleteMoveDirectory removes only an empty directory marker, even if a file appears at its logical path.
+// DeleteMoveDirectory removes an empty directory marker only if its observed ETag still matches.
 func (d *driver) DeleteMoveDirectory(ctx context.Context, p string) error {
-	return d.deleteDirectoryMarker(ctx, p, false)
-}
-
-// deleteDirectoryMarker verifies that a marker is empty before deleting its exact key.
-func (d *driver) deleteDirectoryMarker(ctx context.Context, p string, requireRevision bool) error {
 	ctx = normalizeContext(ctx)
 	if err := ctx.Err(); err != nil {
 		return err
@@ -351,29 +346,38 @@ func (d *driver) deleteDirectoryMarker(ctx context.Context, p string, requireRev
 	if err != nil {
 		return wrapError(err)
 	}
-	input := &s3.DeleteObjectInput{Bucket: aws.String(d.bucket), Key: aws.String(key + "/")}
-	for _, object := range out.Contents {
-		if aws.ToString(object.Key) != key+"/" {
-			return fmt.Errorf("%w: directory not empty", storagecore.ErrForbidden)
-		}
-		if aws.ToInt64(object.Size) != 0 {
-			return fmt.Errorf("%w: S3 directory key contains object data", storagecore.ErrUnsupported)
-		}
-		if requireRevision {
-			if object.Size == nil || aws.ToString(object.ETag) == "" {
-				return fmt.Errorf("%w: S3 did not return the directory marker size and ETag", storagecore.ErrUnsupported)
-			}
-			input.IfMatch = object.ETag
-		}
-	}
-	if len(out.CommonPrefixes) > 0 || aws.ToBool(out.IsTruncated) {
+	if len(out.CommonPrefixes) > 0 || aws.ToBool(out.IsTruncated) || len(out.Contents) > 1 {
 		return fmt.Errorf("%w: directory not empty", storagecore.ErrForbidden)
 	}
-	if requireRevision && input.IfMatch == nil {
+	if len(out.Contents) == 0 {
 		return nil
 	}
-	_, err = d.client.DeleteObject(ctx, input)
+	marker := out.Contents[0]
+	markerKey := key + "/"
+	if aws.ToString(marker.Key) != markerKey {
+		return fmt.Errorf("%w: directory not empty", storagecore.ErrForbidden)
+	}
+	revision, err := emptyMarkerRevision(marker)
+	if err != nil {
+		return err
+	}
+	_, err = d.client.DeleteObject(ctx, &s3.DeleteObjectInput{
+		Bucket: aws.String(d.bucket), Key: aws.String(markerKey), IfMatch: aws.String(revision),
+	})
 	return wrapError(err)
+}
+
+// emptyMarkerRevision verifies a trailing-slash object is an empty marker that can be deleted conditionally.
+func emptyMarkerRevision(marker types.Object) (string, error) {
+	key := aws.ToString(marker.Key)
+	if aws.ToInt64(marker.Size) != 0 {
+		return "", fmt.Errorf("%w: S3 directory key %q contains object data", storagecore.ErrUnsupported, key)
+	}
+	revision := strings.TrimSpace(aws.ToString(marker.ETag))
+	if marker.Size == nil || revision == "" || revision == "*" {
+		return "", fmt.Errorf("%w: S3 did not return the size and a specific ETag for marker %q", storagecore.ErrUnsupported, key)
+	}
+	return revision, nil
 }
 
 // Stat resolves files, explicit directory markers, and implicit S3 directories.
@@ -616,8 +620,10 @@ func (d *driver) walkDirectory(ctx context.Context, requestedPath, prefix string
 				return err
 			}
 			if strings.HasSuffix(key, "/") {
-				if separateKinds && (obj.Size == nil || aws.ToInt64(obj.Size) != 0) {
-					return fmt.Errorf("%w: S3 directory key %q is not an empty marker", storagecore.ErrUnsupported, key)
+				if separateKinds {
+					if _, err := emptyMarkerRevision(obj); err != nil {
+						return err
+					}
 				}
 				dir := strings.TrimSuffix(d.stripPrefix(key), "/")
 				if dir != "" && dir != requestedPath && (requestedPath == "" || strings.HasPrefix(dir, requestedPath+"/")) {
@@ -781,7 +787,7 @@ func (d *driver) Move(ctx context.Context, src, dst string) error {
 		return nil
 	}
 	if srcEntry.IsDir {
-		return storagecore.MoveDir(ctx, d, src, dst)
+		return d.MoveEntry(ctx, srcEntry, normalizedDst)
 	}
 	revision, err := d.CopyMoveFile(ctx, src, dst)
 	if err != nil {

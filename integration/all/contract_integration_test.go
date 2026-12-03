@@ -218,6 +218,11 @@ func verifyS3EntryMutations(t *testing.T, disk storage.Storage) {
 	if err := storage.MoveEntry(ctx, disk, entry, "typed/payload-moved"); !errors.Is(err, storage.ErrUnsupported) {
 		t.Fatalf("moving a trailing-slash object as a directory returned %v", err)
 	}
+	put("typed/payload/child.txt", "keep this child")
+	if err := disk.Move(ctx, "typed/payload", "typed/payload-moved"); !errors.Is(err, storage.ErrUnsupported) {
+		t.Fatalf("path-based move returned %v, want ErrUnsupported", err)
+	}
+	storagetest.AssertContents(t, disk, "typed/payload/child.txt", []byte("keep this child"))
 	original, err := objects.OpenObject(ctx, rawKey, storagecore.OpenObjectOptions{})
 	if err != nil {
 		t.Fatal(err)

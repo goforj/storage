@@ -633,13 +633,13 @@ func TestS3DirectoryMarkersAndSafeDelete(t *testing.T) {
 	t.Run("delete empty marker", func(t *testing.T) {
 		client := &fakeS3{
 			headByKey: map[string]*s3.HeadObjectOutput{"pre/folder/": {}},
-			listOut:   &s3.ListObjectsV2Output{Contents: []types.Object{{Key: aws.String("pre/folder/")}}},
+			listOut:   &s3.ListObjectsV2Output{Contents: []types.Object{{Key: aws.String("pre/folder/"), Size: aws.Int64(0), ETag: aws.String(`"empty"`)}}},
 		}
 		d := &driver{client: client, bucket: "bucket", prefix: "pre"}
 		if err := d.Delete(context.Background(), "folder"); err != nil {
 			t.Fatalf("Delete: %v", err)
 		}
-		if len(client.deleteInputs) != 1 || aws.ToString(client.deleteInputs[0].Key) != "pre/folder/" {
+		if len(client.deleteInputs) != 1 || aws.ToString(client.deleteInputs[0].Key) != "pre/folder/" || aws.ToString(client.deleteInputs[0].IfMatch) != `"empty"` {
 			t.Fatalf("DeleteObject = %+v", client.deleteInputs)
 		}
 	})
