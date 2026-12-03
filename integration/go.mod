@@ -5,22 +5,22 @@ go 1.26.0
 require (
 	github.com/Azure/azure-sdk-for-go/sdk/storage/azblob v1.8.3
 	github.com/fsouza/fake-gcs-server v1.56.1
-	github.com/goforj/storage v0.14.0
-	github.com/goforj/storage/driver/azureblobstorage v0.14.0
-	github.com/goforj/storage/driver/ftpstorage v0.14.0
-	github.com/goforj/storage/driver/gcsstorage v0.14.0
-	github.com/goforj/storage/driver/googledrivestorage v0.14.0
-	github.com/goforj/storage/driver/localstorage v0.14.0
-	github.com/goforj/storage/driver/memorystorage v0.14.0
-	github.com/goforj/storage/driver/onedrivestorage v0.14.0
-	github.com/goforj/storage/driver/rclonestorage v0.14.0
-	github.com/goforj/storage/driver/redisstorage v0.14.0
-	github.com/goforj/storage/driver/s3storage v0.14.0
-	github.com/goforj/storage/driver/sftpstorage v0.14.0
-	github.com/goforj/storage/driver/smbstorage v0.14.0
-	github.com/goforj/storage/driver/webdavstorage v0.14.0
-	github.com/goforj/storage/storagecore v0.14.0
-	github.com/goforj/storage/storagetest v0.14.0
+	github.com/goforj/storage v0.15.0
+	github.com/goforj/storage/driver/azureblobstorage v0.15.0
+	github.com/goforj/storage/driver/ftpstorage v0.15.0
+	github.com/goforj/storage/driver/gcsstorage v0.15.0
+	github.com/goforj/storage/driver/googledrivestorage v0.15.0
+	github.com/goforj/storage/driver/localstorage v0.15.0
+	github.com/goforj/storage/driver/memorystorage v0.15.0
+	github.com/goforj/storage/driver/onedrivestorage v0.15.0
+	github.com/goforj/storage/driver/rclonestorage v0.15.0
+	github.com/goforj/storage/driver/redisstorage v0.15.0
+	github.com/goforj/storage/driver/s3storage v0.15.0
+	github.com/goforj/storage/driver/sftpstorage v0.15.0
+	github.com/goforj/storage/driver/smbstorage v0.15.0
+	github.com/goforj/storage/driver/webdavstorage v0.15.0
+	github.com/goforj/storage/storagecore v0.15.0
+	github.com/goforj/storage/storagetest v0.15.0
 	github.com/goftp/server v0.0.0-20200708154336-f64f7c2d8a42
 	github.com/testcontainers/testcontainers-go v0.45.0
 	golang.org/x/crypto v0.59.0

@@ -4,7 +4,7 @@ go 1.25.0
 
 require (
 	github.com/cloudsoda/go-smb2 v0.0.0-20260918041005-0c5d69b69701
-	github.com/goforj/storage/storagecore v0.14.0
+	github.com/goforj/storage/storagecore v0.15.0
 )
 
 require (
