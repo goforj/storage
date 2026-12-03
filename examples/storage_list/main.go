@@ -7,20 +7,31 @@ import (
 	"context"
 	"fmt"
 	"github.com/goforj/storage"
-	"github.com/goforj/storage/driver/localstorage"
+	"github.com/goforj/storage/driver/memorystorage"
+	"log"
 )
 
 // main keeps this generated storage example executable so documentation drift fails during compilation.
 func main() {
-	// List returns the immediate children under path.
+	// List returns immediate children sorted by path. Pass an empty path to list the disk root.
+	//
+	// Each entry path is relative to the disk root. Use Walk to visit descendants.
 
 	// Example: list a directory
-	disk, _ := storage.Build(context.Background(), localstorage.Config{
-		Root: "/tmp/storage-list",
-	})
-	_ = disk.Put(context.Background(), "docs/readme.txt", []byte("hello"))
+	disk, err := storage.Build(context.Background(), memorystorage.Config{})
+	if err != nil {
+		log.Fatal(err)
+	}
+	if err := disk.Put(context.Background(), "docs/readme.txt", []byte("hello")); err != nil {
+		log.Fatal(err)
+	}
 
-	entries, _ := disk.List(context.Background(), "docs")
-	fmt.Println(entries[0].Path)
+	entries, err := disk.List(context.Background(), "docs")
+	if err != nil {
+		log.Fatal(err)
+	}
+	for _, entry := range entries {
+		fmt.Println(entry.Path)
+	}
 	// Output: docs/readme.txt
 }

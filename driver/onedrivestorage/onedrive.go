@@ -18,17 +18,9 @@ import (
 
 // Config scopes Graph operations to one drive and optionally an existing folder.
 // An empty DriveID selects the signed-in user's OneDrive.
-// @group Driver Config
 //
-// Example: configure OneDrive
-//
-//	cfg := onedrivestorage.Config{
-//			DriveID: "document-library-id",
-//			TokenSource: func(context.Context) (string, error) {
-//				return os.Getenv("ONEDRIVE_ACCESS_TOKEN"), nil
-//			},
-//		}
-//	_ = cfg
+// Provide a Microsoft Graph token source. For SharePoint files, use the document library's drive ID. Uploads and copies are limited to 250 MB.
+// @group GoDoc
 type Config struct {
 	DriveID     string
 	FolderID    string
@@ -37,21 +29,11 @@ type Config struct {
 }
 
 // DriverName identifies the OneDrive driver.
-// @group Driver Config
-//
-// Example: identify the registered driver
-//
-//	fmt.Println((onedrivestorage.Config{}).DriverName())
-//	// Output: onedrive
+// @group GoDoc
 func (Config) DriverName() string { return "onedrive" }
 
 // ResolvedConfig carries the Graph drive, folder, and token source to the factory.
-// @group Driver Config
-//
-// Example: inspect the resolved driver name
-//
-//	fmt.Println((onedrivestorage.Config{}).ResolvedConfig().Driver)
-//	// Output: onedrive
+// @group GoDoc
 func (c Config) ResolvedConfig() storagecore.ResolvedConfig {
 	return storagecore.ResolvedConfig{
 		Driver: c.DriverName(), OneDriveID: c.DriveID, OneDriveFolderID: c.FolderID,
@@ -63,21 +45,22 @@ func (c Config) ResolvedConfig() storagecore.ResolvedConfig {
 func init() { storagecore.RegisterDriver((Config{}).DriverName(), open) }
 
 // New prepares a disk using a caller-managed Graph credential.
+//
+// Use the document library's drive ID for SharePoint. An empty `DriveID` selects the signed-in user's OneDrive. Uploads and copies are limited to 250 MB.
 // @group Driver Constructors
 //
 // Example: initialize OneDrive
 //
-//	cfg := onedrivestorage.Config{
-//			DriveID: "document-library-id",
-//			TokenSource: func(context.Context) (string, error) {
-//				return os.Getenv("ONEDRIVE_ACCESS_TOKEN"), nil
-//			},
-//		}
-//	disk, err := onedrivestorage.New(context.Background(), cfg)
+//	disk, err := onedrivestorage.New(context.Background(), onedrivestorage.Config{
+//		DriveID: "document-library-id",
+//		TokenSource: func(context.Context) (string, error) {
+//			return os.Getenv("ONEDRIVE_ACCESS_TOKEN"), nil
+//		},
+//	})
 //	if err != nil {
 //		log.Fatal(err)
 //	}
-//	_ = disk
+//	defer disk.Close()
 func New(ctx context.Context, cfg Config) (storagecore.Storage, error) {
 	return open(ctx, cfg.ResolvedConfig())
 }

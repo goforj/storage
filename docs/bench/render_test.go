@@ -128,7 +128,7 @@ func TestRenderFTPIterationLimit(t *testing.T) {
 	}
 }
 
-// TestRenderReadmeSection checks the copy summary uses the chart data and fixture order.
+// TestRenderReadmeSection checks that the copy table and charts share one disclosure.
 func TestRenderReadmeSection(t *testing.T) {
 	rows := map[string][]benchRow{
 		"copy_8mib": {
@@ -138,8 +138,10 @@ func TestRenderReadmeSection(t *testing.T) {
 		"put_small": {{Driver: "memory"}},
 	}
 	section := renderReadmeSection("test", rows)
-	want := "| local | 0.250 | 1.0 | 2.0 |\n| s3 | 1.500 | 2.0 | 3.5 |\n\n<details>"
-	if !strings.Contains(section, want) || strings.Contains(section, "| memory |") {
+	want := "| local | 0.250 | 1.0 | 2.0 |\n| s3 | 1.500 | 2.0 | 3.5 |\n\n![Storage benchmark latency chart]"
+	if !strings.HasPrefix(section, "<details>\n<summary>Copy results and benchmark charts</summary>\n\n") ||
+		!strings.HasSuffix(section, "\n</details>") || strings.Count(section, "<details>") != 1 ||
+		!strings.Contains(section, want) || strings.Contains(section, "| memory |") {
 		t.Fatalf("unexpected copy summary:\n%s", section)
 	}
 

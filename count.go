@@ -13,7 +13,7 @@ type fileCounterWalker interface {
 //
 // CountFiles uses Walk under the hood, so it works across drivers that support
 // recursive traversal.
-// @group Core
+// @group Directories
 //
 // Example: count files in nested folders
 //

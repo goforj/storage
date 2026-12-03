@@ -6,17 +6,24 @@ package main
 import (
 	"context"
 	"github.com/goforj/storage/driver/ftpstorage"
+	"log"
+	"os"
 )
 
 // main keeps this generated storage example executable so documentation drift fails during compilation.
 func main() {
-	// New constructs FTP-backed storage using jlaffaye/ftp.
+	// New connects to an existing FTP server using the supplied credentials.
+	//
+	// Enable `StagedWrites` to publish uploads by rename. This requires server support and rename permission. Interrupted direct uploads can leave a partial file.
 
 	// Example: ftp storage
-	fs, _ := ftpstorage.New(context.Background(), ftpstorage.Config{
-		Host:     "127.0.0.1",
-		User:     "demo",
-		Password: "secret",
+	disk, err := ftpstorage.New(context.Background(), ftpstorage.Config{
+		Host:     "files.example.com",
+		User:     "backups",
+		Password: os.Getenv("FTP_PASSWORD"),
 	})
-	_ = fs
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer disk.Close()
 }

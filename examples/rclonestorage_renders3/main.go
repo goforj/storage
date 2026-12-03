@@ -6,6 +6,8 @@ package main
 import (
 	"fmt"
 	"github.com/goforj/storage/driver/rclonestorage"
+	"log"
+	"strings"
 )
 
 // main keeps this generated storage example executable so documentation drift fails during compilation.
@@ -13,18 +15,18 @@ func main() {
 	// RenderS3 returns ini-formatted rclone config content for a single S3 remote.
 
 	// Example: render an s3 remote
-	cfg, _ := rclonestorage.RenderS3(rclonestorage.S3Remote{
+	cfg, err := rclonestorage.RenderS3(rclonestorage.S3Remote{
 		Name:            "assets",
 		Region:          "us-east-1",
-		AccessKeyID:     "key",
-		SecretAccessKey: "secret",
+		AccessKeyID:     "example-key",
+		SecretAccessKey: "example-secret",
 	})
-	fmt.Println(cfg)
-	// Output:
-	// [assets]
-	// type = s3
-	// provider = AWS
-	// access_key_id = key
-	// secret_access_key = secret
-	// region = us-east-1
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	// Show the remote name without logging credentials.
+	header, _, _ := strings.Cut(cfg, "\n")
+	fmt.Println(header)
+	// Output: [assets]
 }

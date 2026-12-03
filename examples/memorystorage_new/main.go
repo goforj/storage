@@ -6,6 +6,7 @@ package main
 import (
 	"context"
 	"github.com/goforj/storage/driver/memorystorage"
+	"log"
 )
 
 // main keeps this generated storage example executable so documentation drift fails during compilation.
@@ -13,8 +14,9 @@ func main() {
 	// New constructs in-memory storage.
 
 	// Example: memory storage
-	fs, _ := memorystorage.New(context.Background(), memorystorage.Config{
-		Prefix: "sandbox",
-	})
-	_ = fs
+	disk, err := memorystorage.New(context.Background(), memorystorage.Config{})
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer disk.Close()
 }

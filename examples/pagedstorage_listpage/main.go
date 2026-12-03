@@ -8,24 +8,46 @@ import (
 	"fmt"
 	"github.com/goforj/storage"
 	"github.com/goforj/storage/driver/memorystorage"
+	"log"
 )
 
 // main keeps this generated storage example executable so documentation drift fails during compilation.
 func main() {
 	// ListPage returns one page of immediate children under path.
+	//
+	// Most drivers fetch the full current listing on each call. On S3, use
+	// WalkObjects to process one provider page at a time.
 
-	// Example: list the first child of a directory
-	disk, _ := storage.Build(context.Background(), memorystorage.Config{})
-	_ = disk.Put(context.Background(), "docs/a.txt", []byte("a"))
-	_ = disk.Put(context.Background(), "docs/b.txt", []byte("b"))
+	// Example: list one child at a time
+	disk, err := storage.Build(context.Background(), memorystorage.Config{})
+	if err != nil {
+		log.Fatal(err)
+	}
+	if err := disk.Put(context.Background(), "docs/a.txt", []byte("a")); err != nil {
+		log.Fatal(err)
+	}
+	if err := disk.Put(context.Background(), "docs/b.txt", []byte("b")); err != nil {
+		log.Fatal(err)
+	}
 	paged, ok := disk.(storage.PagedStorage)
 	if !ok {
-		panic("disk does not support pagination")
+		log.Fatal("disk does not support pagination")
 	}
-	page, err := paged.ListPage(context.Background(), "docs", 0, 1)
-	if err != nil {
-		panic(err)
+
+	for offset := 0; ; {
+		page, err := paged.ListPage(context.Background(), "docs", offset, 1)
+		if err != nil {
+			log.Fatal(err)
+		}
+		for _, entry := range page.Entries {
+			fmt.Println(entry.Path)
+			// Output:
+			// docs/a.txt
+			// docs/b.txt
+		}
+		if !page.HasMore {
+			break
+		}
+		offset += len(page.Entries)
 	}
-	fmt.Println(page.Entries[0].Path, page.HasMore)
-	// Output: docs/a.txt true
 }

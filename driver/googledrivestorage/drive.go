@@ -21,17 +21,9 @@ import (
 )
 
 // Config scopes the disk to a Google Drive folder or Shared Drive.
-// @group Driver Config
 //
-// Example: configure Google Drive
-//
-//	cfg := googledrivestorage.Config{
-//			FolderID: "backup-folder-id",
-//			TokenSource: func(context.Context) (string, error) {
-//				return os.Getenv("GOOGLE_DRIVE_ACCESS_TOKEN"), nil
-//			},
-//		}
-//	_ = cfg
+// Provide a token source and the folder or Shared Drive ID. Duplicate names within a folder return ErrConflict. Share one disk handle to coordinate concurrent writes to the same path. Coordinate writers that use separate handles or processes in your application. Workspace documents and shortcuts need provider-specific handling.
+// @group GoDoc
 type Config struct {
 	FolderID      string
 	SharedDriveID string
@@ -40,21 +32,11 @@ type Config struct {
 }
 
 // DriverName identifies the Google Drive driver.
-// @group Driver Config
-//
-// Example: identify the registered driver
-//
-//	fmt.Println((googledrivestorage.Config{}).DriverName())
-//	// Output: googledrive
+// @group GoDoc
 func (Config) DriverName() string { return "googledrive" }
 
 // ResolvedConfig carries the configured root and token source to the factory.
-// @group Driver Config
-//
-// Example: inspect the resolved driver name
-//
-//	fmt.Println((googledrivestorage.Config{}).ResolvedConfig().Driver)
-//	// Output: googledrive
+// @group GoDoc
 func (c Config) ResolvedConfig() storagecore.ResolvedConfig {
 	return storagecore.ResolvedConfig{
 		Driver: c.DriverName(), GoogleDriveFolderID: c.FolderID, GoogleSharedDriveID: c.SharedDriveID,
@@ -65,22 +47,23 @@ func (c Config) ResolvedConfig() storagecore.ResolvedConfig {
 // init registers the Google Drive factory.
 func init() { storagecore.RegisterDriver((Config{}).DriverName(), open) }
 
-// New builds a disk that obtains a fresh bearer token for each request.
+// New prepares a Google Drive disk that calls your token source for each request.
+//
+// Set `SharedDriveID` for a Shared Drive. Reuse one disk handle to coordinate writes to the same path, or coordinate writers across separate handles in your application.
 // @group Driver Constructors
 //
 // Example: initialize Google Drive
 //
-//	cfg := googledrivestorage.Config{
-//			FolderID: "backup-folder-id",
-//			TokenSource: func(context.Context) (string, error) {
-//				return os.Getenv("GOOGLE_DRIVE_ACCESS_TOKEN"), nil
-//			},
-//		}
-//	disk, err := googledrivestorage.New(context.Background(), cfg)
+//	disk, err := googledrivestorage.New(context.Background(), googledrivestorage.Config{
+//		FolderID: "backup-folder-id",
+//		TokenSource: func(context.Context) (string, error) {
+//			return os.Getenv("GOOGLE_DRIVE_ACCESS_TOKEN"), nil
+//		},
+//	})
 //	if err != nil {
 //		log.Fatal(err)
 //	}
-//	_ = disk
+//	defer disk.Close()
 func New(ctx context.Context, cfg Config) (storagecore.Storage, error) {
 	return open(ctx, cfg.ResolvedConfig())
 }

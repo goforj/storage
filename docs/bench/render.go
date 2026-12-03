@@ -708,12 +708,16 @@ func dashboardCacheBuster(root string) (string, error) {
 	return fmt.Sprintf("%x", hash.Sum(nil))[:12], nil
 }
 
-// renderReadmeSection summarizes the copy measurements above the full charts.
+// renderReadmeSection keeps the detailed copy measurements and charts together.
 func renderReadmeSection(cacheBuster string, rows map[string][]benchRow) string {
 	chartPath := func(name string) string {
 		return fmt.Sprintf("docs/bench/%s?t=%s", name, cacheBuster)
 	}
-	var lines []string
+	lines := []string{
+		"<details>",
+		"<summary>Copy results and benchmark charts</summary>",
+		"",
+	}
 	if copies := rows["copy_8mib"]; len(copies) > 0 {
 		lines = append(lines,
 			"**8 MiB copy on local benchmark fixtures**",
@@ -734,9 +738,6 @@ func renderReadmeSection(cacheBuster string, rows map[string][]benchRow) string 
 		lines = append(lines, "")
 	}
 	lines = append(lines,
-		"<details>",
-		"<summary>Latency, allocated bytes, allocations, and iteration charts</summary>",
-		"",
 		fmt.Sprintf("![Storage benchmark latency chart](%s)", chartPath("benchmarks_ns.svg")),
 		"",
 		fmt.Sprintf("![Storage benchmark allocated bytes chart](%s)", chartPath("benchmarks_bytes.svg")),

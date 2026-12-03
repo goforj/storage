@@ -50,25 +50,9 @@ return redis.call("HSTRLEN", KEYS[1], ARGV[1])
 `
 
 // Config defines a Redis-backed storage disk for distributed temporary blobs.
-// @group Driver Config
 //
-// Example: define redis storage config
-//
-//	cfg := redisstorage.Config{
-//		Addr: "127.0.0.1:6379",
-//	}
-//	_ = cfg
-//
-// Example: define redis storage config with all fields
-//
-//	cfg := redisstorage.Config{
-//		Addr:     "127.0.0.1:6379",
-//		Username: "",
-//		Password: "",
-//		DB:       0,
-//		Prefix:   "scratch", // default: ""
-//	}
-//	_ = cfg
+// When upgrading from v0.4.6 or earlier, stop all storage clients sharing a database and prefix, upgrade them together, then restart them. Older clients cannot read the v2 index written by newer clients.
+// @group GoDoc
 type Config struct {
 	Addr     string
 	Username string
@@ -93,15 +77,20 @@ func (c Config) ResolvedConfig() storagecore.ResolvedConfig {
 }
 
 // New constructs Redis-backed storage using go-redis.
+//
+// When upgrading from v0.4.6 or earlier, stop all clients sharing a database and prefix, upgrade them together, then restart them. Older clients cannot read the new index.
 // @group Driver Constructors
 //
 // Example: redis storage
 //
-//	fs, _ := redisstorage.New(context.Background(), redisstorage.Config{
+//	disk, err := redisstorage.New(context.Background(), redisstorage.Config{
 //		Addr:   "127.0.0.1:6379",
 //		Prefix: "scratch",
 //	})
-//	_ = fs
+//	if err != nil {
+//		log.Fatal(err)
+//	}
+//	defer disk.Close()
 func New(ctx context.Context, cfg Config) (storagecore.Storage, error) {
 	return newFromDiskConfig(ctx, cfg.ResolvedConfig())
 }

@@ -5,21 +5,44 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"github.com/goforj/storage"
-	"github.com/goforj/storage/driver/localstorage"
+	"github.com/goforj/storage/driver/memorystorage"
+	"log"
 )
 
 // main keeps this generated storage example executable so documentation drift fails during compilation.
 func main() {
-	// New constructs a Manager and eagerly initializes all disks.
+	// New opens the configured disks. Set `Default` to one of their names and call `manager.Close()` at shutdown to close them all.
 
 	// Example: build a manager with named disks
-	mgr, _ := storage.New(context.Background(), storage.Config{
-		Default: "local",
+	manager, err := storage.New(context.Background(), storage.Config{
+		Default: "scratch",
 		Disks: map[storage.DiskName]storage.DriverConfig{
-			"local":  localstorage.Config{Root: "/tmp/storage-local"},
-			"assets": localstorage.Config{Root: "/tmp/storage-assets", Prefix: "public"},
+			"scratch": memorystorage.Config{},
+			"uploads": memorystorage.Config{},
 		},
 	})
-	_ = mgr
+	if err != nil {
+		log.Fatal(err)
+	}
+	uploads, err := manager.Disk("uploads")
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	if err := uploads.Put(context.Background(), "notes/hello.txt", []byte("hello")); err != nil {
+		log.Fatal(err)
+	}
+	// Both disks use the same path without sharing files.
+	exists, err := manager.Default().Exists(context.Background(), "notes/hello.txt")
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println("On the default disk:", exists)
+	// Output: On the default disk: false
+
+	if err := manager.Close(); err != nil {
+		log.Fatal(err)
+	}
 }

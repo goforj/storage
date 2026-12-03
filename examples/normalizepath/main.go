@@ -6,6 +6,7 @@ package main
 import (
 	"fmt"
 	"github.com/goforj/storage"
+	"log"
 )
 
 // main keeps this generated storage example executable so documentation drift fails during compilation.
@@ -16,7 +17,10 @@ func main() {
 	// The empty string and root-like inputs normalize to the logical root.
 
 	// Example: normalize a user path
-	p, _ := storage.NormalizePath(" /avatars//user-1.png ")
-	fmt.Println(p)
+	path, err := storage.NormalizePath(" /avatars//user-1.png ")
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(path)
 	// Output: avatars/user-1.png
 }

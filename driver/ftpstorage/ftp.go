@@ -72,30 +72,14 @@ type realFTPConn struct {
 }
 
 // Config defines an FTP-backed storage disk.
-// @group Driver Config
 //
-// Example: define ftp storage config
+// Uploads write directly by default. An interruption can leave a partial file.
+// Enable StagedWrites to upload to a temporary file and publish it by rename.
+// Replacing a file this way requires rename permission and server support.
 //
-//	cfg := ftpstorage.Config{
-//		Host:     "127.0.0.1",
-//		User:     "demo",
-//		Password: "secret",
-//	}
-//	_ = cfg
-//
-// Example: define ftp storage config with all fields
-//
-//	cfg := ftpstorage.Config{
-//		Host:               "127.0.0.1",
-//		Port:               21,        // default: 21
-//		User:               "demo",    // default: ""
-//		Password:           "secret",  // default: ""
-//		StagedWrites:       false,     // default: false
-//		TLS:                false,     // default: false
-//		InsecureSkipVerify: false,     // default: false
-//		Prefix:             "uploads", // default: ""
-//	}
-//	_ = cfg
+// Copy always stages the upload and uses two concurrent sessions. If the
+// server rejects the rename, the existing destination stays in place.
+// @group GoDoc
 type Config struct {
 	Host     string
 	Port     int
@@ -127,17 +111,22 @@ func (c Config) ResolvedConfig() storagecore.ResolvedConfig {
 	}
 }
 
-// New constructs FTP-backed storage using jlaffaye/ftp.
+// New connects to an existing FTP server using the supplied credentials.
+//
+// Enable `StagedWrites` to publish uploads by rename. This requires server support and rename permission. Interrupted direct uploads can leave a partial file.
 // @group Driver Constructors
 //
 // Example: ftp storage
 //
-//	fs, _ := ftpstorage.New(context.Background(), ftpstorage.Config{
-//		Host:     "127.0.0.1",
-//		User:     "demo",
-//		Password: "secret",
+//	disk, err := ftpstorage.New(context.Background(), ftpstorage.Config{
+//		Host:     "files.example.com",
+//		User:     "backups",
+//		Password: os.Getenv("FTP_PASSWORD"),
 //	})
-//	_ = fs
+//	if err != nil {
+//		log.Fatal(err)
+//	}
+//	defer disk.Close()
 func New(ctx context.Context, cfg Config) (storagecore.Storage, error) {
 	return newFromDiskConfig(ctx, cfg.ResolvedConfig())
 }

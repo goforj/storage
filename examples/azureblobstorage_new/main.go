@@ -13,6 +13,8 @@ import (
 // main keeps this generated storage example executable so documentation drift fails during compilation.
 func main() {
 	// New prepares a client without contacting Azure or creating a container.
+	//
+	// The container must already exist. Use `AccountURL` for Azure Identity or `ConnectionString` for Azurite or account-key authentication. Signed read URLs require an account key.
 
 	// Example: open a disk
 	disk, err := azureblobstorage.New(context.Background(), azureblobstorage.Config{
@@ -22,5 +24,5 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	_ = disk
+	defer disk.Close()
 }

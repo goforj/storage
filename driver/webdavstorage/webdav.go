@@ -19,12 +19,9 @@ import (
 
 // Config selects a WebDAV collection and optional basic authentication credentials.
 // Use the full collection endpoint, such as a Nextcloud user's files URL.
-// @group Driver Config
 //
-// Example: configure WebDAV
-//
-//	cfg := webdavstorage.Config{Endpoint: "https://files.example.com/remote.php/dav/files/backups/", User: "backups", Password: os.Getenv("WEBDAV_PASSWORD")}
-//	_ = cfg
+// Copy and move require an unused destination. File deletion requires a strong ETag and a server that honors If-Match. Support for other operations depends on the server.
+// @group GoDoc
 type Config struct {
 	Endpoint string
 	User     string
@@ -32,21 +29,11 @@ type Config struct {
 }
 
 // DriverName identifies the WebDAV driver.
-// @group Driver Config
-//
-// Example: identify the registered driver
-//
-//	fmt.Println((webdavstorage.Config{}).DriverName())
-//	// Output: webdav
+// @group GoDoc
 func (Config) DriverName() string { return "webdav" }
 
 // ResolvedConfig carries WebDAV settings to registry-based construction.
-// @group Driver Config
-//
-// Example: inspect the resolved driver name
-//
-//	fmt.Println((webdavstorage.Config{}).ResolvedConfig().Driver)
-//	// Output: webdav
+// @group GoDoc
 func (c Config) ResolvedConfig() storagecore.ResolvedConfig {
 	return storagecore.ResolvedConfig{Driver: c.DriverName(), RemoteEndpoint: c.Endpoint, WebDAVUser: c.User, WebDAVPassword: c.Password}
 }
@@ -55,16 +42,21 @@ func (c Config) ResolvedConfig() storagecore.ResolvedConfig {
 func init() { storagecore.RegisterDriver((Config{}).DriverName(), open) }
 
 // New prepares a WebDAV disk at an existing collection URL.
+//
+// Copy and move require an unused destination. File deletion requires a strong ETag and support for `If-Match`.
 // @group Driver Constructors
 //
 // Example: initialize WebDAV
 //
-//	cfg := webdavstorage.Config{Endpoint: "https://files.example.com/remote.php/dav/files/backups/", User: "backups", Password: os.Getenv("WEBDAV_PASSWORD")}
-//	disk, err := webdavstorage.New(context.Background(), cfg)
+//	disk, err := webdavstorage.New(context.Background(), webdavstorage.Config{
+//		Endpoint: "https://files.example.com/remote.php/dav/files/backups/",
+//		User:     "backups",
+//		Password: os.Getenv("WEBDAV_PASSWORD"),
+//	})
 //	if err != nil {
 //		log.Fatal(err)
 //	}
-//	_ = disk
+//	defer disk.Close()
 func New(ctx context.Context, cfg Config) (storagecore.Storage, error) {
 	return open(ctx, cfg.ResolvedConfig())
 }

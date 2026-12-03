@@ -54,3 +54,35 @@ func buildExample(exampleDir string) error {
 
 	return nil
 }
+
+// TestExampleOutput checks what self-contained documentation workflows show the reader.
+func TestExampleOutput(t *testing.T) {
+	t.Parallel()
+
+	for _, example := range []struct {
+		name string
+		want string
+	}{
+		{"new", "On the default disk: false\n"},
+		{"pagedstorage_listpage", "docs/a.txt\ndocs/b.txt\n"},
+		{"storage_move", "hello\n"},
+		{"storage_put", "docs/readme.txt 5\n"},
+		{"storage_url", "URL unsupported: true\n"},
+		{"storage_walk", "docs/archive\ndocs/archive/guide.txt\n"},
+		{"storage_get", "true\n"},
+	} {
+		t.Run(example.name, func(t *testing.T) {
+			cmd := exec.Command("go", "run", ".")
+			cmd.Dir = example.name
+			cmd.Env = append(os.Environ(), "GOWORK=off")
+
+			output, err := cmd.CombinedOutput()
+			if err != nil {
+				t.Fatalf("run example: %v\n%s", err, output)
+			}
+			if string(output) != example.want {
+				t.Fatalf("output = %q, want %q", output, example.want)
+			}
+		})
+	}
+}

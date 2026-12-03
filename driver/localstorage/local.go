@@ -33,24 +33,9 @@ type driver struct {
 }
 
 // Config defines local storage rooted at a filesystem path.
-// @group Driver Config
 //
-// Example: define local storage config
-//
-//	cfg := localstorage.Config{
-//		Root:   "/tmp/storage-local",
-//		Prefix: "sandbox",
-//	}
-//	_ = cfg
-//
-// Example: define local storage config with all fields
-//
-//	cfg := localstorage.Config{
-//		Root:           "/tmp/storage-local",
-//		Prefix:         "sandbox", // default: ""
-//		BufferedWrites: true,      // default: false
-//	}
-//	_ = cfg
+// Enable BufferedWrites for scratch files, caches, or other data you can recreate. Put and Copy still replace files atomically. By default they sync file data before replacement. Buffered writes let the OS flush later, so a crash can lose a write that already returned successfully.
+// @group GoDoc
 type Config struct {
 	Root   string
 	Prefix string
@@ -62,24 +47,11 @@ type Config struct {
 }
 
 // DriverName returns the registry name for local storage.
-// @group Driver Config
-//
-// Example: identify a local driver config
-//
-//	cfg := localstorage.Config{Root: "./data"}
-//	fmt.Println(cfg.DriverName())
-//	// Output: local
+// @group GoDoc
 func (Config) DriverName() string { return "local" }
 
 // ResolvedConfig translates Config into the shared driver boundary.
-// @group Driver Config
-//
-// Example: inspect the resolved fields of a local config
-//
-//	cfg := localstorage.Config{Root: "./data", Prefix: "uploads"}
-//	resolved := cfg.ResolvedConfig()
-//	fmt.Println(resolved.Driver, resolved.Remote, resolved.Prefix)
-//	// Output: local ./data uploads
+// @group GoDoc
 func (c Config) ResolvedConfig() storagecore.ResolvedConfig {
 	return storagecore.ResolvedConfig{
 		Driver:              "local",
@@ -93,15 +65,20 @@ func (c Config) ResolvedConfig() storagecore.ResolvedConfig {
 func (d *driver) Close() error { return nil }
 
 // New constructs local storage rooted at cfg.Root with an optional prefix.
+//
+// Use `BufferedWrites` for data you can recreate. Replacement stays atomic, but a crash can lose a write that already returned successfully.
 // @group Driver Constructors
 //
 // Example: local storage
 //
-//	fs, _ := localstorage.New(context.Background(), localstorage.Config{
-//		Root:   "/tmp/storage-local",
+//	disk, err := localstorage.New(context.Background(), localstorage.Config{
+//		Root:   "./data",
 //		Prefix: "sandbox",
 //	})
-//	_ = fs
+//	if err != nil {
+//		log.Fatal(err)
+//	}
+//	defer disk.Close()
 func New(ctx context.Context, cfg Config) (storagecore.Storage, error) {
 	return newFromDiskConfig(ctx, cfg.ResolvedConfig())
 }

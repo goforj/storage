@@ -20,7 +20,7 @@ type bucketAPI interface {
 
 // PrepareBucket creates a missing bucket using the same configuration and credentials as the driver.
 // Existing buckets are unchanged. Permission failures never trigger a creation attempt.
-// @group Construction
+// @group Driver Constructors
 //
 // Example: prepare a bucket on the RustFS instance from the backup demo
 //
@@ -37,7 +37,7 @@ type bucketAPI interface {
 //		SecretAccessKey: "storage-demo-password",
 //	}
 //	if err := s3storage.PrepareBucket(ctx, cfg); err != nil {
-//		panic(err)
+//		log.Fatalf("prepare S3 bucket: %v", err)
 //	}
 //	fmt.Println("bucket ready")
 //	// Output: bucket ready

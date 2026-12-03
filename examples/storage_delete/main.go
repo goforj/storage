@@ -7,7 +7,8 @@ import (
 	"context"
 	"fmt"
 	"github.com/goforj/storage"
-	"github.com/goforj/storage/driver/localstorage"
+	"github.com/goforj/storage/driver/memorystorage"
+	"log"
 )
 
 // main keeps this generated storage example executable so documentation drift fails during compilation.
@@ -15,13 +16,22 @@ func main() {
 	// Delete removes the object at path.
 
 	// Example: delete an object
-	disk, _ := storage.Build(context.Background(), localstorage.Config{
-		Root: "/tmp/storage-delete",
-	})
-	_ = disk.Put(context.Background(), "docs/readme.txt", []byte("hello"))
-	_ = disk.Delete(context.Background(), "docs/readme.txt")
+	disk, err := storage.Build(context.Background(), memorystorage.Config{})
+	if err != nil {
+		log.Fatal(err)
+	}
+	const path = "docs/readme.txt"
+	if err := disk.Put(context.Background(), path, []byte("hello")); err != nil {
+		log.Fatalf("write file: %v", err)
+	}
+	if err := disk.Delete(context.Background(), path); err != nil {
+		log.Fatalf("delete file: %v", err)
+	}
 
-	ok, _ := disk.Exists(context.Background(), "docs/readme.txt")
-	fmt.Println(ok)
+	exists, err := disk.Exists(context.Background(), path)
+	if err != nil {
+		log.Fatalf("check whether file exists: %v", err)
+	}
+	fmt.Println(exists)
 	// Output: false
 }

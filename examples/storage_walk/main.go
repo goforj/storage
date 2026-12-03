@@ -7,26 +7,30 @@ import (
 	"context"
 	"fmt"
 	"github.com/goforj/storage"
-	"github.com/goforj/storage/driver/localstorage"
+	"github.com/goforj/storage/driver/memorystorage"
+	"log"
 )
 
 // main keeps this generated storage example executable so documentation drift fails during compilation.
 func main() {
 	// Walk visits entries recursively in deterministic path order.
 
-	// Example: walk a local directory
-	disk, _ := storage.Build(context.Background(), localstorage.Config{
-		Root: "/tmp/storage-walk",
-	})
-	_ = disk.Put(context.Background(), "docs/readme.txt", []byte("hello"))
+	// Example: walk a directory tree
+	disk, err := storage.Build(context.Background(), memorystorage.Config{})
+	if err != nil {
+		log.Fatal(err)
+	}
+	if err := disk.Put(context.Background(), "docs/archive/guide.txt", []byte("hello")); err != nil {
+		log.Fatal(err)
+	}
 
-	err := disk.Walk(context.Background(), "", func(entry storage.Entry) error {
+	if err := disk.Walk(context.Background(), "docs", func(entry storage.Entry) error {
 		fmt.Println(entry.Path)
+		// Output:
+		// docs/archive
+		// docs/archive/guide.txt
 		return nil
-	})
-	fmt.Println(err == nil)
-	// Output:
-	// docs
-	// docs/readme.txt
-	// true
+	}); err != nil {
+		log.Fatal(err)
+	}
 }

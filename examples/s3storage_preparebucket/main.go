@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"github.com/goforj/storage/driver/s3storage"
+	"log"
 	"time"
 )
 
@@ -29,7 +30,7 @@ func main() {
 		SecretAccessKey: "storage-demo-password",
 	}
 	if err := s3storage.PrepareBucket(ctx, cfg); err != nil {
-		panic(err)
+		log.Fatalf("prepare S3 bucket: %v", err)
 	}
 	fmt.Println("bucket ready")
 	// Output: bucket ready

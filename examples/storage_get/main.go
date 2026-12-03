@@ -5,22 +5,28 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"github.com/goforj/storage"
-	"github.com/goforj/storage/driver/localstorage"
+	"github.com/goforj/storage/driver/memorystorage"
+	"log"
 )
 
 // main keeps this generated storage example executable so documentation drift fails during compilation.
 func main() {
 	// Get reads the object at path.
 
-	// Example: read an object
-	disk, _ := storage.Build(context.Background(), localstorage.Config{
-		Root: "/tmp/storage-get",
-	})
-	_ = disk.Put(context.Background(), "docs/readme.txt", []byte("hello"))
+	// Example: handle a canceled read
+	disk, err := storage.Build(context.Background(), memorystorage.Config{})
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer disk.Close()
 
-	data, _ := disk.Get(context.Background(), "docs/readme.txt")
-	fmt.Println(string(data))
-	// Output: hello
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	_, err = disk.Get(ctx, "docs/readme.txt")
+	fmt.Println(errors.Is(err, context.Canceled))
+	// Output: true
 }

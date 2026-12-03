@@ -13,6 +13,8 @@ import (
 // main keeps this generated storage example executable so documentation drift fails during compilation.
 func main() {
 	// New opens a signed SMB session. Close the returned disk when it is no longer needed.
+	//
+	// The server must support signing over SMB 2 or 3. Grant the account access on both the share and the filesystem.
 
 	// Example: open a disk
 	disk, err := smbstorage.New(context.Background(), smbstorage.Config{

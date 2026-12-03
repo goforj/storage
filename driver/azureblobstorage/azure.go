@@ -30,16 +30,9 @@ var (
 
 // Config selects a container and either an Entra-authenticated account URL or
 // a connection string. The container must already exist.
-// @group Driver Config
 //
-// Example: configure the disk
-//
-//	cfg := azureblobstorage.Config{
-//		AccountURL: "https://example.blob.core.windows.net",
-//		Container:  "backups",
-//		Prefix:     "nightly",
-//	}
-//	_ = cfg
+// Set AccountURL to use Azure Identity. Use ConnectionString for account-key authentication or Azurite. Signed read URLs require a connection string with an account key. Streaming uploads support blobs up to 3.05 TiB.
+// @group GoDoc
 type Config struct {
 	AccountURL       string
 	Container        string
@@ -48,22 +41,11 @@ type Config struct {
 }
 
 // DriverName identifies Azure Blob Storage in the registry.
-// @group Driver Config
-//
-// Example: identify the driver
-//
-//	fmt.Println((azureblobstorage.Config{}).DriverName())
-//	// Output: azureblob
+// @group GoDoc
 func (Config) DriverName() string { return "azureblob" }
 
-// ResolvedConfig carries Azure Blob settings to registry-based construction.
-// @group Driver Config
-//
-// Example: inspect the disk prefix
-//
-//	cfg := azureblobstorage.Config{Prefix: "backups"}
-//	fmt.Println(cfg.ResolvedConfig().Prefix)
-//	// Output: backups
+// ResolvedConfig translates the typed config into the settings the driver factory receives.
+// @group GoDoc
 func (c Config) ResolvedConfig() storagecore.ResolvedConfig {
 	return storagecore.ResolvedConfig{
 		Driver: c.DriverName(), Prefix: c.Prefix,
@@ -87,6 +69,8 @@ func init() { storagecore.RegisterDriver((Config{}).DriverName(), open) }
 func (d *driver) Close() error { return nil }
 
 // New prepares a client without contacting Azure or creating a container.
+//
+// The container must already exist. Use `AccountURL` for Azure Identity or `ConnectionString` for Azurite or account-key authentication. Signed read URLs require an account key.
 // @group Driver Constructors
 //
 // Example: open a disk
@@ -98,7 +82,7 @@ func (d *driver) Close() error { return nil }
 //	if err != nil {
 //		log.Fatal(err)
 //	}
-//	_ = disk
+//	defer disk.Close()
 func New(ctx context.Context, cfg Config) (storagecore.Storage, error) {
 	return open(ctx, cfg.ResolvedConfig())
 }

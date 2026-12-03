@@ -8,18 +8,67 @@ import (
 	"testing"
 )
 
-// TestValidateAPI checks that every entry needs an example and a topic group.
+// TestRenderAPIKeepsLinksReadable checks index labels, ordering, and reference links.
+func TestRenderAPIKeepsLinksReadable(t *testing.T) {
+	funcs := []*FuncDoc{
+		{DisplayName: "Storage.Get", Anchor: "storage-get", Group: "Files"},
+		{DisplayName: "Storage.List", Anchor: "storage-list", Group: "Directories"},
+		{DisplayName: "localstorage.New", Anchor: "localstorage-new", Group: "Driver Constructors"},
+		{DisplayName: "rclonestorage.RenderLocal", Anchor: "rclonestorage-renderlocal", Group: "Rclone Config"},
+		{DisplayName: "Custom", Anchor: "custom", Group: "Other Topic"},
+	}
+	for _, fn := range funcs {
+		fn.Examples = []Example{{Code: "fmt.Println(1)"}}
+	}
+	page := renderAPI(append(funcs,
+		&FuncDoc{DisplayName: "DriverFactory", Anchor: "driverfactory", Group: "GoDoc"},
+		&FuncDoc{DisplayName: "s3storage.Config", Anchor: "s3storage-config", Group: "GoDoc"},
+	))
+	for _, omitted := range []string{"driverfactory", "s3storage-config", "Driver Config"} {
+		if strings.Contains(page, omitted) {
+			t.Fatalf("GoDoc-only entry %q appeared in the README", omitted)
+		}
+	}
+	index, reference, ok := strings.Cut(page, "\n\n\n")
+	if !ok {
+		t.Fatal("API index is missing its reference sections")
+	}
+	previous := -1
+	for _, row := range []string{
+		"**Files** | [Get](#storage-get)",
+		"**Directories** | [List](#storage-list)",
+		"**Driver Constructors** | [local](#localstorage-new)",
+		"**Rclone Config** | [RenderLocal](#rclonestorage-renderlocal)",
+		"**Other Topic** | [Custom](#custom)",
+	} {
+		position := strings.Index(index, row)
+		if position <= previous {
+			t.Fatalf("missing or out-of-order index row %q", row)
+		}
+		previous = position
+	}
+	if !strings.Contains(reference, "<a id=\"core\"></a>\n\n## Files") {
+		t.Fatal("the existing Core link should still reach the file API")
+	}
+	for _, fn := range funcs {
+		if !strings.Contains(reference, "### <a id=\""+fn.Anchor+"\"></a>"+fn.DisplayName+"\n") {
+			t.Fatalf("missing reference heading for %s", fn.DisplayName)
+		}
+	}
+}
+
+// TestValidateAPI checks that entries need a topic group and description.
 func TestValidateAPI(t *testing.T) {
-	examples := []Example{{Code: "fmt.Println(1)"}}
+	const description = "Build constructs a disk."
 	for _, tt := range []struct {
 		name string
 		doc  FuncDoc
 		want string
 	}{
-		{"complete", FuncDoc{DisplayName: "Build", Group: "Construction", Examples: examples}, ""},
-		{"no group", FuncDoc{DisplayName: "Build", Examples: examples}, "Build needs a topic group"},
-		{"catch-all group", FuncDoc{DisplayName: "Build", Group: "Other", Examples: examples}, "Build needs a topic group"},
-		{"no example", FuncDoc{DisplayName: "Build", Group: "Construction"}, "Build needs an example"},
+		{"complete", FuncDoc{DisplayName: "Build", Group: "Construction", Description: description}, ""},
+		{"no group", FuncDoc{DisplayName: "Build", Description: description}, "Build needs a topic group"},
+		{"catch-all group", FuncDoc{DisplayName: "Build", Group: "Other", Description: description}, "Build needs a topic group"},
+		{"no description", FuncDoc{DisplayName: "Build", Group: "Construction"}, "Build needs a description"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			err := validateAPI([]*FuncDoc{&tt.doc})

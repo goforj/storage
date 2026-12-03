@@ -6,15 +6,19 @@ package main
 import (
 	"context"
 	"github.com/goforj/storage/driver/gcsstorage"
+	"log"
 )
 
 // main keeps this generated storage example executable so documentation drift fails during compilation.
 func main() {
-	// New constructs GCS-backed storage using cloud.google.com/go/storage.
+	// New opens a GCS disk for an existing bucket. This example uses Google Application Default Credentials.
 
 	// Example: gcs storage
-	fs, _ := gcsstorage.New(context.Background(), gcsstorage.Config{
+	disk, err := gcsstorage.New(context.Background(), gcsstorage.Config{
 		Bucket: "uploads",
 	})
-	_ = fs
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer disk.Close()
 }

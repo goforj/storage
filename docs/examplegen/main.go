@@ -449,15 +449,15 @@ func selectPackage(pkgs map[string]*ast.Package) (string, error) {
 
 // writeMain replaces stale generated variants and writes one program per documented example.
 func writeMain(base string, fd *FuncDoc, importPath string) error {
-	if len(fd.Examples) == 0 {
-		return nil
-	}
 	if importPath == "" {
 		return fmt.Errorf("import path cannot be empty")
 	}
 
 	if err := removeGeneratedExampleDirs(base, fd.Slug); err != nil {
 		return err
+	}
+	if len(fd.Examples) == 0 {
+		return nil
 	}
 
 	for i, ex := range fd.Examples {

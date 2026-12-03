@@ -88,24 +88,7 @@ type realGCSObjectIterator struct {
 }
 
 // Config defines a GCS-backed storage disk.
-// @group Driver Config
-//
-// Example: define gcs storage config
-//
-//	cfg := gcsstorage.Config{
-//		Bucket: "uploads",
-//	}
-//	_ = cfg
-//
-// Example: define gcs storage config with all fields
-//
-//	cfg := gcsstorage.Config{
-//		Bucket:          "uploads",
-//		CredentialsJSON: "{...}",              // default: ""
-//		Endpoint:        "http://127.0.0.1:0", // default: ""
-//		Prefix:          "assets",             // default: ""
-//	}
-//	_ = cfg
+// @group GoDoc
 type Config struct {
 	Bucket          string
 	CredentialsJSON string
@@ -127,15 +110,18 @@ func (c Config) ResolvedConfig() storagecore.ResolvedConfig {
 	}
 }
 
-// New constructs GCS-backed storage using cloud.google.com/go/storage.
+// New opens a GCS disk for an existing bucket. This example uses Google Application Default Credentials.
 // @group Driver Constructors
 //
 // Example: gcs storage
 //
-//	fs, _ := gcsstorage.New(context.Background(), gcsstorage.Config{
+//	disk, err := gcsstorage.New(context.Background(), gcsstorage.Config{
 //		Bucket: "uploads",
 //	})
-//	_ = fs
+//	if err != nil {
+//		log.Fatal(err)
+//	}
+//	defer disk.Close()
 func New(ctx context.Context, cfg Config) (storagecore.Storage, error) {
 	return newFromDiskConfig(ctx, cfg.ResolvedConfig())
 }

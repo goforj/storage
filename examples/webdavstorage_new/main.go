@@ -13,12 +13,17 @@ import (
 // main keeps this generated storage example executable so documentation drift fails during compilation.
 func main() {
 	// New prepares a WebDAV disk at an existing collection URL.
+	//
+	// Copy and move require an unused destination. File deletion requires a strong ETag and support for `If-Match`.
 
 	// Example: initialize WebDAV
-	cfg := webdavstorage.Config{Endpoint: "https://files.example.com/remote.php/dav/files/backups/", User: "backups", Password: os.Getenv("WEBDAV_PASSWORD")}
-	disk, err := webdavstorage.New(context.Background(), cfg)
+	disk, err := webdavstorage.New(context.Background(), webdavstorage.Config{
+		Endpoint: "https://files.example.com/remote.php/dav/files/backups/",
+		User:     "backups",
+		Password: os.Getenv("WEBDAV_PASSWORD"),
+	})
 	if err != nil {
 		log.Fatal(err)
 	}
-	_ = disk
+	defer disk.Close()
 }

@@ -6,16 +6,22 @@ package main
 import (
 	"context"
 	"github.com/goforj/storage/driver/redisstorage"
+	"log"
 )
 
 // main keeps this generated storage example executable so documentation drift fails during compilation.
 func main() {
 	// New constructs Redis-backed storage using go-redis.
+	//
+	// When upgrading from v0.4.6 or earlier, stop all clients sharing a database and prefix, upgrade them together, then restart them. Older clients cannot read the new index.
 
 	// Example: redis storage
-	fs, _ := redisstorage.New(context.Background(), redisstorage.Config{
+	disk, err := redisstorage.New(context.Background(), redisstorage.Config{
 		Addr:   "127.0.0.1:6379",
 		Prefix: "scratch",
 	})
-	_ = fs
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer disk.Close()
 }

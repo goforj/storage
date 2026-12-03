@@ -27,19 +27,9 @@ var (
 )
 
 // Config defines an authenticated SMB disk rooted at a share.
-// @group Driver Config
 //
-// Example: configure the disk
-//
-//	cfg := smbstorage.Config{
-//		Address:  "fileserver.example.com",
-//		Share:    "backups",
-//		User:     "storage",
-//		Password: os.Getenv("SMB_PASSWORD"),
-//		Domain:   "EXAMPLE",
-//		Prefix:   "nightly",
-//	}
-//	_ = cfg
+// The driver uses NTLM credentials over SMB 2 or 3 and requires signing. Set permissions on the share and filesystem. Enforce encryption on the server if your network requires it.
+// @group GoDoc
 type Config struct {
 	Address  string
 	Share    string
@@ -50,22 +40,11 @@ type Config struct {
 }
 
 // DriverName identifies the SMB driver in the registry.
-// @group Driver Config
-//
-// Example: identify the driver
-//
-//	fmt.Println((smbstorage.Config{}).DriverName())
-//	// Output: smb
+// @group GoDoc
 func (Config) DriverName() string { return "smb" }
 
 // ResolvedConfig carries SMB settings to registry-based construction.
-// @group Driver Config
-//
-// Example: inspect the disk prefix
-//
-//	cfg := smbstorage.Config{Prefix: "backups"}
-//	fmt.Println(cfg.ResolvedConfig().Prefix)
-//	// Output: backups
+// @group GoDoc
 func (c Config) ResolvedConfig() storagecore.ResolvedConfig {
 	return storagecore.ResolvedConfig{
 		Driver: c.DriverName(), Prefix: c.Prefix,
@@ -86,6 +65,8 @@ type driver struct {
 func init() { storagecore.RegisterDriver((Config{}).DriverName(), open) }
 
 // New opens a signed SMB session. Close the returned disk when it is no longer needed.
+//
+// The server must support signing over SMB 2 or 3. Grant the account access on both the share and the filesystem.
 // @group Driver Constructors
 //
 // Example: open a disk

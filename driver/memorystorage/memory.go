@@ -32,19 +32,7 @@ type driver struct {
 }
 
 // Config defines an in-memory storage disk.
-// @group Driver Config
-//
-// Example: define memory storage config
-//
-//	cfg := memorystorage.Config{}
-//	_ = cfg
-//
-// Example: define memory storage config with all fields
-//
-//	cfg := memorystorage.Config{
-//		Prefix: "sandbox", // default: ""
-//	}
-//	_ = cfg
+// @group GoDoc
 type Config struct {
 	Prefix string
 }
@@ -68,10 +56,11 @@ func (d *driver) Close() error { return nil }
 //
 // Example: memory storage
 //
-//	fs, _ := memorystorage.New(context.Background(), memorystorage.Config{
-//		Prefix: "sandbox",
-//	})
-//	_ = fs
+//	disk, err := memorystorage.New(context.Background(), memorystorage.Config{})
+//	if err != nil {
+//		log.Fatal(err)
+//	}
+//	defer disk.Close()
 func New(ctx context.Context, cfg Config) (storagecore.Storage, error) {
 	return newFromDiskConfig(ctx, cfg.ResolvedConfig())
 }
