@@ -34,9 +34,10 @@ const (
 // newAzureFixture provisions a container before exercising the public disk constructors.
 func newAzureFixture(t *testing.T) (storage.Storage, func()) {
 	t.Helper()
+	cfg := azureFixtureConfig(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
-	disk, err := storage.BuildContext(ctx, azureFixtureConfig(t))
+	disk, err := storage.BuildContext(ctx, cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
