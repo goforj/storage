@@ -4,6 +4,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"github.com/goforj/storage"
 	"github.com/goforj/storage/driver/memorystorage"
@@ -14,14 +15,14 @@ func main() {
 	// ListPage returns one page of immediate children under path.
 
 	// Example: list the first child of a directory
-	disk, _ := storage.Build(memorystorage.Config{})
-	_ = disk.Put("docs/a.txt", []byte("a"))
-	_ = disk.Put("docs/b.txt", []byte("b"))
+	disk, _ := storage.Build(context.Background(), memorystorage.Config{})
+	_ = disk.Put(context.Background(), "docs/a.txt", []byte("a"))
+	_ = disk.Put(context.Background(), "docs/b.txt", []byte("b"))
 	paged, ok := disk.(storage.PagedStorage)
 	if !ok {
 		panic("disk does not support pagination")
 	}
-	page, err := paged.ListPage("docs", 0, 1)
+	page, err := paged.ListPage(context.Background(), "docs", 0, 1)
 	if err != nil {
 		panic(err)
 	}

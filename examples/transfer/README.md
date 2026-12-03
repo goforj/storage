@@ -114,7 +114,7 @@ quotas. The token needs upload, download, metadata, and delete permissions.
 ## What this covers
 
 The shared path exercises `Put`, `Get`, and `Delete`. `-s3-stream` uses
-`PutObjectContext` and `OpenObjectContext` for the same workload. The GCS row
+`PutObject` and `OpenObject` for the same workload. The GCS row
 uses an emulator, and Rclone uses a local remote. The results describe the
 tested fixtures and workload. They do not measure multi-node durability or
 100 GB single-object support.

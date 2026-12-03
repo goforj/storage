@@ -3,14 +3,17 @@
 // Command gcsstorage_new is generated so this documented storage example remains directly runnable.
 package main
 
-import "github.com/goforj/storage/driver/gcsstorage"
+import (
+	"context"
+	"github.com/goforj/storage/driver/gcsstorage"
+)
 
 // main keeps this generated storage example executable so documentation drift fails during compilation.
 func main() {
 	// New constructs GCS-backed storage using cloud.google.com/go/storage.
 
 	// Example: gcs storage
-	fs, _ := gcsstorage.New(gcsstorage.Config{
+	fs, _ := gcsstorage.New(context.Background(), gcsstorage.Config{
 		Bucket: "uploads",
 	})
 	_ = fs

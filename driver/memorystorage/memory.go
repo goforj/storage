@@ -68,12 +68,12 @@ func (d *driver) Close() error { return nil }
 //
 // Example: memory storage
 //
-//	fs, _ := memorystorage.New(memorystorage.Config{
+//	fs, _ := memorystorage.New(context.Background(), memorystorage.Config{
 //		Prefix: "sandbox",
 //	})
 //	_ = fs
-func New(cfg Config) (storagecore.Storage, error) {
-	return newFromDiskConfig(context.Background(), cfg.ResolvedConfig())
+func New(ctx context.Context, cfg Config) (storagecore.Storage, error) {
+	return newFromDiskConfig(ctx, cfg.ResolvedConfig())
 }
 
 // newFromDiskConfig normalizes the prefix and initializes empty synchronized indexes.
@@ -93,13 +93,8 @@ func newFromDiskConfig(ctx context.Context, cfg storagecore.ResolvedConfig) (sto
 	}, nil
 }
 
-// Get retrieves an object using a background context.
-func (d *driver) Get(p string) ([]byte, error) {
-	return d.GetContext(context.Background(), p)
-}
-
-// GetContext returns a clone so callers cannot mutate the stored byte slice.
-func (d *driver) GetContext(ctx context.Context, p string) ([]byte, error) {
+// Get returns a clone so callers cannot mutate the stored byte slice.
+func (d *driver) Get(ctx context.Context, p string) ([]byte, error) {
 	ctx = normalizeContext(ctx)
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -120,18 +115,8 @@ func (d *driver) GetContext(ctx context.Context, p string) ([]byte, error) {
 	return slices.Clone(obj.data), nil
 }
 
-// Put stores an object using a background context.
-func (d *driver) Put(p string, contents []byte) error {
-	return d.PutContext(context.Background(), p, contents)
-}
-
-// MakeDir creates a directory chain using a background context.
-func (d *driver) MakeDir(p string) error {
-	return d.MakeDirContext(context.Background(), p)
-}
-
-// PutContext atomically validates path collisions and stores a private content copy.
-func (d *driver) PutContext(ctx context.Context, p string, contents []byte) error {
+// Put atomically validates path collisions and stores a private content copy.
+func (d *driver) Put(ctx context.Context, p string, contents []byte) error {
 	ctx = normalizeContext(ctx)
 	if err := ctx.Err(); err != nil {
 		return err
@@ -159,8 +144,8 @@ func (d *driver) PutContext(ctx context.Context, p string, contents []byte) erro
 	return nil
 }
 
-// MakeDirContext atomically creates an idempotent explicit directory chain.
-func (d *driver) MakeDirContext(ctx context.Context, p string) error {
+// MakeDir atomically creates an idempotent explicit directory chain.
+func (d *driver) MakeDir(ctx context.Context, p string) error {
 	ctx = normalizeContext(ctx)
 	if err := ctx.Err(); err != nil {
 		return err
@@ -185,13 +170,8 @@ func (d *driver) MakeDirContext(ctx context.Context, p string) error {
 	return nil
 }
 
-// Delete removes one object or empty directory using a background context.
-func (d *driver) Delete(p string) error {
-	return d.DeleteContext(context.Background(), p)
-}
-
-// DeleteContext removes one entry atomically and rejects non-empty directories.
-func (d *driver) DeleteContext(ctx context.Context, p string) error {
+// Delete removes one entry atomically and rejects non-empty directories.
+func (d *driver) Delete(ctx context.Context, p string) error {
 	ctx = normalizeContext(ctx)
 	if err := ctx.Err(); err != nil {
 		return err
@@ -222,13 +202,8 @@ func (d *driver) DeleteContext(ctx context.Context, p string) error {
 	return fmt.Errorf("%w: object not found", storagecore.ErrNotFound)
 }
 
-// Stat inspects a logical path using a background context.
-func (d *driver) Stat(p string) (storagecore.Entry, error) {
-	return d.StatContext(context.Background(), p)
-}
-
-// StatContext recognizes concrete objects, explicit directories, and implied parent directories.
-func (d *driver) StatContext(ctx context.Context, p string) (storagecore.Entry, error) {
+// Stat recognizes concrete objects, explicit directories, and implied parent directories.
+func (d *driver) Stat(ctx context.Context, p string) (storagecore.Entry, error) {
 	ctx = normalizeContext(ctx)
 	if err := ctx.Err(); err != nil {
 		return storagecore.Entry{}, err
@@ -257,13 +232,8 @@ func (d *driver) StatContext(ctx context.Context, p string) (storagecore.Entry, 
 	return storagecore.Entry{}, fmt.Errorf("%w: object not found", storagecore.ErrNotFound)
 }
 
-// Exists reports object presence using a background context.
-func (d *driver) Exists(p string) (bool, error) {
-	return d.ExistsContext(context.Background(), p)
-}
-
-// ExistsContext reports only concrete objects, not directory entries.
-func (d *driver) ExistsContext(ctx context.Context, p string) (bool, error) {
+// Exists reports only concrete objects, not directory entries.
+func (d *driver) Exists(ctx context.Context, p string) (bool, error) {
 	ctx = normalizeContext(ctx)
 	if err := ctx.Err(); err != nil {
 		return false, err
@@ -281,18 +251,8 @@ func (d *driver) ExistsContext(ctx context.Context, p string) (bool, error) {
 	return ok, nil
 }
 
-// List returns immediate logical children using a background context.
-func (d *driver) List(p string) ([]storagecore.Entry, error) {
-	return d.ListContext(context.Background(), p)
-}
-
-// ListPage paginates immediate logical children using a background context.
-func (d *driver) ListPage(p string, offset, limit int) (storagecore.ListPageResult, error) {
-	return d.ListPageContext(context.Background(), p, offset, limit)
-}
-
-// ListContext returns a sorted one-level snapshot under a read lock.
-func (d *driver) ListContext(ctx context.Context, p string) ([]storagecore.Entry, error) {
+// List returns a sorted one-level snapshot under a read lock.
+func (d *driver) List(ctx context.Context, p string) ([]storagecore.Entry, error) {
 	ctx = normalizeContext(ctx)
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -318,8 +278,8 @@ func (d *driver) ListContext(ctx context.Context, p string) ([]storagecore.Entry
 	return entries, nil
 }
 
-// ListPageContext slices one sorted snapshot while retaining the read lock.
-func (d *driver) ListPageContext(ctx context.Context, p string, offset, limit int) (storagecore.ListPageResult, error) {
+// ListPage slices one sorted snapshot while retaining the read lock.
+func (d *driver) ListPage(ctx context.Context, p string, offset, limit int) (storagecore.ListPageResult, error) {
 	ctx = normalizeContext(ctx)
 	if err := ctx.Err(); err != nil {
 		return storagecore.ListPageResult{}, err
@@ -365,13 +325,8 @@ func (d *driver) ListPageContext(ctx context.Context, p string, offset, limit in
 	}, nil
 }
 
-// Walk traverses a logical subtree using a background context.
-func (d *driver) Walk(p string, fn func(storagecore.Entry) error) error {
-	return d.WalkContext(context.Background(), p, fn)
-}
-
-// WalkContext snapshots sorted entries before invoking re-entrant user callbacks.
-func (d *driver) WalkContext(ctx context.Context, p string, fn func(storagecore.Entry) error) error {
+// Walk snapshots sorted entries before invoking re-entrant user callbacks.
+func (d *driver) Walk(ctx context.Context, p string, fn func(storagecore.Entry) error) error {
 	ctx = normalizeContext(ctx)
 	if err := ctx.Err(); err != nil {
 		return err
@@ -404,13 +359,8 @@ func (d *driver) WalkContext(ctx context.Context, p string, fn func(storagecore.
 	return nil
 }
 
-// Copy duplicates an object using a background context.
-func (d *driver) Copy(src, dst string) error {
-	return d.CopyContext(context.Background(), src, dst)
-}
-
-// CopyContext clones source bytes and updates the destination atomically.
-func (d *driver) CopyContext(ctx context.Context, src, dst string) error {
+// Copy clones source bytes and updates the destination atomically.
+func (d *driver) Copy(ctx context.Context, src, dst string) error {
 	ctx = normalizeContext(ctx)
 	if err := ctx.Err(); err != nil {
 		return err
@@ -448,13 +398,8 @@ func (d *driver) CopyContext(ctx context.Context, src, dst string) error {
 	return nil
 }
 
-// Move relocates an object or directory tree using a background context.
-func (d *driver) Move(src, dst string) error {
-	return d.MoveContext(context.Background(), src, dst)
-}
-
-// MoveContext delegates trees to storagecore and atomically rekeys individual objects.
-func (d *driver) MoveContext(ctx context.Context, src, dst string) error {
+// Move delegates trees to storagecore and atomically rekeys individual objects.
+func (d *driver) Move(ctx context.Context, src, dst string) error {
 	ctx = normalizeContext(ctx)
 	if err := ctx.Err(); err != nil {
 		return err
@@ -470,7 +415,7 @@ func (d *driver) MoveContext(ctx context.Context, src, dst string) error {
 	if srcPath == "" || dstPath == "" {
 		return fmt.Errorf("%w: logical root cannot be moved", storagecore.ErrForbidden)
 	}
-	srcEntry, err := d.StatContext(ctx, src)
+	srcEntry, err := d.Stat(ctx, src)
 	if err != nil {
 		return err
 	}
@@ -478,7 +423,7 @@ func (d *driver) MoveContext(ctx context.Context, src, dst string) error {
 		return nil
 	}
 	if srcEntry.IsDir {
-		return storagecore.MoveDirContext(ctx, d, src, dst)
+		return storagecore.MoveDir(ctx, d, src, dst)
 	}
 	srcKey, err := d.key(src)
 	if err != nil {
@@ -508,18 +453,13 @@ func (d *driver) MoveContext(ctx context.Context, src, dst string) error {
 	return nil
 }
 
-// URL reports in-memory URL generation as unsupported using a background context.
-func (d *driver) URL(p string) (string, error) {
-	return d.URLContext(context.Background(), p)
-}
-
-// URLContext validates that the path exists before reporting unsupported URL generation.
-func (d *driver) URLContext(ctx context.Context, p string) (string, error) {
+// URL validates that the path exists before reporting unsupported URL generation.
+func (d *driver) URL(ctx context.Context, p string) (string, error) {
 	ctx = normalizeContext(ctx)
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
-	if _, err := d.StatContext(ctx, p); err != nil {
+	if _, err := d.Stat(ctx, p); err != nil {
 		return "", err
 	}
 	return "", fmt.Errorf("%w: public URL not supported for memory", storagecore.ErrUnsupported)

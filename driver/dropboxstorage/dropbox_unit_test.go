@@ -21,14 +21,14 @@ func TestDropboxConstructors(t *testing.T) {
 	}
 
 	t.Run("new missing token", func(t *testing.T) {
-		_, err := New(Config{})
+		_, err := New(context.Background(), Config{})
 		if err == nil {
 			t.Fatal("New returned nil error")
 		}
 	})
 
 	t.Run("new success", func(t *testing.T) {
-		got, err := New(Config{Token: "token", Prefix: "pre"})
+		got, err := New(context.Background(), Config{Token: "token", Prefix: "pre"})
 		if err != nil {
 			t.Fatalf("New: %v", err)
 		}
@@ -41,7 +41,7 @@ func TestDropboxConstructors(t *testing.T) {
 	})
 
 	t.Run("invalid prefix", func(t *testing.T) {
-		if _, err := New(Config{Token: "token", Prefix: "../bad"}); !errors.Is(err, storagecore.ErrForbidden) {
+		if _, err := New(context.Background(), Config{Token: "token", Prefix: "../bad"}); !errors.Is(err, storagecore.ErrForbidden) {
 			t.Fatalf("New invalid prefix error = %v", err)
 		}
 	})
@@ -304,39 +304,39 @@ func TestDropboxStorageOperations(t *testing.T) {
 	}
 	d := &driver{client: client, prefix: "pre"}
 
-	if _, err := d.Get("file.txt"); err != nil {
+	if _, err := d.Get(context.Background(), "file.txt"); err != nil {
 		t.Fatalf("Get err: %v", err)
 	}
-	if err := d.Put("file.txt", []byte("abc")); err != nil {
+	if err := d.Put(context.Background(), "file.txt", []byte("abc")); err != nil {
 		t.Fatalf("Put err: %v", err)
 	}
 	if string(client.uploaded) != "abc" {
 		t.Fatalf("uploaded = %q", client.uploaded)
 	}
-	exists, err := d.Exists("file.txt")
+	exists, err := d.Exists(context.Background(), "file.txt")
 	if err != nil || !exists {
 		t.Fatalf("Exists err %v exists %v", err, exists)
 	}
-	entry, err := d.Stat("file.txt")
+	entry, err := d.Stat(context.Background(), "file.txt")
 	if err != nil {
 		t.Fatalf("Stat err: %v", err)
 	}
 	if entry.Path != "file.txt" || entry.Size != 5 || entry.IsDir {
 		t.Fatalf("Stat entry = %+v", entry)
 	}
-	entries, err := d.List("")
+	entries, err := d.List(context.Background(), "")
 	if err != nil || len(entries) != 2 {
 		t.Fatalf("List err %v entries %v", err, entries)
 	}
 	if entries[0].Path != "dir" || entries[1].Path != "file.txt" {
 		t.Fatalf("List order = %+v", entries)
 	}
-	if _, err := d.URL("file.txt"); err != nil {
+	if _, err := d.URL(context.Background(), "file.txt"); err != nil {
 		t.Fatalf("URL err: %v", err)
 	}
 
 	client.delErr = errNotFound{}
-	if err := d.Delete("missing.txt"); !errors.Is(err, storagecore.ErrNotFound) {
+	if err := d.Delete(context.Background(), "missing.txt"); !errors.Is(err, storagecore.ErrNotFound) {
 		t.Fatalf("expected wrapped not found, got %v", err)
 	}
 }
@@ -360,22 +360,22 @@ func TestDropboxWalk(t *testing.T) {
 	d := &driver{client: client, prefix: "pre"}
 
 	var got []storagecore.Entry
-	if err := d.WalkContext(context.Background(), "", func(entry storagecore.Entry) error {
+	if err := d.Walk(context.Background(), "", func(entry storagecore.Entry) error {
 		got = append(got, entry)
 		return nil
 	}); err != nil {
-		t.Fatalf("WalkContext: %v", err)
+		t.Fatalf("Walk: %v", err)
 	}
 	if len(got) != 2 {
-		t.Fatalf("WalkContext entries = %v", got)
+		t.Fatalf("Walk entries = %v", got)
 	}
 	if got[0].Path != "dir" || got[1].Path != "file.txt" {
-		t.Fatalf("WalkContext order = %+v", got)
+		t.Fatalf("Walk order = %+v", got)
 	}
 
 	want := errors.New("stop")
-	if err := d.WalkContext(context.Background(), "", func(storagecore.Entry) error { return want }); !errors.Is(err, want) {
-		t.Fatalf("WalkContext callback error = %v", err)
+	if err := d.Walk(context.Background(), "", func(storagecore.Entry) error { return want }); !errors.Is(err, want) {
+		t.Fatalf("Walk callback error = %v", err)
 	}
 }
 
@@ -410,33 +410,33 @@ func TestDropboxWrappersAndErrors(t *testing.T) {
 	}
 	d := &driver{client: client, prefix: "pre"}
 
-	if err := d.Walk("", func(storagecore.Entry) error { return nil }); err != nil {
+	if err := d.Walk(context.Background(), "", func(storagecore.Entry) error { return nil }); err != nil {
 		t.Fatalf("Walk wrapper: %v", err)
 	}
 
-	if _, err := d.GetContext(context.Background(), "../bad"); !errors.Is(err, storagecore.ErrForbidden) {
-		t.Fatalf("GetContext invalid path error = %v", err)
+	if _, err := d.Get(context.Background(), "../bad"); !errors.Is(err, storagecore.ErrForbidden) {
+		t.Fatalf("Get invalid path error = %v", err)
 	}
-	if err := d.PutContext(context.Background(), "file.txt", []byte("x")); err == nil {
-		t.Fatal("PutContext returned nil error")
+	if err := d.Put(context.Background(), "file.txt", []byte("x")); err == nil {
+		t.Fatal("Put returned nil error")
 	}
-	if err := d.DeleteContext(context.Background(), "file.txt"); err == nil {
-		t.Fatal("DeleteContext returned nil error")
+	if err := d.Delete(context.Background(), "file.txt"); err == nil {
+		t.Fatal("Delete returned nil error")
 	}
-	if _, err := d.ExistsContext(context.Background(), "file.txt"); err == nil {
-		t.Fatal("ExistsContext returned nil error")
+	if _, err := d.Exists(context.Background(), "file.txt"); err == nil {
+		t.Fatal("Exists returned nil error")
 	}
-	if _, err := d.URLContext(context.Background(), "file.txt"); err == nil {
-		t.Fatal("URLContext returned nil error")
+	if _, err := d.URL(context.Background(), "file.txt"); err == nil {
+		t.Fatal("URL returned nil error")
 	}
-	if _, err := d.ExistsContext(context.Background(), "../bad"); !errors.Is(err, storagecore.ErrForbidden) {
-		t.Fatalf("ExistsContext invalid path error = %v", err)
+	if _, err := d.Exists(context.Background(), "../bad"); !errors.Is(err, storagecore.ErrForbidden) {
+		t.Fatalf("Exists invalid path error = %v", err)
 	}
-	if _, err := d.ListContext(context.Background(), "../bad"); !errors.Is(err, storagecore.ErrForbidden) {
-		t.Fatalf("ListContext invalid path error = %v", err)
+	if _, err := d.List(context.Background(), "../bad"); !errors.Is(err, storagecore.ErrForbidden) {
+		t.Fatalf("List invalid path error = %v", err)
 	}
-	if err := d.WalkContext(context.Background(), "../bad", func(storagecore.Entry) error { return nil }); !errors.Is(err, storagecore.ErrForbidden) {
-		t.Fatalf("WalkContext invalid path error = %v", err)
+	if err := d.Walk(context.Background(), "../bad", func(storagecore.Entry) error { return nil }); !errors.Is(err, storagecore.ErrForbidden) {
+		t.Fatalf("Walk invalid path error = %v", err)
 	}
 }
 
@@ -449,16 +449,16 @@ func TestDropboxStatBranches(t *testing.T) {
 			},
 			prefix: "pre",
 		}
-		entry, err := d.StatContext(context.Background(), "folder")
+		entry, err := d.Stat(context.Background(), "folder")
 		if err != nil {
-			t.Fatalf("StatContext: %v", err)
+			t.Fatalf("Stat: %v", err)
 		}
 		if !entry.IsDir || entry.Path != "folder" {
 			t.Fatalf("folder entry = %+v", entry)
 		}
-		exists, err := d.ExistsContext(context.Background(), "folder")
+		exists, err := d.Exists(context.Background(), "folder")
 		if err != nil || exists {
-			t.Fatalf("ExistsContext folder = %v, %v", exists, err)
+			t.Fatalf("Exists folder = %v, %v", exists, err)
 		}
 	})
 
@@ -469,8 +469,8 @@ func TestDropboxStatBranches(t *testing.T) {
 			},
 			prefix: "pre",
 		}
-		if _, err := d.StatContext(context.Background(), "deleted"); !errors.Is(err, storagecore.ErrUnsupported) {
-			t.Fatalf("StatContext unsupported error = %v", err)
+		if _, err := d.Stat(context.Background(), "deleted"); !errors.Is(err, storagecore.ErrUnsupported) {
+			t.Fatalf("Stat unsupported error = %v", err)
 		}
 	})
 
@@ -478,8 +478,8 @@ func TestDropboxStatBranches(t *testing.T) {
 		d := &driver{client: &fakeDropbox{}, prefix: "pre"}
 		ctx, cancel := context.WithCancel(context.Background())
 		cancel()
-		if _, err := d.StatContext(ctx, "file.txt"); !errors.Is(err, context.Canceled) {
-			t.Fatalf("StatContext canceled error = %v", err)
+		if _, err := d.Stat(ctx, "file.txt"); !errors.Is(err, context.Canceled) {
+			t.Fatalf("Stat canceled error = %v", err)
 		}
 	})
 }
@@ -495,26 +495,26 @@ func TestDropboxCopyAndMove(t *testing.T) {
 	}
 	d := &driver{client: client, prefix: "pre"}
 
-	if err := d.Copy("src.txt", "dst.txt"); err != nil {
+	if err := d.Copy(context.Background(), "src.txt", "dst.txt"); err != nil {
 		t.Fatalf("Copy: %v", err)
 	}
 	if string(client.uploaded) != "payload" {
 		t.Fatalf("copied upload = %q", client.uploaded)
 	}
 
-	if err := d.Move("src.txt", "moved.txt"); err != nil {
+	if err := d.Move(context.Background(), "src.txt", "moved.txt"); err != nil {
 		t.Fatalf("Move: %v", err)
 	}
 
 	client.moveErr = errors.New("move boom")
-	if err := d.MoveContext(context.Background(), "src.txt", "broken.txt"); err == nil {
-		t.Fatal("MoveContext returned nil error")
+	if err := d.Move(context.Background(), "src.txt", "broken.txt"); err == nil {
+		t.Fatal("Move returned nil error")
 	}
 
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if err := d.CopyContext(ctx, "src.txt", "dst.txt"); !errors.Is(err, context.Canceled) {
-		t.Fatalf("CopyContext canceled error = %v", err)
+	if err := d.Copy(ctx, "src.txt", "dst.txt"); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Copy canceled error = %v", err)
 	}
 }
 
@@ -522,8 +522,8 @@ func TestDropboxCopyAndMove(t *testing.T) {
 func TestDropboxListAndWalkErrors(t *testing.T) {
 	client := &fakeDropbox{listErr: errors.New("boom")}
 	d := &driver{client: client, prefix: "pre"}
-	if _, err := d.ListContext(context.Background(), "folder"); err == nil {
-		t.Fatal("ListContext returned nil error")
+	if _, err := d.List(context.Background(), "folder"); err == nil {
+		t.Fatal("List returned nil error")
 	}
 	if err := d.walkPage(context.Background(), files.NewListFolderArg("/pre"), func(storagecore.Entry) error { return nil }); err == nil {
 		t.Fatal("walkPage returned nil error")
@@ -531,8 +531,8 @@ func TestDropboxListAndWalkErrors(t *testing.T) {
 
 	client = &fakeDropbox{continueOut: nil, listOut: &files.ListFolderResult{HasMore: true, Cursor: "cursor"}}
 	d = &driver{client: client, prefix: "pre"}
-	if err := d.WalkContext(context.Background(), "", func(storagecore.Entry) error { return nil }); err != nil {
-		t.Fatalf("WalkContext empty continue: %v", err)
+	if err := d.Walk(context.Background(), "", func(storagecore.Entry) error { return nil }); err != nil {
+		t.Fatalf("Walk empty continue: %v", err)
 	}
 
 	client = &fakeDropbox{}
@@ -575,18 +575,18 @@ func TestDropboxGetContextReadFailure(t *testing.T) {
 		getReader: body,
 	}
 	d := &driver{client: client, prefix: "pre"}
-	if _, err := d.GetContext(context.Background(), "file.txt"); err == nil {
-		t.Fatal("GetContext returned nil error")
+	if _, err := d.Get(context.Background(), "file.txt"); err == nil {
+		t.Fatal("Get returned nil error")
 	}
 	if !body.closed {
-		t.Fatal("GetContext did not close failed download body")
+		t.Fatal("Get did not close failed download body")
 	}
 }
 
 // TestDropboxExistsFalseOnNotFound verifies missing metadata produces false without an error.
 func TestDropboxExistsFalseOnNotFound(t *testing.T) {
 	d := &driver{client: &fakeDropbox{metaErr: errNotFound{}}, prefix: "pre"}
-	ok, err := d.Exists("missing.txt")
+	ok, err := d.Exists(context.Background(), "missing.txt")
 	if err != nil || ok {
 		t.Fatalf("Exists missing = %v err=%v", ok, err)
 	}
@@ -620,11 +620,11 @@ func TestDropboxGetContextClosesDownload(t *testing.T) {
 	closeErr := errors.New("close failed")
 	body := &trackedReadCloser{reader: strings.NewReader("contents"), closeErr: closeErr}
 	d := &driver{client: &fakeDropbox{getReader: body}}
-	if _, err := d.GetContext(context.Background(), "file.txt"); !errors.Is(err, closeErr) {
-		t.Fatalf("GetContext close error = %v", err)
+	if _, err := d.Get(context.Background(), "file.txt"); !errors.Is(err, closeErr) {
+		t.Fatalf("Get close error = %v", err)
 	}
 	if !body.closed {
-		t.Fatal("GetContext did not close download body")
+		t.Fatal("Get did not close download body")
 	}
 }
 
@@ -634,12 +634,12 @@ func TestDropboxGetContextClosesBodyAfterSDKCancellation(t *testing.T) {
 	closeErr := errors.New("close failed")
 	body := &trackedReadCloser{reader: strings.NewReader("contents"), closeErr: closeErr}
 	d := &driver{client: &fakeDropbox{getReader: body, downloadHook: cancel}}
-	_, err := d.GetContext(ctx, "file.txt")
+	_, err := d.Get(ctx, "file.txt")
 	if !errors.Is(err, context.Canceled) || !errors.Is(err, closeErr) {
-		t.Fatalf("GetContext error = %v", err)
+		t.Fatalf("Get error = %v", err)
 	}
 	if !body.closed {
-		t.Fatal("GetContext did not close the canceled response body")
+		t.Fatal("Get did not close the canceled response body")
 	}
 }
 
@@ -648,8 +648,8 @@ func TestDropboxPutOverwritesAndCreatesParents(t *testing.T) {
 	client := &fakeDropbox{metaByPath: make(map[string]files.IsMetadata)}
 	d := &driver{client: client, prefix: "pre"}
 
-	if err := d.PutContext(context.Background(), "one/two/file.txt", []byte("contents")); err != nil {
-		t.Fatalf("PutContext: %v", err)
+	if err := d.Put(context.Background(), "one/two/file.txt", []byte("contents")); err != nil {
+		t.Fatalf("Put: %v", err)
 	}
 	wantCreated := []string{"/pre", "/pre/one", "/pre/one/two"}
 	if len(client.createArgs) != len(wantCreated) {
@@ -681,8 +681,8 @@ func TestDropboxPutRechecksContextAfterSDKSuccess(t *testing.T) {
 		uploadHook: cancel,
 	}
 	d := &driver{client: client, prefix: "pre"}
-	if err := d.PutContext(ctx, "file.txt", []byte("contents")); !errors.Is(err, context.Canceled) {
-		t.Fatalf("PutContext post-upload cancellation error = %v", err)
+	if err := d.Put(ctx, "file.txt", []byte("contents")); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Put post-upload cancellation error = %v", err)
 	}
 }
 
@@ -691,20 +691,20 @@ func TestDropboxMakeDirAndMoveCreateParents(t *testing.T) {
 	client := &fakeDropbox{metaByPath: make(map[string]files.IsMetadata)}
 	d := &driver{client: client, prefix: "pre"}
 
-	if err := d.MakeDirContext(context.Background(), "one/two"); err != nil {
-		t.Fatalf("MakeDirContext: %v", err)
+	if err := d.MakeDir(context.Background(), "one/two"); err != nil {
+		t.Fatalf("MakeDir: %v", err)
 	}
 	if got := createPaths(client.createArgs); strings.Join(got, ",") != "/pre,/pre/one,/pre/one/two" {
-		t.Fatalf("MakeDirContext created = %v", got)
+		t.Fatalf("MakeDir created = %v", got)
 	}
 
 	client.createArgs = nil
 	client.metaByPath["/pre/source.txt"] = &files.FileMetadata{Metadata: files.Metadata{PathLower: "/pre/source.txt"}}
-	if err := d.MoveContext(context.Background(), "source.txt", "three/four/destination.txt"); err != nil {
-		t.Fatalf("MoveContext: %v", err)
+	if err := d.Move(context.Background(), "source.txt", "three/four/destination.txt"); err != nil {
+		t.Fatalf("Move: %v", err)
 	}
 	if got := createPaths(client.createArgs); strings.Join(got, ",") != "/pre/three,/pre/three/four" {
-		t.Fatalf("MoveContext created = %v", got)
+		t.Fatalf("Move created = %v", got)
 	}
 	if len(client.moveArgs) != 1 || client.moveArgs[0].FromPath != "/pre/source.txt" || client.moveArgs[0].ToPath != "/pre/three/four/destination.txt" {
 		t.Fatalf("MoveV2 args = %+v", client.moveArgs)
@@ -717,8 +717,8 @@ func TestDropboxDeleteRejectsRootAndDirectories(t *testing.T) {
 		t.Run("root prefix "+prefix, func(t *testing.T) {
 			client := &fakeDropbox{}
 			d := &driver{client: client, prefix: prefix}
-			if err := d.DeleteContext(context.Background(), ""); !errors.Is(err, storagecore.ErrForbidden) {
-				t.Fatalf("DeleteContext root error = %v", err)
+			if err := d.Delete(context.Background(), ""); !errors.Is(err, storagecore.ErrForbidden) {
+				t.Fatalf("Delete root error = %v", err)
 			}
 			if len(client.deleteArgs) != 0 || len(client.metadataArgs) != 0 {
 				t.Fatalf("Dropbox API called for root delete: metadata=%d delete=%d", len(client.metadataArgs), len(client.deleteArgs))
@@ -732,8 +732,8 @@ func TestDropboxDeleteRejectsRootAndDirectories(t *testing.T) {
 				"/folder": &files.FolderMetadata{Metadata: files.Metadata{PathLower: "/folder"}},
 			}}
 			d := &driver{client: client}
-			if err := d.DeleteContext(context.Background(), "folder"); !errors.Is(err, storagecore.ErrUnsupported) {
-				t.Fatalf("DeleteContext directory error = %v", err)
+			if err := d.Delete(context.Background(), "folder"); !errors.Is(err, storagecore.ErrUnsupported) {
+				t.Fatalf("Delete directory error = %v", err)
 			}
 			if len(client.deleteArgs) != 0 || len(client.listArgs) != 0 {
 				t.Fatalf("recursive delete path reached: list=%d delete=%d", len(client.listArgs), len(client.deleteArgs))
@@ -761,8 +761,8 @@ func TestDropboxDeleteUsesRevisionGuard(t *testing.T) {
 		},
 	}
 	d := &driver{client: client}
-	if err := d.DeleteContext(context.Background(), "file.txt"); !errors.Is(err, storagecore.ErrForbidden) {
-		t.Fatalf("DeleteContext replacement conflict error = %v", err)
+	if err := d.Delete(context.Background(), "file.txt"); !errors.Is(err, storagecore.ErrForbidden) {
+		t.Fatalf("Delete replacement conflict error = %v", err)
 	}
 	if len(client.metadataArgs) != 1 || len(client.deleteArgs) != 1 {
 		t.Fatalf("delete calls: metadata=%d delete=%d", len(client.metadataArgs), len(client.deleteArgs))
@@ -773,19 +773,19 @@ func TestDropboxDeleteUsesRevisionGuard(t *testing.T) {
 func TestDropboxMoveValidatesSourceBeforeCreatingParents(t *testing.T) {
 	client := &fakeDropbox{metaByPath: make(map[string]files.IsMetadata)}
 	d := &driver{client: client}
-	if err := d.MoveContext(context.Background(), "missing.txt", "new/parent/file.txt"); !errors.Is(err, storagecore.ErrNotFound) {
-		t.Fatalf("MoveContext missing source error = %v", err)
+	if err := d.Move(context.Background(), "missing.txt", "new/parent/file.txt"); !errors.Is(err, storagecore.ErrNotFound) {
+		t.Fatalf("Move missing source error = %v", err)
 	}
 	if len(client.createArgs) != 0 || len(client.moveArgs) != 0 {
-		t.Fatalf("MoveContext mutated destination for missing source: create=%d move=%d", len(client.createArgs), len(client.moveArgs))
+		t.Fatalf("Move mutated destination for missing source: create=%d move=%d", len(client.createArgs), len(client.moveArgs))
 	}
 
 	client.metaByPath["/folder"] = &files.FolderMetadata{Metadata: files.Metadata{PathLower: "/folder"}}
-	if err := d.MoveContext(context.Background(), "folder", "folder/child/destination"); !errors.Is(err, storagecore.ErrForbidden) {
-		t.Fatalf("MoveContext nested destination error = %v", err)
+	if err := d.Move(context.Background(), "folder", "folder/child/destination"); !errors.Is(err, storagecore.ErrForbidden) {
+		t.Fatalf("Move nested destination error = %v", err)
 	}
 	if len(client.createArgs) != 0 || len(client.moveArgs) != 0 {
-		t.Fatalf("MoveContext mutated nested destination: create=%d move=%d", len(client.createArgs), len(client.moveArgs))
+		t.Fatalf("Move mutated nested destination: create=%d move=%d", len(client.createArgs), len(client.moveArgs))
 	}
 }
 
@@ -795,16 +795,16 @@ func TestDropboxMoveRejectsCaseInsensitiveDescendants(t *testing.T) {
 		"/Foo": &files.FolderMetadata{Metadata: files.Metadata{PathDisplay: "/Foo"}},
 	}}
 	d := &driver{client: client}
-	if err := d.MoveContext(context.Background(), "Foo", "foo/child"); !errors.Is(err, storagecore.ErrForbidden) {
-		t.Fatalf("MoveContext folded descendant error = %v", err)
+	if err := d.Move(context.Background(), "Foo", "foo/child"); !errors.Is(err, storagecore.ErrForbidden) {
+		t.Fatalf("Move folded descendant error = %v", err)
 	}
 	if len(client.createArgs) != 0 || len(client.moveArgs) != 0 {
-		t.Fatal("MoveContext mutated Dropbox for a folded descendant")
+		t.Fatal("Move mutated Dropbox for a folded descendant")
 	}
 
 	client.metaByPath["/foo"] = client.metaByPath["/Foo"]
-	if err := d.MoveContext(context.Background(), "Foo", "foo"); err != nil {
-		t.Fatalf("MoveContext case-only rename: %v", err)
+	if err := d.Move(context.Background(), "Foo", "foo"); err != nil {
+		t.Fatalf("Move case-only rename: %v", err)
 	}
 	if len(client.moveArgs) != 1 || client.moveArgs[0].FromPath != "/Foo" || client.moveArgs[0].ToPath != "/foo" {
 		t.Fatalf("case-only MoveV2 args = %+v", client.moveArgs)
@@ -815,8 +815,8 @@ func TestDropboxMoveRejectsCaseInsensitiveDescendants(t *testing.T) {
 func TestDropboxUsesEmptyAPIPathForRoot(t *testing.T) {
 	client := &fakeDropbox{}
 	d := &driver{client: client}
-	if _, err := d.ListContext(context.Background(), ""); err != nil {
-		t.Fatalf("ListContext root: %v", err)
+	if _, err := d.List(context.Background(), ""); err != nil {
+		t.Fatalf("List root: %v", err)
 	}
 	if len(client.listArgs) != 1 || client.listArgs[0].Path != "" {
 		t.Fatalf("ListFolder root args = %+v", client.listArgs)
@@ -827,19 +827,19 @@ func TestDropboxUsesEmptyAPIPathForRoot(t *testing.T) {
 func TestDropboxMissingPrefixedRootIsEmpty(t *testing.T) {
 	client := &fakeDropbox{listErr: errNotFound{}}
 	d := &driver{client: client, prefix: "pre"}
-	entries, err := d.ListContext(context.Background(), "")
+	entries, err := d.List(context.Background(), "")
 	if err != nil || len(entries) != 0 {
-		t.Fatalf("ListContext missing root = %+v, %v", entries, err)
+		t.Fatalf("List missing root = %+v, %v", entries, err)
 	}
 	called := false
-	if err := d.WalkContext(context.Background(), "", func(storagecore.Entry) error {
+	if err := d.Walk(context.Background(), "", func(storagecore.Entry) error {
 		called = true
 		return nil
 	}); err != nil {
-		t.Fatalf("WalkContext missing root: %v", err)
+		t.Fatalf("Walk missing root: %v", err)
 	}
 	if called {
-		t.Fatal("WalkContext called callback for missing logical root")
+		t.Fatal("Walk called callback for missing logical root")
 	}
 }
 
@@ -849,27 +849,27 @@ func TestDropboxLogicalRootGuards(t *testing.T) {
 		t.Run("prefix "+prefix, func(t *testing.T) {
 			client := &fakeDropbox{metaByPath: make(map[string]files.IsMetadata)}
 			d := &driver{client: client, prefix: prefix}
-			if err := d.PutContext(context.Background(), "", []byte("x")); !errors.Is(err, storagecore.ErrForbidden) {
-				t.Fatalf("PutContext root error = %v", err)
+			if err := d.Put(context.Background(), "", []byte("x")); !errors.Is(err, storagecore.ErrForbidden) {
+				t.Fatalf("Put root error = %v", err)
 			}
-			if err := d.MakeDirContext(context.Background(), ""); err != nil {
-				t.Fatalf("MakeDirContext root: %v", err)
+			if err := d.MakeDir(context.Background(), ""); err != nil {
+				t.Fatalf("MakeDir root: %v", err)
 			}
-			if err := d.CopyContext(context.Background(), "", "copy.txt"); !errors.Is(err, storagecore.ErrForbidden) {
-				t.Fatalf("CopyContext source root error = %v", err)
+			if err := d.Copy(context.Background(), "", "copy.txt"); !errors.Is(err, storagecore.ErrForbidden) {
+				t.Fatalf("Copy source root error = %v", err)
 			}
-			if err := d.CopyContext(context.Background(), "source.txt", ""); !errors.Is(err, storagecore.ErrForbidden) {
-				t.Fatalf("CopyContext destination root error = %v", err)
+			if err := d.Copy(context.Background(), "source.txt", ""); !errors.Is(err, storagecore.ErrForbidden) {
+				t.Fatalf("Copy destination root error = %v", err)
 			}
-			if err := d.MoveContext(context.Background(), "source.txt", ""); !errors.Is(err, storagecore.ErrForbidden) {
-				t.Fatalf("MoveContext destination root error = %v", err)
+			if err := d.Move(context.Background(), "source.txt", ""); !errors.Is(err, storagecore.ErrForbidden) {
+				t.Fatalf("Move destination root error = %v", err)
 			}
-			if err := d.MoveContext(context.Background(), "", "destination.txt"); !errors.Is(err, storagecore.ErrForbidden) {
-				t.Fatalf("MoveContext source root error = %v", err)
+			if err := d.Move(context.Background(), "", "destination.txt"); !errors.Is(err, storagecore.ErrForbidden) {
+				t.Fatalf("Move source root error = %v", err)
 			}
-			entry, err := d.StatContext(context.Background(), "")
+			entry, err := d.Stat(context.Background(), "")
 			if err != nil || !entry.IsDir || entry.Path != "" {
-				t.Fatalf("StatContext root = %+v, %v", entry, err)
+				t.Fatalf("Stat root = %+v, %v", entry, err)
 			}
 			if len(client.uploadArgs) != 0 || len(client.moveArgs) != 0 || len(client.createArgs) != 0 {
 				t.Fatalf("mutating API called for logical root: upload=%d move=%d create=%d", len(client.uploadArgs), len(client.moveArgs), len(client.createArgs))
@@ -893,11 +893,11 @@ func TestDropboxCopyAndMoveSamePathAreNoOps(t *testing.T) {
 				},
 			}
 			d := &driver{client: client, prefix: prefix}
-			if err := d.CopyContext(context.Background(), "folder/../File.txt", "File.txt"); err != nil {
-				t.Fatalf("CopyContext same path: %v", err)
+			if err := d.Copy(context.Background(), "folder/../File.txt", "File.txt"); err != nil {
+				t.Fatalf("Copy same path: %v", err)
 			}
-			if err := d.MoveContext(context.Background(), "File.txt", "File.txt"); err != nil {
-				t.Fatalf("MoveContext same path: %v", err)
+			if err := d.Move(context.Background(), "File.txt", "File.txt"); err != nil {
+				t.Fatalf("Move same path: %v", err)
 			}
 			if len(client.downloadArgs) != 1 || len(client.metadataArgs) != 1 {
 				t.Fatalf("source validation calls: download=%d metadata=%d", len(client.downloadArgs), len(client.metadataArgs))
@@ -909,12 +909,12 @@ func TestDropboxCopyAndMoveSamePathAreNoOps(t *testing.T) {
 	}
 
 	missing := &driver{client: &fakeDropbox{getErr: errNotFound{}}}
-	if err := missing.CopyContext(context.Background(), "missing.txt", "missing.txt"); !errors.Is(err, storagecore.ErrNotFound) {
-		t.Fatalf("CopyContext missing same path error = %v", err)
+	if err := missing.Copy(context.Background(), "missing.txt", "missing.txt"); !errors.Is(err, storagecore.ErrNotFound) {
+		t.Fatalf("Copy missing same path error = %v", err)
 	}
 	missing.client = &fakeDropbox{metaErr: errNotFound{}}
-	if err := missing.MoveContext(context.Background(), "missing.txt", "missing.txt"); !errors.Is(err, storagecore.ErrNotFound) {
-		t.Fatalf("MoveContext missing same path error = %v", err)
+	if err := missing.Move(context.Background(), "missing.txt", "missing.txt"); !errors.Is(err, storagecore.ErrNotFound) {
+		t.Fatalf("Move missing same path error = %v", err)
 	}
 }
 
@@ -930,19 +930,19 @@ func TestDropboxPreservesDisplayPathCasing(t *testing.T) {
 		}},
 	}
 	d := &driver{client: client, prefix: "root"}
-	entry, err := d.StatContext(context.Background(), "mixed.txt")
+	entry, err := d.Stat(context.Background(), "mixed.txt")
 	if err != nil {
-		t.Fatalf("StatContext: %v", err)
+		t.Fatalf("Stat: %v", err)
 	}
 	if entry.Path != "MiXeD.txt" {
-		t.Fatalf("StatContext path = %q", entry.Path)
+		t.Fatalf("Stat path = %q", entry.Path)
 	}
-	entries, err := d.ListContext(context.Background(), "")
+	entries, err := d.List(context.Background(), "")
 	if err != nil {
-		t.Fatalf("ListContext: %v", err)
+		t.Fatalf("List: %v", err)
 	}
 	if len(entries) != 1 || entries[0].Path != "MiXeD.txt" {
-		t.Fatalf("ListContext entries = %+v", entries)
+		t.Fatalf("List entries = %+v", entries)
 	}
 }
 
@@ -1028,30 +1028,30 @@ func TestDropboxListContinuationIsIterative(t *testing.T) {
 func TestDropboxInvalidPathsAndThinWrappers(t *testing.T) {
 	d := &driver{}
 	calls := []func() error{
-		func() error { _, err := d.GetContext(nil, "../bad"); return err },
-		func() error { return d.PutContext(nil, "../bad", nil) },
-		func() error { return d.MakeDirContext(nil, "../bad") },
-		func() error { return d.DeleteContext(nil, "../bad") },
-		func() error { _, err := d.StatContext(nil, "../bad"); return err },
-		func() error { _, err := d.ExistsContext(nil, "../bad"); return err },
-		func() error { _, err := d.ListContext(nil, "../bad"); return err },
-		func() error { _, err := d.ListPageContext(nil, "../bad", 0, 1); return err },
-		func() error { return d.WalkContext(nil, "../bad", func(storagecore.Entry) error { return nil }) },
-		func() error { return d.CopyContext(nil, "../bad", "dst") },
-		func() error { return d.CopyContext(nil, "src", "../bad") },
-		func() error { return d.MoveContext(nil, "../bad", "dst") },
-		func() error { return d.MoveContext(nil, "src", "../bad") },
-		func() error { _, err := d.URLContext(nil, "../bad"); return err },
+		func() error { _, err := d.Get(nil, "../bad"); return err },
+		func() error { return d.Put(nil, "../bad", nil) },
+		func() error { return d.MakeDir(nil, "../bad") },
+		func() error { return d.Delete(nil, "../bad") },
+		func() error { _, err := d.Stat(nil, "../bad"); return err },
+		func() error { _, err := d.Exists(nil, "../bad"); return err },
+		func() error { _, err := d.List(nil, "../bad"); return err },
+		func() error { _, err := d.ListPage(nil, "../bad", 0, 1); return err },
+		func() error { return d.Walk(nil, "../bad", func(storagecore.Entry) error { return nil }) },
+		func() error { return d.Copy(nil, "../bad", "dst") },
+		func() error { return d.Copy(nil, "src", "../bad") },
+		func() error { return d.Move(nil, "../bad", "dst") },
+		func() error { return d.Move(nil, "src", "../bad") },
+		func() error { _, err := d.URL(nil, "../bad"); return err },
 	}
 	for index, call := range calls {
 		if err := call(); !errors.Is(err, storagecore.ErrForbidden) {
 			t.Fatalf("invalid-path call %d error = %v", index, err)
 		}
 	}
-	if err := d.MakeDir("../bad"); !errors.Is(err, storagecore.ErrForbidden) {
+	if err := d.MakeDir(context.Background(), "../bad"); !errors.Is(err, storagecore.ErrForbidden) {
 		t.Fatalf("MakeDir invalid path error = %v", err)
 	}
-	if _, err := d.ListPage("../bad", 0, 1); !errors.Is(err, storagecore.ErrForbidden) {
+	if _, err := d.ListPage(context.Background(), "../bad", 0, 1); !errors.Is(err, storagecore.ErrForbidden) {
 		t.Fatalf("ListPage invalid path error = %v", err)
 	}
 }
@@ -1064,16 +1064,16 @@ func TestDropboxCancellationAndHelperEdges(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())
 		cancel()
 		calls := []func() error{
-			func() error { _, err := d.GetContext(ctx, "file"); return err },
-			func() error { return d.PutContext(ctx, "file", nil) },
-			func() error { return d.MakeDirContext(ctx, "dir") },
-			func() error { return d.DeleteContext(ctx, "file") },
-			func() error { _, err := d.ExistsContext(ctx, "file"); return err },
-			func() error { _, err := d.ListContext(ctx, ""); return err },
-			func() error { return d.WalkContext(ctx, "", func(storagecore.Entry) error { return nil }) },
-			func() error { return d.CopyContext(ctx, "file", "copy") },
-			func() error { return d.MoveContext(ctx, "file", "moved") },
-			func() error { _, err := d.URLContext(ctx, "file"); return err },
+			func() error { _, err := d.Get(ctx, "file"); return err },
+			func() error { return d.Put(ctx, "file", nil) },
+			func() error { return d.MakeDir(ctx, "dir") },
+			func() error { return d.Delete(ctx, "file") },
+			func() error { _, err := d.Exists(ctx, "file"); return err },
+			func() error { _, err := d.List(ctx, ""); return err },
+			func() error { return d.Walk(ctx, "", func(storagecore.Entry) error { return nil }) },
+			func() error { return d.Copy(ctx, "file", "copy") },
+			func() error { return d.Move(ctx, "file", "moved") },
+			func() error { _, err := d.URL(ctx, "file"); return err },
 		}
 		for index, call := range calls {
 			if err := call(); !errors.Is(err, context.Canceled) {
@@ -1084,40 +1084,40 @@ func TestDropboxCancellationAndHelperEdges(t *testing.T) {
 
 	t.Run("root and callback guards", func(t *testing.T) {
 		d := &driver{client: &fakeDropbox{}, prefix: "pre"}
-		if _, err := d.Get(""); !errors.Is(err, storagecore.ErrForbidden) {
+		if _, err := d.Get(context.Background(), ""); !errors.Is(err, storagecore.ErrForbidden) {
 			t.Fatalf("Get root error = %v", err)
 		}
-		if err := d.Put("", nil); !errors.Is(err, storagecore.ErrForbidden) {
+		if err := d.Put(context.Background(), "", nil); !errors.Is(err, storagecore.ErrForbidden) {
 			t.Fatalf("Put root error = %v", err)
 		}
-		if err := d.MakeDir(""); err != nil {
+		if err := d.MakeDir(context.Background(), ""); err != nil {
 			t.Fatalf("MakeDir root: %v", err)
 		}
-		if entry, err := d.Stat(""); err != nil || !entry.IsDir {
+		if entry, err := d.Stat(context.Background(), ""); err != nil || !entry.IsDir {
 			t.Fatalf("Stat root = %+v, %v", entry, err)
 		}
-		if exists, err := d.Exists(""); err != nil || exists {
+		if exists, err := d.Exists(context.Background(), ""); err != nil || exists {
 			t.Fatalf("Exists root = %v, %v", exists, err)
 		}
-		if err := d.Walk("", nil); !errors.Is(err, storagecore.ErrForbidden) {
+		if err := d.Walk(context.Background(), "", nil); !errors.Is(err, storagecore.ErrForbidden) {
 			t.Fatalf("Walk nil callback error = %v", err)
 		}
-		if _, err := d.URL(""); !errors.Is(err, storagecore.ErrForbidden) {
+		if _, err := d.URL(context.Background(), ""); !errors.Is(err, storagecore.ErrForbidden) {
 			t.Fatalf("URL root error = %v", err)
 		}
 	})
 
 	t.Run("directory creation failures", func(t *testing.T) {
 		d := &driver{client: &fakeDropbox{metaErr: errors.New("lookup")}}
-		if err := d.MakeDir("dir"); err == nil {
+		if err := d.MakeDir(context.Background(), "dir"); err == nil {
 			t.Fatal("MakeDir lookup returned nil error")
 		}
 		d = &driver{client: &fakeDropbox{metaErr: errNotFound{}, createErr: errors.New("create")}}
-		if err := d.MakeDir("dir"); err == nil {
+		if err := d.MakeDir(context.Background(), "dir"); err == nil {
 			t.Fatal("MakeDir create returned nil error")
 		}
 		d = &driver{client: &fakeDropbox{metaOut: &files.FileMetadata{}}}
-		if err := d.MakeDir("dir"); !errors.Is(err, storagecore.ErrForbidden) {
+		if err := d.MakeDir(context.Background(), "dir"); !errors.Is(err, storagecore.ErrForbidden) {
 			t.Fatalf("MakeDir over file error = %v", err)
 		}
 	})
@@ -1128,7 +1128,7 @@ func TestDropboxCancellationAndHelperEdges(t *testing.T) {
 			continueErr: errors.New("continue"),
 		}
 		d := &driver{client: client}
-		if _, err := d.List(""); err == nil {
+		if _, err := d.List(context.Background(), ""); err == nil {
 			t.Fatal("List continuation returned nil error")
 		}
 		ctx, cancel := context.WithCancel(context.Background())
@@ -1183,45 +1183,45 @@ func TestDropboxPostSDKCancellation(t *testing.T) {
 	}{
 		{
 			name: "stat",
-			call: func(d *driver, ctx context.Context) error { _, err := d.StatContext(ctx, "file"); return err },
+			call: func(d *driver, ctx context.Context) error { _, err := d.Stat(ctx, "file"); return err },
 			make: func(cancel context.CancelFunc) *fakeDropbox {
 				return &fakeDropbox{metaOut: &files.FileMetadata{}, metaHook: cancel}
 			},
 		},
 		{
 			name: "exists",
-			call: func(d *driver, ctx context.Context) error { _, err := d.ExistsContext(ctx, "file"); return err },
+			call: func(d *driver, ctx context.Context) error { _, err := d.Exists(ctx, "file"); return err },
 			make: func(cancel context.CancelFunc) *fakeDropbox {
 				return &fakeDropbox{metaOut: &files.FileMetadata{}, metaHook: cancel}
 			},
 		},
 		{
 			name: "list",
-			call: func(d *driver, ctx context.Context) error { _, err := d.ListContext(ctx, ""); return err },
+			call: func(d *driver, ctx context.Context) error { _, err := d.List(ctx, ""); return err },
 			make: func(cancel context.CancelFunc) *fakeDropbox { return &fakeDropbox{listHook: cancel} },
 		},
 		{
 			name: "url",
-			call: func(d *driver, ctx context.Context) error { _, err := d.URLContext(ctx, "file"); return err },
+			call: func(d *driver, ctx context.Context) error { _, err := d.URL(ctx, "file"); return err },
 			make: func(cancel context.CancelFunc) *fakeDropbox { return &fakeDropbox{linkHook: cancel} },
 		},
 		{
 			name: "delete metadata",
-			call: func(d *driver, ctx context.Context) error { return d.DeleteContext(ctx, "file") },
+			call: func(d *driver, ctx context.Context) error { return d.Delete(ctx, "file") },
 			make: func(cancel context.CancelFunc) *fakeDropbox {
 				return &fakeDropbox{metaOut: &files.FileMetadata{}, metaHook: cancel}
 			},
 		},
 		{
 			name: "delete mutation",
-			call: func(d *driver, ctx context.Context) error { return d.DeleteContext(ctx, "file") },
+			call: func(d *driver, ctx context.Context) error { return d.Delete(ctx, "file") },
 			make: func(cancel context.CancelFunc) *fakeDropbox {
 				return &fakeDropbox{metaOut: &files.FileMetadata{}, deleteHook: func(*files.DeleteArg) error { cancel(); return nil }}
 			},
 		},
 		{
 			name: "move mutation",
-			call: func(d *driver, ctx context.Context) error { return d.MoveContext(ctx, "file", "moved") },
+			call: func(d *driver, ctx context.Context) error { return d.Move(ctx, "file", "moved") },
 			make: func(cancel context.CancelFunc) *fakeDropbox {
 				return &fakeDropbox{
 					metaByPath: map[string]files.IsMetadata{"/file": &files.FileMetadata{}},
@@ -1249,7 +1249,7 @@ func TestDropboxTransferAndConcurrentDirectoryEdges(t *testing.T) {
 		cleanup := errors.New("close")
 		body := &trackedReadCloser{reader: strings.NewReader(""), closeErr: cleanup}
 		d := &driver{client: &fakeDropbox{getErr: primary, getReader: body}}
-		_, err := d.Get("file")
+		_, err := d.Get(context.Background(), "file")
 		if !errors.Is(err, primary) || !errors.Is(err, cleanup) || !body.closed {
 			t.Fatalf("Get combined error = %v closed=%v", err, body.closed)
 		}
@@ -1259,8 +1259,8 @@ func TestDropboxTransferAndConcurrentDirectoryEdges(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())
 		body := &cancelEOFReadCloser{cancel: cancel}
 		d := &driver{client: &fakeDropbox{getReader: body}}
-		if _, err := d.GetContext(ctx, "file"); !errors.Is(err, context.Canceled) {
-			t.Fatalf("GetContext error = %v", err)
+		if _, err := d.Get(ctx, "file"); !errors.Is(err, context.Canceled) {
+			t.Fatalf("Get error = %v", err)
 		}
 	})
 
@@ -1271,7 +1271,7 @@ func TestDropboxTransferAndConcurrentDirectoryEdges(t *testing.T) {
 			putErr:     putErr,
 		}
 		d := &driver{client: client, prefix: "pre"}
-		if err := d.Put("file", nil); !errors.Is(err, putErr) {
+		if err := d.Put(context.Background(), "file", nil); !errors.Is(err, putErr) {
 			t.Fatalf("Put upload error = %v", err)
 		}
 	})
@@ -1284,7 +1284,7 @@ func TestDropboxTransferAndConcurrentDirectoryEdges(t *testing.T) {
 			createErr:  createErr,
 		}
 		d := &driver{client: client}
-		if err := d.MakeDir("dir"); err != nil {
+		if err := d.MakeDir(context.Background(), "dir"); err != nil {
 			t.Fatalf("MakeDir concurrent creator: %v", err)
 		}
 	})
@@ -1295,7 +1295,7 @@ func TestDropboxTransferAndConcurrentDirectoryEdges(t *testing.T) {
 			&files.FileMetadata{Metadata: files.Metadata{PathLower: "/pre/b"}},
 		}}}
 		d := &driver{client: client, prefix: "pre"}
-		page, err := d.ListPage("", 0, 1)
+		page, err := d.ListPage(context.Background(), "", 0, 1)
 		if err != nil || len(page.Entries) != 1 || !page.HasMore {
 			t.Fatalf("ListPage = %+v, %v", page, err)
 		}
@@ -1437,7 +1437,7 @@ func TestDropboxListingRejectsAliases(t *testing.T) {
 		disk := &driver{prefix: "pre", client: &fakeDropbox{
 			listOut: &files.ListFolderResult{Entries: []files.IsMetadata{entry}},
 		}}
-		if _, err := disk.List(""); !errors.Is(err, storagecore.ErrUnsupported) {
+		if _, err := disk.List(context.Background(), ""); !errors.Is(err, storagecore.ErrUnsupported) {
 			t.Fatalf("List %T = %v", entry, err)
 		}
 	}

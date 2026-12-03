@@ -42,7 +42,7 @@ func run(ctx context.Context, backend, root string) (err error) {
 			SecretAccessKey: "storage-demo-password",
 			UsePathStyle:    true,
 		}
-		if err := s3storage.PrepareBucketContext(ctx, s3); err != nil {
+		if err := s3storage.PrepareBucket(ctx, s3); err != nil {
 			return err
 		}
 		cfg = s3
@@ -50,7 +50,7 @@ func run(ctx context.Context, backend, root string) (err error) {
 		return fmt.Errorf("unknown backend %q, choose local or rustfs", backend)
 	}
 
-	manager, err := storage.New(storage.Config{
+	manager, err := storage.New(ctx, storage.Config{
 		Default: "backups",
 		Disks:   map[storage.DiskName]storage.DriverConfig{"backups": cfg},
 	})
@@ -63,19 +63,19 @@ func run(ctx context.Context, backend, root string) (err error) {
 	if err != nil {
 		return err
 	}
-	return backup(disk.WithContext(ctx))
+	return backup(ctx, disk)
 }
 
 // backup writes a sample snapshot, lists available snapshots, and restores the same bytes.
-func backup(disk storage.Storage) error {
+func backup(ctx context.Context, disk storage.Storage) error {
 	const key = "snapshots/config.json"
 	const snapshot = `{"site":"example","version":1}`
-	if err := disk.Put(key, []byte(snapshot)); err != nil {
+	if err := disk.Put(ctx, key, []byte(snapshot)); err != nil {
 		return fmt.Errorf("save snapshot: %w", err)
 	}
 	fmt.Println("Saved:", key)
 
-	entries, err := disk.List("snapshots")
+	entries, err := disk.List(ctx, "snapshots")
 	if err != nil {
 		return fmt.Errorf("list snapshots: %w", err)
 	}
@@ -83,7 +83,7 @@ func backup(disk storage.Storage) error {
 		fmt.Println("Found:", entry.Path)
 	}
 
-	restored, err := disk.Get(key)
+	restored, err := disk.Get(ctx, key)
 	if err != nil {
 		return fmt.Errorf("restore snapshot: %w", err)
 	}

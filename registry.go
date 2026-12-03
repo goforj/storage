@@ -2,6 +2,7 @@ package storage
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/goforj/storage/storagecore"
@@ -38,14 +39,11 @@ func RegisterDriver(name string, factory DriverFactory) {
 		if isNil(store) {
 			return nil, fmt.Errorf("storage: driver %q returned a nil store", name)
 		}
-		if coreStore, ok := store.(storagecore.Storage); ok {
-			return coreStore, nil
-		}
-		return nil, ErrUnsupported
+		return store, nil
 	})
 }
 
-// lookupDriver adapts a core factory to the public Storage interface and rejects typed nil results.
+// lookupDriver adapts a core factory to the public Storage interface and releases disks from canceled setup.
 func lookupDriver(name string) (DriverFactory, bool) {
 	factory, ok := storagecore.LookupDriver(name)
 	if !ok {
@@ -53,6 +51,9 @@ func lookupDriver(name string) (DriverFactory, bool) {
 	}
 	return func(ctx context.Context, cfg ResolvedConfig) (Storage, error) {
 		ctx = normalizeContext(ctx)
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		store, err := factory(ctx, cfg)
 		if err != nil {
 			return nil, err
@@ -60,6 +61,9 @@ func lookupDriver(name string) (DriverFactory, bool) {
 		if isNil(store) {
 			return nil, fmt.Errorf("storage: driver %q returned a nil store", name)
 		}
-		return wrapStorage(store), nil
+		if err := ctx.Err(); err != nil {
+			return nil, errors.Join(err, store.Close())
+		}
+		return store, nil
 	}, true
 }

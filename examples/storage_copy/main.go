@@ -4,6 +4,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"github.com/goforj/storage"
 	"github.com/goforj/storage/driver/localstorage"
@@ -14,13 +15,13 @@ func main() {
 	// Copy copies the object at src to dst.
 
 	// Example: copy an object
-	disk, _ := storage.Build(localstorage.Config{
+	disk, _ := storage.Build(context.Background(), localstorage.Config{
 		Root: "/tmp/storage-copy",
 	})
-	_ = disk.Put("docs/readme.txt", []byte("hello"))
-	_ = disk.Copy("docs/readme.txt", "docs/copy.txt")
+	_ = disk.Put(context.Background(), "docs/readme.txt", []byte("hello"))
+	_ = disk.Copy(context.Background(), "docs/readme.txt", "docs/copy.txt")
 
-	data, _ := disk.Get("docs/copy.txt")
+	data, _ := disk.Get(context.Background(), "docs/copy.txt")
 	fmt.Println(string(data))
 	// Output: hello
 }

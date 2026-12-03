@@ -4,6 +4,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"github.com/goforj/storage"
 	"github.com/goforj/storage/driver/localstorage"
@@ -14,12 +15,12 @@ func main() {
 	// Exists reports whether an object exists at path.
 
 	// Example: check for an object
-	disk, _ := storage.Build(localstorage.Config{
+	disk, _ := storage.Build(context.Background(), localstorage.Config{
 		Root: "/tmp/storage-exists",
 	})
-	_ = disk.Put("docs/readme.txt", []byte("hello"))
+	_ = disk.Put(context.Background(), "docs/readme.txt", []byte("hello"))
 
-	ok, _ := disk.Exists("docs/readme.txt")
+	ok, _ := disk.Exists(context.Background(), "docs/readme.txt")
 	fmt.Println(ok)
 	// Output: true
 }

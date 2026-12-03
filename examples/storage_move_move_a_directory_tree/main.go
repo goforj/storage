@@ -4,6 +4,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"github.com/goforj/storage"
 	"github.com/goforj/storage/driver/localstorage"
@@ -14,14 +15,14 @@ func main() {
 	// Move moves the object or directory tree at src to dst.
 
 	// Example: move a directory tree
-	disk, _ := storage.Build(localstorage.Config{
+	disk, _ := storage.Build(context.Background(), localstorage.Config{
 		Root: "/tmp/storage-move-dir",
 	})
-	_ = disk.MakeDir("docs/archive")
-	_ = disk.Put("docs/archive/readme.txt", []byte("hello"))
-	_ = disk.Move("docs/archive", "docs/published")
+	_ = disk.MakeDir(context.Background(), "docs/archive")
+	_ = disk.Put(context.Background(), "docs/archive/readme.txt", []byte("hello"))
+	_ = disk.Move(context.Background(), "docs/archive", "docs/published")
 
-	entry, _ := disk.Stat("docs/published")
+	entry, _ := disk.Stat(context.Background(), "docs/published")
 	fmt.Println(entry.IsDir)
 	// Output: true
 }

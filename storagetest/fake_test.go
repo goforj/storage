@@ -1,6 +1,7 @@
 package storagetest
 
 import (
+	"context"
 	"testing"
 
 	"github.com/goforj/storage"
@@ -10,10 +11,10 @@ import (
 // TestFake verifies that the default fake provides an immediately usable in-memory disk.
 func TestFake(t *testing.T) {
 	store := Fake(t)
-	if err := store.Put("photo.jpg", []byte("ok")); err != nil {
+	if err := store.Put(context.Background(), "photo.jpg", []byte("ok")); err != nil {
 		t.Fatalf("Put: %v", err)
 	}
-	got, err := store.Get("photo.jpg")
+	got, err := store.Get(context.Background(), "photo.jpg")
 	if err != nil {
 		t.Fatalf("Get: %v", err)
 	}
@@ -25,10 +26,10 @@ func TestFake(t *testing.T) {
 // TestFakeWithPrefix verifies that configured prefixes remain hidden from logical listings.
 func TestFakeWithPrefix(t *testing.T) {
 	store := FakeWithPrefix(t, "avatars")
-	if err := store.Put("one.jpg", []byte("ok")); err != nil {
+	if err := store.Put(context.Background(), "one.jpg", []byte("ok")); err != nil {
 		t.Fatalf("Put: %v", err)
 	}
-	entries, err := store.List("")
+	entries, err := store.List(context.Background(), "")
 	if err != nil {
 		t.Fatalf("List: %v", err)
 	}
@@ -41,10 +42,10 @@ func TestFakeWithPrefix(t *testing.T) {
 func TestFakeManagerDefaults(t *testing.T) {
 	mgr := FakeManager(t, "", nil)
 	store := mgr.Default()
-	if err := store.Put("hello.txt", []byte("hello")); err != nil {
+	if err := store.Put(context.Background(), "hello.txt", []byte("hello")); err != nil {
 		t.Fatalf("Put: %v", err)
 	}
-	ok, err := store.Exists("hello.txt")
+	ok, err := store.Exists(context.Background(), "hello.txt")
 	if err != nil {
 		t.Fatalf("Exists: %v", err)
 	}
@@ -69,18 +70,18 @@ func TestFakeManagerNamedDisks(t *testing.T) {
 		t.Fatalf("avatars disk: %v", err)
 	}
 
-	if err := photos.Put("one.jpg", []byte("one")); err != nil {
+	if err := photos.Put(context.Background(), "one.jpg", []byte("one")); err != nil {
 		t.Fatalf("photos put: %v", err)
 	}
-	if err := avatars.Put("one.jpg", []byte("two")); err != nil {
+	if err := avatars.Put(context.Background(), "one.jpg", []byte("two")); err != nil {
 		t.Fatalf("avatars put: %v", err)
 	}
 
-	photoData, err := photos.Get("one.jpg")
+	photoData, err := photos.Get(context.Background(), "one.jpg")
 	if err != nil {
 		t.Fatalf("photos get: %v", err)
 	}
-	avatarData, err := avatars.Get("one.jpg")
+	avatarData, err := avatars.Get(context.Background(), "one.jpg")
 	if err != nil {
 		t.Fatalf("avatars get: %v", err)
 	}

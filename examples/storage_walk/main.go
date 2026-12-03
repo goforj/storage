@@ -4,6 +4,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"github.com/goforj/storage"
 	"github.com/goforj/storage/driver/localstorage"
@@ -14,12 +15,12 @@ func main() {
 	// Walk visits entries recursively in deterministic path order.
 
 	// Example: walk a local directory
-	disk, _ := storage.Build(localstorage.Config{
+	disk, _ := storage.Build(context.Background(), localstorage.Config{
 		Root: "/tmp/storage-walk",
 	})
-	_ = disk.Put("docs/readme.txt", []byte("hello"))
+	_ = disk.Put(context.Background(), "docs/readme.txt", []byte("hello"))
 
-	err := disk.Walk("", func(entry storage.Entry) error {
+	err := disk.Walk(context.Background(), "", func(entry storage.Entry) error {
 		fmt.Println(entry.Path)
 		return nil
 	})

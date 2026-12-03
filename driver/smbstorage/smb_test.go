@@ -32,7 +32,7 @@ func TestConfiguration(t *testing.T) {
 		{Address: "localhost", Share: `host\share`, User: "storage", Password: "example"},
 		{Address: "localhost", Share: "backups", User: "storage", Password: "example", Prefix: "../escape"},
 	} {
-		if _, err := New(cfg); !errors.Is(err, storagecore.ErrForbidden) {
+		if _, err := New(context.Background(), cfg); !errors.Is(err, storagecore.ErrForbidden) {
 			t.Fatalf("invalid SMB configuration error = %v", err)
 		}
 	}
@@ -149,8 +149,8 @@ func TestSetupFailureClosesTransport(t *testing.T) {
 // TestDefaultContextValidatesPaths exercises the nil-context route without a server.
 func TestDefaultContextValidatesPaths(t *testing.T) {
 	disk := &driver{}
-	if err := disk.PutContext(nil, "../escape", nil); !errors.Is(err, storagecore.ErrForbidden) {
-		t.Fatalf("PutContext with nil context = %v", err)
+	if err := disk.Put(nil, "../escape", nil); !errors.Is(err, storagecore.ErrForbidden) {
+		t.Fatalf("Put with nil context = %v", err)
 	}
 	if _, _, _, err := disk.target(context.Background(), "file:stream", false); !errors.Is(err, storagecore.ErrForbidden) {
 		t.Fatalf("alternate data stream path = %v", err)
@@ -167,7 +167,7 @@ func TestConnectionRefused(t *testing.T) {
 	if err := listener.Close(); err != nil {
 		t.Fatal(err)
 	}
-	_, err = New(Config{Address: addr, Share: "backups", User: "storage", Password: "example"})
+	_, err = New(context.Background(), Config{Address: addr, Share: "backups", User: "storage", Password: "example"})
 	var op *net.OpError
 	if !errors.As(err, &op) || op.Op != "dial" {
 		t.Fatalf("New error = %v", err)

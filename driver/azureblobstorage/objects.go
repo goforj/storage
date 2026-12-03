@@ -30,8 +30,8 @@ func (d *driver) objectKey(key string, allowEmpty bool) (string, error) {
 	return d.prefix + "/" + key, nil
 }
 
-// OpenObjectContext downloads the chosen blob revision without buffering its contents.
-func (d *driver) OpenObjectContext(ctx context.Context, key string, opts storagecore.OpenObjectOptions) (*storagecore.ObjectReader, error) {
+// OpenObject downloads the chosen blob revision without buffering its contents.
+func (d *driver) OpenObject(ctx context.Context, key string, opts storagecore.OpenObjectOptions) (*storagecore.ObjectReader, error) {
 	ctx = normalizeContext(ctx)
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -60,9 +60,9 @@ func (d *driver) OpenObjectContext(ctx context.Context, key string, opts storage
 	return &storagecore.ObjectReader{ReadCloser: result.Body, Info: info}, nil
 }
 
-// PutObjectContext validates the exact byte count before the SDK commits uploaded blocks.
+// PutObject validates the exact byte count before the SDK commits uploaded blocks.
 // Uploads are limited to 3,355,443,200,000 bytes (50,000 blocks of at most 64 MiB).
-func (d *driver) PutObjectContext(ctx context.Context, key string, body io.Reader, opts storagecore.PutObjectOptions) (storagecore.ObjectInfo, error) {
+func (d *driver) PutObject(ctx context.Context, key string, body io.Reader, opts storagecore.PutObjectOptions) (storagecore.ObjectInfo, error) {
 	ctx = normalizeContext(ctx)
 	if err := ctx.Err(); err != nil {
 		return storagecore.ObjectInfo{}, err
@@ -120,8 +120,8 @@ func uploadBlockSize(size int64) (int64, error) {
 	return max(minBlockSize, blockSize), nil
 }
 
-// WalkObjectsContext visits the provider's pages without building a logical directory tree.
-func (d *driver) WalkObjectsContext(ctx context.Context, prefix string, visit func(storagecore.ObjectInfo) error) error {
+// WalkObjects visits the provider's pages without building a logical directory tree.
+func (d *driver) WalkObjects(ctx context.Context, prefix string, visit func(storagecore.ObjectInfo) error) error {
 	ctx = normalizeContext(ctx)
 	if err := ctx.Err(); err != nil {
 		return err

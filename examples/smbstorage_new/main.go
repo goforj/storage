@@ -4,6 +4,7 @@
 package main
 
 import (
+	"context"
 	"github.com/goforj/storage/driver/smbstorage"
 	"log"
 	"os"
@@ -14,7 +15,7 @@ func main() {
 	// New opens a signed SMB session. Close the returned disk when it is no longer needed.
 
 	// Example: open a disk
-	disk, err := smbstorage.New(smbstorage.Config{
+	disk, err := smbstorage.New(context.Background(), smbstorage.Config{
 		Address:  "fileserver.example.com",
 		Share:    "backups",
 		User:     "storage",

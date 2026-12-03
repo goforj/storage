@@ -4,6 +4,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"github.com/goforj/storage"
 	"github.com/goforj/storage/driver/localstorage"
@@ -14,7 +15,7 @@ func main() {
 	// Default returns the default disk or panics if misconfigured.
 
 	// Example: get the default disk
-	mgr, _ := storage.New(storage.Config{
+	mgr, _ := storage.New(context.Background(), storage.Config{
 		Default: "local",
 		Disks: map[storage.DiskName]storage.DriverConfig{
 			"local": localstorage.Config{Root: "/tmp/storage-default"},

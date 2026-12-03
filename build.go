@@ -5,33 +5,23 @@ import (
 	"fmt"
 )
 
-// Build constructs a single storage backend from a typed driver config without
-// a Manager.
+// Build opens a standalone disk using ctx for setup.
 // @group Construction
 //
-// Example: build a single disk
+// Example: open a disk with a deadline
 //
-//	fs, _ := storage.Build(localstorage.Config{
-//		Root: "/tmp/storage-example",
-//		Prefix: "assets",
-//	})
-//	_ = fs
-func Build(cfg DriverConfig) (Storage, error) {
-	return BuildContext(context.Background(), cfg)
-}
-
-// BuildContext constructs a single storage backend from a typed driver config
-// using the caller-provided context.
-// @group Context
+//	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+//	defer cancel()
+//	disk, err := storage.Build(ctx, memorystorage.Config{})
+//	if err != nil {
+//		log.Fatal(err)
+//	}
+//	defer disk.Close()
 //
-// Example: honor a canceled setup context
-//
-//	ctx, cancel := context.WithCancel(context.Background())
-//	cancel()
-//	_, err := storage.BuildContext(ctx, memorystorage.Config{})
-//	fmt.Println(errors.Is(err, context.Canceled))
-//	// Output: true
-func BuildContext(ctx context.Context, cfg DriverConfig) (Storage, error) {
+//	if err := disk.Put(ctx, "notes/hello.txt", []byte("hello")); err != nil {
+//		log.Fatal(err)
+//	}
+func Build(ctx context.Context, cfg DriverConfig) (Storage, error) {
 	ctx = normalizeContext(ctx)
 	if err := ctx.Err(); err != nil {
 		return nil, err

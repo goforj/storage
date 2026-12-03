@@ -18,14 +18,6 @@ type contractMemoryStorage struct {
 	dirs  map[string]struct{}
 }
 
-type boundContractMemoryStorage struct {
-	inner *contractMemoryStorage
-	ctx   context.Context
-}
-
-// Close delegates to the underlying test disk shared across contexts.
-func (s *boundContractMemoryStorage) Close() error { return s.inner.Close() }
-
 // newContractMemoryStorage creates the minimal deterministic backend used to exercise the shared suite itself.
 func newContractMemoryStorage() *contractMemoryStorage {
 	return &contractMemoryStorage{
@@ -39,13 +31,11 @@ func (s *contractMemoryStorage) normalize(p string) (string, error) {
 	return storage.NormalizePath(p)
 }
 
-// WithContext returns a view whose subsequent operations observe ctx cancellation.
-func (s *contractMemoryStorage) WithContext(ctx context.Context) storage.Storage {
-	return &boundContractMemoryStorage{inner: s, ctx: ctx}
-}
-
 // Get returns an owned copy and classifies absent objects as ErrNotFound.
-func (s *contractMemoryStorage) Get(p string) ([]byte, error) {
+func (s *contractMemoryStorage) Get(ctx context.Context, p string) ([]byte, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	normalized, err := s.normalize(p)
 	if err != nil {
 		return nil, err
@@ -58,7 +48,10 @@ func (s *contractMemoryStorage) Get(p string) ([]byte, error) {
 }
 
 // Put stores an owned copy and materializes its logical parent directories.
-func (s *contractMemoryStorage) Put(p string, contents []byte) error {
+func (s *contractMemoryStorage) Put(ctx context.Context, p string, contents []byte) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	normalized, err := s.normalize(p)
 	if err != nil {
 		return err
@@ -69,7 +62,10 @@ func (s *contractMemoryStorage) Put(p string, contents []byte) error {
 }
 
 // MakeDir materializes the requested logical directory and its missing ancestors.
-func (s *contractMemoryStorage) MakeDir(p string) error {
+func (s *contractMemoryStorage) MakeDir(ctx context.Context, p string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	normalized, err := s.normalize(p)
 	if err != nil {
 		return err
@@ -83,7 +79,10 @@ func (s *contractMemoryStorage) MakeDir(p string) error {
 }
 
 // Delete removes files or empty directories while rejecting non-empty directory deletion.
-func (s *contractMemoryStorage) Delete(p string) error {
+func (s *contractMemoryStorage) Delete(ctx context.Context, p string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	normalized, err := s.normalize(p)
 	if err != nil {
 		return err
@@ -110,7 +109,10 @@ func (s *contractMemoryStorage) Delete(p string) error {
 }
 
 // Stat reports file size or directory identity and preserves ErrNotFound for misses.
-func (s *contractMemoryStorage) Stat(p string) (storage.Entry, error) {
+func (s *contractMemoryStorage) Stat(ctx context.Context, p string) (storage.Entry, error) {
+	if err := ctx.Err(); err != nil {
+		return storage.Entry{}, err
+	}
 	normalized, err := s.normalize(p)
 	if err != nil {
 		return storage.Entry{}, err
@@ -126,7 +128,10 @@ func (s *contractMemoryStorage) Stat(p string) (storage.Entry, error) {
 }
 
 // Exists reports file presence without treating logical directories as objects.
-func (s *contractMemoryStorage) Exists(p string) (bool, error) {
+func (s *contractMemoryStorage) Exists(ctx context.Context, p string) (bool, error) {
+	if err := ctx.Err(); err != nil {
+		return false, err
+	}
 	normalized, err := s.normalize(p)
 	if err != nil {
 		return false, err
@@ -136,7 +141,10 @@ func (s *contractMemoryStorage) Exists(p string) (bool, error) {
 }
 
 // List returns sorted immediate children and reports a missing non-root prefix.
-func (s *contractMemoryStorage) List(p string) ([]storage.Entry, error) {
+func (s *contractMemoryStorage) List(ctx context.Context, p string) ([]storage.Entry, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	normalized, err := s.normalize(p)
 	if err != nil {
 		return nil, err
@@ -202,7 +210,10 @@ func (s *contractMemoryStorage) List(p string) ([]storage.Entry, error) {
 }
 
 // Walk visits matching files and directories in lexical path order.
-func (s *contractMemoryStorage) Walk(p string, fn func(storage.Entry) error) error {
+func (s *contractMemoryStorage) Walk(ctx context.Context, p string, fn func(storage.Entry) error) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	normalized, err := s.normalize(p)
 	if err != nil {
 		return err
@@ -237,38 +248,47 @@ func (s *contractMemoryStorage) Walk(p string, fn func(storage.Entry) error) err
 }
 
 // Copy preserves the source by routing an owned read through the fixture's write semantics.
-func (s *contractMemoryStorage) Copy(src, dst string) error {
-	data, err := s.Get(src)
+func (s *contractMemoryStorage) Copy(ctx context.Context, src, dst string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	data, err := s.Get(ctx, src)
 	if err != nil {
 		return err
 	}
-	return s.Put(dst, data)
+	return s.Put(ctx, dst, data)
 }
 
 // Move uses the shared directory algorithm for trees and copy-delete semantics for files.
-func (s *contractMemoryStorage) Move(src, dst string) error {
-	srcEntry, err := s.Stat(src)
+func (s *contractMemoryStorage) Move(ctx context.Context, src, dst string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	srcEntry, err := s.Stat(ctx, src)
 	if err != nil {
 		return err
 	}
 	if srcEntry.IsDir {
-		return storagecore.MoveDirContext(context.Background(), s, src, dst)
+		return storagecore.MoveDir(ctx, s, src, dst)
 	}
-	data, err := s.Get(src)
+	data, err := s.Get(ctx, src)
 	if err != nil {
 		return err
 	}
-	if err := s.Put(dst, data); err != nil {
+	if err := s.Put(ctx, dst, data); err != nil {
 		return err
 	}
-	return s.Delete(src)
+	return s.Delete(ctx, src)
 }
 
 // Close releases no resources for this test disk.
 func (s *contractMemoryStorage) Close() error { return nil }
 
 // URL returns a deterministic synthetic URL only for an existing file.
-func (s *contractMemoryStorage) URL(p string) (string, error) {
+func (s *contractMemoryStorage) URL(ctx context.Context, p string) (string, error) {
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
 	normalized, err := s.normalize(p)
 	if err != nil {
 		return "", err
@@ -279,174 +299,16 @@ func (s *contractMemoryStorage) URL(p string) (string, error) {
 	return "https://example.test/" + normalized, nil
 }
 
-// GetContext checks cancellation before delegating to the fixture read.
-func (s *contractMemoryStorage) GetContext(ctx context.Context, p string) ([]byte, error) {
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-	return s.Get(p)
-}
-
-// PutContext checks cancellation before delegating to the fixture write.
-func (s *contractMemoryStorage) PutContext(ctx context.Context, p string, contents []byte) error {
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-	return s.Put(p, contents)
-}
-
-// MakeDirContext checks cancellation before creating a logical directory.
-func (s *contractMemoryStorage) MakeDirContext(ctx context.Context, p string) error {
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-	return s.MakeDir(p)
-}
-
-// DeleteContext checks cancellation before deleting a fixture path.
-func (s *contractMemoryStorage) DeleteContext(ctx context.Context, p string) error {
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-	return s.Delete(p)
-}
-
-// StatContext checks cancellation before reading fixture metadata.
-func (s *contractMemoryStorage) StatContext(ctx context.Context, p string) (storage.Entry, error) {
-	if err := ctx.Err(); err != nil {
-		return storage.Entry{}, err
-	}
-	return s.Stat(p)
-}
-
-// ExistsContext checks cancellation before testing fixture file presence.
-func (s *contractMemoryStorage) ExistsContext(ctx context.Context, p string) (bool, error) {
-	if err := ctx.Err(); err != nil {
-		return false, err
-	}
-	return s.Exists(p)
-}
-
-// ListContext checks cancellation before listing fixture children.
-func (s *contractMemoryStorage) ListContext(ctx context.Context, p string) ([]storage.Entry, error) {
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-	return s.List(p)
-}
-
-// ListPage applies pagination to the deterministic background-context listing.
-func (s *contractMemoryStorage) ListPage(p string, offset, limit int) (storage.ListPageResult, error) {
-	return s.ListPageContext(context.Background(), p, offset, limit)
-}
-
-// ListPageContext checks cancellation before paginating the fixture's sorted listing.
-func (s *contractMemoryStorage) ListPageContext(ctx context.Context, p string, offset, limit int) (storage.ListPageResult, error) {
+// ListPage checks cancellation before paginating the fixture's sorted listing.
+func (s *contractMemoryStorage) ListPage(ctx context.Context, p string, offset, limit int) (storage.ListPageResult, error) {
 	if err := ctx.Err(); err != nil {
 		return storage.ListPageResult{}, err
 	}
-	entries, err := s.List(p)
+	entries, err := s.List(ctx, p)
 	if err != nil {
 		return storage.ListPageResult{}, err
 	}
 	return storage.PaginateEntries(entries, offset, limit), nil
-}
-
-// WalkContext checks cancellation before traversing fixture entries.
-func (s *contractMemoryStorage) WalkContext(ctx context.Context, p string, fn func(storage.Entry) error) error {
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-	return s.Walk(p, fn)
-}
-
-// CopyContext checks cancellation before copying a fixture object.
-func (s *contractMemoryStorage) CopyContext(ctx context.Context, src, dst string) error {
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-	return s.Copy(src, dst)
-}
-
-// MoveContext checks cancellation before moving a fixture object or tree.
-func (s *contractMemoryStorage) MoveContext(ctx context.Context, src, dst string) error {
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-	return s.Move(src, dst)
-}
-
-// URLContext checks cancellation before resolving the fixture's synthetic URL.
-func (s *contractMemoryStorage) URLContext(ctx context.Context, p string) (string, error) {
-	if err := ctx.Err(); err != nil {
-		return "", err
-	}
-	return s.URL(p)
-}
-
-// WithContext rebinds the fixture view without mutating the shared in-memory state.
-func (s *boundContractMemoryStorage) WithContext(ctx context.Context) storage.Storage {
-	return &boundContractMemoryStorage{inner: s.inner, ctx: ctx}
-}
-
-// Get delegates reads through the context bound to this fixture view.
-func (s *boundContractMemoryStorage) Get(p string) ([]byte, error) {
-	return s.inner.GetContext(s.ctx, p)
-}
-
-// Put delegates writes through the context bound to this fixture view.
-func (s *boundContractMemoryStorage) Put(p string, contents []byte) error {
-	return s.inner.PutContext(s.ctx, p, contents)
-}
-
-// MakeDir delegates directory creation through the bound context.
-func (s *boundContractMemoryStorage) MakeDir(p string) error {
-	return s.inner.MakeDirContext(s.ctx, p)
-}
-
-// Delete delegates path removal through the bound context.
-func (s *boundContractMemoryStorage) Delete(p string) error {
-	return s.inner.DeleteContext(s.ctx, p)
-}
-
-// Stat delegates metadata reads through the bound context.
-func (s *boundContractMemoryStorage) Stat(p string) (storage.Entry, error) {
-	return s.inner.StatContext(s.ctx, p)
-}
-
-// Exists delegates presence checks through the bound context.
-func (s *boundContractMemoryStorage) Exists(p string) (bool, error) {
-	return s.inner.ExistsContext(s.ctx, p)
-}
-
-// List delegates child listings through the bound context.
-func (s *boundContractMemoryStorage) List(p string) ([]storage.Entry, error) {
-	return s.inner.ListContext(s.ctx, p)
-}
-
-// Walk delegates recursive traversal through the bound context.
-func (s *boundContractMemoryStorage) Walk(p string, fn func(storage.Entry) error) error {
-	return s.inner.WalkContext(s.ctx, p, fn)
-}
-
-// Copy delegates object duplication through the bound context.
-func (s *boundContractMemoryStorage) Copy(src, dst string) error {
-	return s.inner.CopyContext(s.ctx, src, dst)
-}
-
-// Move delegates object or tree relocation through the bound context.
-func (s *boundContractMemoryStorage) Move(src, dst string) error {
-	return s.inner.MoveContext(s.ctx, src, dst)
-}
-
-// URL delegates synthetic URL resolution through the bound context.
-func (s *boundContractMemoryStorage) URL(p string) (string, error) {
-	return s.inner.URLContext(s.ctx, p)
-}
-
-// ListPage delegates deterministic pagination through the bound context.
-func (s *boundContractMemoryStorage) ListPage(p string, offset, limit int) (storage.ListPageResult, error) {
-	return s.inner.ListPageContext(s.ctx, p, offset, limit)
 }
 
 // ensureDirChain records every logical ancestor needed for directory-aware listing.
@@ -463,8 +325,8 @@ func (s *contractMemoryStorage) ensureDirChain(p string) {
 }
 
 // ModTime reports a current timestamp only after confirming that the path exists.
-func (s *contractMemoryStorage) ModTime(_ context.Context, p string) (time.Time, error) {
-	if _, err := s.Stat(p); err != nil {
+func (s *contractMemoryStorage) ModTime(ctx context.Context, p string) (time.Time, error) {
+	if _, err := s.Stat(ctx, p); err != nil {
 		return time.Time{}, err
 	}
 	return time.Now().UTC(), nil
@@ -478,50 +340,64 @@ type unsupportedPagedStorage struct {
 	unsupportedStorage
 }
 
-type boundUnsupportedStorage struct {
-	inner *contractMemoryStorage
-	ctx   context.Context
-}
-
 // ListPage reports optional pagination as unsupported after capability discovery.
-func (unsupportedPagedStorage) ListPage(string, int, int) (storage.ListPageResult, error) {
+func (unsupportedPagedStorage) ListPage(ctx context.Context, _ string, _, _ int) (storage.ListPageResult, error) {
+	if err := ctx.Err(); err != nil {
+		return storage.ListPageResult{}, err
+	}
 	return storage.ListPageResult{}, storage.ErrUnsupported
 }
 
-// WithContext binds required operations while retaining deliberately unsupported optional methods.
-func (s unsupportedStorage) WithContext(ctx context.Context) storage.Storage {
-	return boundUnsupportedStorage{inner: s.inner, ctx: ctx}
+// Get preserves the required read behavior of the inner fixture.
+func (s unsupportedStorage) Get(ctx context.Context, p string) ([]byte, error) {
+	return s.inner.Get(ctx, p)
 }
 
-// Get preserves the required read behavior of the inner fixture.
-func (s unsupportedStorage) Get(p string) ([]byte, error) { return s.inner.Get(p) }
-
 // Put preserves the required write behavior of the inner fixture.
-func (s unsupportedStorage) Put(p string, contents []byte) error { return s.inner.Put(p, contents) }
+func (s unsupportedStorage) Put(ctx context.Context, p string, contents []byte) error {
+	return s.inner.Put(ctx, p, contents)
+}
 
 // MakeDir preserves the required directory behavior of the inner fixture.
-func (s unsupportedStorage) MakeDir(p string) error { return s.inner.MakeDir(p) }
+func (s unsupportedStorage) MakeDir(ctx context.Context, p string) error {
+	return s.inner.MakeDir(ctx, p)
+}
 
 // Delete preserves the required removal behavior of the inner fixture.
-func (s unsupportedStorage) Delete(p string) error { return s.inner.Delete(p) }
+func (s unsupportedStorage) Delete(ctx context.Context, p string) error {
+	return s.inner.Delete(ctx, p)
+}
 
 // Stat preserves the required metadata behavior of the inner fixture.
-func (s unsupportedStorage) Stat(p string) (storage.Entry, error) { return s.inner.Stat(p) }
+func (s unsupportedStorage) Stat(ctx context.Context, p string) (storage.Entry, error) {
+	return s.inner.Stat(ctx, p)
+}
 
 // Exists preserves the required presence behavior of the inner fixture.
-func (s unsupportedStorage) Exists(p string) (bool, error) { return s.inner.Exists(p) }
+func (s unsupportedStorage) Exists(ctx context.Context, p string) (bool, error) {
+	return s.inner.Exists(ctx, p)
+}
 
 // List preserves the required listing behavior of the inner fixture.
-func (s unsupportedStorage) List(p string) ([]storage.Entry, error) { return s.inner.List(p) }
+func (s unsupportedStorage) List(ctx context.Context, p string) ([]storage.Entry, error) {
+	return s.inner.List(ctx, p)
+}
 
 // Copy preserves the required copy behavior of the inner fixture.
-func (s unsupportedStorage) Copy(src, dst string) error { return s.inner.Copy(src, dst) }
+func (s unsupportedStorage) Copy(ctx context.Context, src, dst string) error {
+	return s.inner.Copy(ctx, src, dst)
+}
 
 // Move preserves the required move behavior of the inner fixture.
-func (s unsupportedStorage) Move(src, dst string) error { return s.inner.Move(src, dst) }
+func (s unsupportedStorage) Move(ctx context.Context, src, dst string) error {
+	return s.inner.Move(ctx, src, dst)
+}
 
 // Walk returns ErrUnsupported so the shared suite exercises its optional-operation branch.
-func (s unsupportedStorage) Walk(string, func(storage.Entry) error) error {
+func (s unsupportedStorage) Walk(ctx context.Context, _ string, _ func(storage.Entry) error) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	return storage.ErrUnsupported
 }
 
@@ -529,68 +405,8 @@ func (s unsupportedStorage) Walk(string, func(storage.Entry) error) error {
 func (s unsupportedStorage) Close() error { return nil }
 
 // URL returns ErrUnsupported so the shared suite exercises its optional-operation branch.
-func (s unsupportedStorage) URL(string) (string, error) {
-	return "", storage.ErrUnsupported
-}
-
-// WithContext rebinds required operations while retaining unsupported optional methods.
-func (s boundUnsupportedStorage) WithContext(ctx context.Context) storage.Storage {
-	return boundUnsupportedStorage{inner: s.inner, ctx: ctx}
-}
-
-// Get delegates required reads through the bound context.
-func (s boundUnsupportedStorage) Get(p string) ([]byte, error) { return s.inner.GetContext(s.ctx, p) }
-
-// Put delegates required writes through the bound context.
-func (s boundUnsupportedStorage) Put(p string, contents []byte) error {
-	return s.inner.PutContext(s.ctx, p, contents)
-}
-
-// MakeDir delegates required directory creation through the bound context.
-func (s boundUnsupportedStorage) MakeDir(p string) error { return s.inner.MakeDirContext(s.ctx, p) }
-
-// Delete delegates required removal through the bound context.
-func (s boundUnsupportedStorage) Delete(p string) error { return s.inner.DeleteContext(s.ctx, p) }
-
-// Stat delegates required metadata reads through the bound context.
-func (s boundUnsupportedStorage) Stat(p string) (storage.Entry, error) {
-	return s.inner.StatContext(s.ctx, p)
-}
-
-// Exists delegates required presence checks through the bound context.
-func (s boundUnsupportedStorage) Exists(p string) (bool, error) {
-	return s.inner.ExistsContext(s.ctx, p)
-}
-
-// List delegates required child listings through the bound context.
-func (s boundUnsupportedStorage) List(p string) ([]storage.Entry, error) {
-	return s.inner.ListContext(s.ctx, p)
-}
-
-// Copy delegates required duplication through the bound context.
-func (s boundUnsupportedStorage) Copy(src, dst string) error {
-	return s.inner.CopyContext(s.ctx, src, dst)
-}
-
-// Move delegates required relocation through the bound context.
-func (s boundUnsupportedStorage) Move(src, dst string) error {
-	return s.inner.MoveContext(s.ctx, src, dst)
-}
-
-// Walk gives cancellation precedence before returning the optional-operation sentinel.
-func (s boundUnsupportedStorage) Walk(string, func(storage.Entry) error) error {
-	if err := s.ctx.Err(); err != nil {
-		return err
-	}
-	return storage.ErrUnsupported
-}
-
-// Close releases no resources for this test disk.
-func (s boundUnsupportedStorage) Close() error { return nil }
-
-// URL gives cancellation precedence before returning the optional-operation sentinel.
-func (s boundUnsupportedStorage) URL(string) (string, error) {
-	if err := s.ctx.Err(); err != nil {
+func (s unsupportedStorage) URL(ctx context.Context, _ string) (string, error) {
+	if err := ctx.Err(); err != nil {
 		return "", err
 	}
 	return "", storage.ErrUnsupported
@@ -627,7 +443,7 @@ func TestExtractPaths(t *testing.T) {
 // TestContractMemoryStorageListMissingRoot verifies the fixture preserves ErrNotFound for absent prefixes.
 func TestContractMemoryStorageListMissingRoot(t *testing.T) {
 	store := newContractMemoryStorage()
-	if _, err := store.List("missing"); !errors.Is(err, storage.ErrNotFound) {
+	if _, err := store.List(context.Background(), "missing"); !errors.Is(err, storage.ErrNotFound) {
 		t.Fatalf("List missing error = %v", err)
 	}
 }

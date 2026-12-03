@@ -159,7 +159,7 @@ func TestInitRcloneEmptyConfig(t *testing.T) {
 
 // TestNewMissingRemote verifies constructors require an rclone remote name.
 func TestNewMissingRemote(t *testing.T) {
-	if _, err := New(Config{}); err == nil {
+	if _, err := New(context.Background(), Config{}); err == nil {
 		t.Fatalf("expected error for missing remote")
 	}
 }
@@ -171,7 +171,7 @@ func TestNewInitRcloneError(t *testing.T) {
 	sentinel := errors.New("init failed")
 	initErr = sentinel
 
-	_, err := New(Config{Remote: "localdisk:"})
+	_, err := New(context.Background(), Config{Remote: "localdisk:"})
 	if !errors.Is(err, sentinel) {
 		t.Fatalf("expected init error, got %v", err)
 	}
@@ -186,7 +186,7 @@ func TestNewCreateFsError(t *testing.T) {
 		t.Fatalf("RenderLocal: %v", err)
 	}
 
-	_, err = New(Config{Remote: "missing:", RcloneConfigData: conf})
+	_, err = New(context.Background(), Config{Remote: "missing:", RcloneConfigData: conf})
 	if err == nil {
 		t.Fatalf("expected error for missing remote config")
 	}
@@ -199,22 +199,22 @@ func TestDriverContextErrors(t *testing.T) {
 
 	d := &driver{}
 
-	if _, err := d.GetContext(ctx, "file.txt"); err == nil {
+	if _, err := d.Get(ctx, "file.txt"); err == nil {
 		t.Fatalf("expected Get to return context error")
 	}
-	if err := d.PutContext(ctx, "file.txt", []byte("x")); err == nil {
+	if err := d.Put(ctx, "file.txt", []byte("x")); err == nil {
 		t.Fatalf("expected Put to return context error")
 	}
-	if err := d.DeleteContext(ctx, "file.txt"); err == nil {
+	if err := d.Delete(ctx, "file.txt"); err == nil {
 		t.Fatalf("expected Delete to return context error")
 	}
-	if _, err := d.ExistsContext(ctx, "file.txt"); err == nil {
+	if _, err := d.Exists(ctx, "file.txt"); err == nil {
 		t.Fatalf("expected Exists to return context error")
 	}
-	if _, err := d.ListContext(ctx, ""); err == nil {
+	if _, err := d.List(ctx, ""); err == nil {
 		t.Fatalf("expected List to return context error")
 	}
-	if _, err := d.URLContext(ctx, "file.txt"); err == nil {
+	if _, err := d.URL(ctx, "file.txt"); err == nil {
 		t.Fatalf("expected URL to return context error")
 	}
 }
@@ -227,7 +227,7 @@ func TestDriverGetNotFound(t *testing.T) {
 	}
 
 	d := &driver{fs: fake}
-	if _, err := d.Get("missing.txt"); !errors.Is(err, storagecore.ErrNotFound) {
+	if _, err := d.Get(context.Background(), "missing.txt"); !errors.Is(err, storagecore.ErrNotFound) {
 		t.Fatalf("expected ErrNotFound, got %v", err)
 	}
 }
@@ -235,7 +235,7 @@ func TestDriverGetNotFound(t *testing.T) {
 // TestDriverGetInvalidPath verifies traversal is rejected before object lookup.
 func TestDriverGetInvalidPath(t *testing.T) {
 	d := &driver{fs: newFakeFs(), prefix: "root"}
-	if _, err := d.Get("../escape"); err == nil {
+	if _, err := d.Get(context.Background(), "../escape"); err == nil {
 		t.Fatalf("expected error for invalid path")
 	}
 }
@@ -256,7 +256,7 @@ func TestDriverListPrefixEntry(t *testing.T) {
 	}
 
 	d := &driver{fs: fake, prefix: "prefix"}
-	entries, err := d.List("")
+	entries, err := d.List(context.Background(), "")
 	if err != nil {
 		t.Fatalf("List: %v", err)
 	}
@@ -269,7 +269,7 @@ func TestDriverListPrefixEntry(t *testing.T) {
 func TestDriverListInvalidPath(t *testing.T) {
 	fake := newFakeFs()
 	d := &driver{fs: fake, prefix: "root"}
-	if _, err := d.List("../escape"); err == nil {
+	if _, err := d.List(context.Background(), "../escape"); err == nil {
 		t.Fatalf("expected error for invalid path")
 	}
 }
@@ -282,7 +282,7 @@ func TestDriverURLNotFound(t *testing.T) {
 	}
 
 	d := &driver{fs: fake}
-	if _, err := d.URL("missing.txt"); !errors.Is(err, storagecore.ErrNotFound) {
+	if _, err := d.URL(context.Background(), "missing.txt"); !errors.Is(err, storagecore.ErrNotFound) {
 		t.Fatalf("expected ErrNotFound, got %v", err)
 	}
 }
@@ -290,7 +290,7 @@ func TestDriverURLNotFound(t *testing.T) {
 // TestDriverURLUnsupported verifies backends without PublicLink report ErrUnsupported.
 func TestDriverURLUnsupported(t *testing.T) {
 	d := &driver{fs: newFakeFs()}
-	if _, err := d.URL("file.txt"); !errors.Is(err, storagecore.ErrUnsupported) {
+	if _, err := d.URL(context.Background(), "file.txt"); !errors.Is(err, storagecore.ErrUnsupported) {
 		t.Fatalf("expected ErrUnsupported, got %v", err)
 	}
 }
@@ -303,7 +303,7 @@ func TestDriverURLForbidden(t *testing.T) {
 	}
 
 	d := &driver{fs: fake}
-	if _, err := d.URL("file.txt"); !errors.Is(err, storagecore.ErrForbidden) {
+	if _, err := d.URL(context.Background(), "file.txt"); !errors.Is(err, storagecore.ErrForbidden) {
 		t.Fatalf("expected ErrForbidden, got %v", err)
 	}
 }
@@ -316,7 +316,7 @@ func TestDriverURLPreservesTransientErrors(t *testing.T) {
 		return "", sentinel
 	}
 	d := &driver{fs: fake}
-	if _, err := d.URL("file.txt"); !errors.Is(err, sentinel) || errors.Is(err, storagecore.ErrUnsupported) {
+	if _, err := d.URL(context.Background(), "file.txt"); !errors.Is(err, sentinel) || errors.Is(err, storagecore.ErrUnsupported) {
 		t.Fatalf("URL error = %v", err)
 	}
 }
@@ -329,7 +329,7 @@ func TestDriverURLKnownUnsupportedErrors(t *testing.T) {
 			return "", unsupported
 		}
 		d := &driver{fs: fake}
-		if _, err := d.URL("file.txt"); !errors.Is(err, storagecore.ErrUnsupported) {
+		if _, err := d.URL(context.Background(), "file.txt"); !errors.Is(err, storagecore.ErrUnsupported) {
 			t.Fatalf("URL error for %v = %v", unsupported, err)
 		}
 	}
@@ -343,7 +343,7 @@ func TestDriverURLSuccess(t *testing.T) {
 	}
 
 	d := &driver{fs: fake}
-	url, err := d.URL("file.txt")
+	url, err := d.URL(context.Background(), "file.txt")
 	if err != nil {
 		t.Fatalf("URL: %v", err)
 	}
@@ -355,7 +355,7 @@ func TestDriverURLSuccess(t *testing.T) {
 // TestDriverURLInvalidPath verifies link generation rejects traversal before backend access.
 func TestDriverURLInvalidPath(t *testing.T) {
 	d := &driver{fs: newFakeFs(), prefix: "root"}
-	if _, err := d.URL("../escape"); err == nil {
+	if _, err := d.URL(context.Background(), "../escape"); err == nil {
 		t.Fatalf("expected error for invalid path")
 	}
 }
@@ -379,7 +379,7 @@ func TestDriverGetOpenError(t *testing.T) {
 	}
 
 	d := &driver{fs: fake}
-	if _, err := d.GetContext(context.Background(), "file.txt"); err == nil {
+	if _, err := d.Get(context.Background(), "file.txt"); err == nil {
 		t.Fatalf("expected open error")
 	}
 }
@@ -395,7 +395,7 @@ func TestDriverGetReadError(t *testing.T) {
 	}
 
 	d := &driver{fs: fake}
-	if _, err := d.GetContext(context.Background(), "file.txt"); err == nil {
+	if _, err := d.Get(context.Background(), "file.txt"); err == nil {
 		t.Fatalf("expected read error")
 	}
 }
@@ -411,7 +411,7 @@ func TestDriverGetSuccess(t *testing.T) {
 	}
 
 	d := &driver{fs: fake}
-	data, err := d.Get("file.txt")
+	data, err := d.Get(context.Background(), "file.txt")
 	if err != nil {
 		t.Fatalf("Get: %v", err)
 	}
@@ -428,7 +428,7 @@ func TestDriverPutMkdirError(t *testing.T) {
 	}
 
 	d := &driver{fs: fake}
-	if err := d.Put("dir/file.txt", []byte("x")); !errors.Is(err, storagecore.ErrForbidden) {
+	if err := d.Put(context.Background(), "dir/file.txt", []byte("x")); !errors.Is(err, storagecore.ErrForbidden) {
 		t.Fatalf("expected ErrForbidden, got %v", err)
 	}
 }
@@ -441,7 +441,7 @@ func TestDriverPutError(t *testing.T) {
 	}
 
 	d := &driver{fs: fake}
-	if err := d.Put("file.txt", []byte("x")); !errors.Is(err, storagecore.ErrUnsupported) {
+	if err := d.Put(context.Background(), "file.txt", []byte("x")); !errors.Is(err, storagecore.ErrUnsupported) {
 		t.Fatalf("expected ErrUnsupported, got %v", err)
 	}
 }
@@ -455,7 +455,7 @@ func TestDriverDeleteObjectNotFound(t *testing.T) {
 	}
 
 	d := &driver{fs: fake}
-	if err := d.Delete("file.txt"); !errors.Is(err, storagecore.ErrNotFound) {
+	if err := d.Delete(context.Background(), "file.txt"); !errors.Is(err, storagecore.ErrNotFound) {
 		t.Fatalf("expected ErrNotFound, got %v", err)
 	}
 }
@@ -471,7 +471,7 @@ func TestDriverDeleteRemoveError(t *testing.T) {
 	}
 
 	d := &driver{fs: fake}
-	if err := d.Delete("file.txt"); !errors.Is(err, storagecore.ErrForbidden) {
+	if err := d.Delete(context.Background(), "file.txt"); !errors.Is(err, storagecore.ErrForbidden) {
 		t.Fatalf("expected ErrForbidden, got %v", err)
 	}
 }
@@ -486,7 +486,7 @@ func TestDriverDeleteSuccess(t *testing.T) {
 	}
 
 	d := &driver{fs: fake}
-	if err := d.Delete("file.txt"); err != nil {
+	if err := d.Delete(context.Background(), "file.txt"); err != nil {
 		t.Fatalf("Delete: %v", err)
 	}
 }
@@ -494,7 +494,7 @@ func TestDriverDeleteSuccess(t *testing.T) {
 // TestDriverDeleteInvalidPath verifies deletion rejects traversal before backend access.
 func TestDriverDeleteInvalidPath(t *testing.T) {
 	d := &driver{fs: newFakeFs(), prefix: "root"}
-	if err := d.Delete("../escape"); err == nil {
+	if err := d.Delete(context.Background(), "../escape"); err == nil {
 		t.Fatalf("expected error for invalid path")
 	}
 }
@@ -507,7 +507,7 @@ func TestDriverExistsNotFound(t *testing.T) {
 	}
 
 	d := &driver{fs: fake}
-	exists, err := d.Exists("file.txt")
+	exists, err := d.Exists(context.Background(), "file.txt")
 	if err != nil {
 		t.Fatalf("Exists: %v", err)
 	}
@@ -519,7 +519,7 @@ func TestDriverExistsNotFound(t *testing.T) {
 // TestDriverExistsInvalidPath verifies invalid existence probes are rejected.
 func TestDriverExistsInvalidPath(t *testing.T) {
 	d := &driver{fs: newFakeFs(), prefix: "root"}
-	if _, err := d.Exists("../escape"); err == nil {
+	if _, err := d.Exists(context.Background(), "../escape"); err == nil {
 		t.Fatalf("expected error for invalid path")
 	}
 }
@@ -534,7 +534,7 @@ func TestDriverExistsTrue(t *testing.T) {
 	}
 
 	d := &driver{fs: fake}
-	exists, err := d.Exists("file.txt")
+	exists, err := d.Exists(context.Background(), "file.txt")
 	if err != nil {
 		t.Fatalf("Exists: %v", err)
 	}
@@ -551,7 +551,7 @@ func TestDriverExistsError(t *testing.T) {
 	}
 
 	d := &driver{fs: fake}
-	if _, err := d.Exists("file.txt"); !errors.Is(err, storagecore.ErrForbidden) {
+	if _, err := d.Exists(context.Background(), "file.txt"); !errors.Is(err, storagecore.ErrForbidden) {
 		t.Fatalf("expected ErrForbidden, got %v", err)
 	}
 }
@@ -562,7 +562,7 @@ func TestDriverListError(t *testing.T) {
 	fake.listErr = fs.ErrorDirNotFound
 
 	d := &driver{fs: fake}
-	if _, err := d.List("missing"); !errors.Is(err, storagecore.ErrNotFound) {
+	if _, err := d.List(context.Background(), "missing"); !errors.Is(err, storagecore.ErrNotFound) {
 		t.Fatalf("expected ErrNotFound, got %v", err)
 	}
 }
@@ -581,7 +581,7 @@ func TestDriverListEntries(t *testing.T) {
 	}
 
 	d := &driver{fs: fake}
-	entries, err := d.List("")
+	entries, err := d.List(context.Background(), "")
 	if err != nil {
 		t.Fatalf("List: %v", err)
 	}
@@ -641,62 +641,62 @@ func TestRcloneLocalDirectoryAndRootContracts(t *testing.T) {
 			}
 			d := &driver{fs: localFS, prefix: prefix}
 
-			if err := d.MakeDir("empty"); err != nil {
+			if err := d.MakeDir(context.Background(), "empty"); err != nil {
 				t.Fatalf("MakeDir empty: %v", err)
 			}
-			if err := d.Delete("empty"); err != nil {
+			if err := d.Delete(context.Background(), "empty"); err != nil {
 				t.Fatalf("Delete empty: %v", err)
 			}
-			if err := d.MakeDir("nonempty"); err != nil {
+			if err := d.MakeDir(context.Background(), "nonempty"); err != nil {
 				t.Fatalf("MakeDir nonempty: %v", err)
 			}
-			if err := d.Put("nonempty/file.txt", []byte("payload")); err != nil {
+			if err := d.Put(context.Background(), "nonempty/file.txt", []byte("payload")); err != nil {
 				t.Fatalf("Put nonempty file: %v", err)
 			}
-			if err := d.Delete("nonempty"); !errors.Is(err, storagecore.ErrForbidden) {
+			if err := d.Delete(context.Background(), "nonempty"); !errors.Is(err, storagecore.ErrForbidden) {
 				t.Fatalf("Delete nonempty error = %v", err)
 			}
 
-			if err := d.MakeDir("source/nested"); err != nil {
+			if err := d.MakeDir(context.Background(), "source/nested"); err != nil {
 				t.Fatalf("MakeDir source: %v", err)
 			}
-			if err := d.Put("source/nested/file.txt", []byte("tree")); err != nil {
+			if err := d.Put(context.Background(), "source/nested/file.txt", []byte("tree")); err != nil {
 				t.Fatalf("Put source: %v", err)
 			}
-			if err := d.Move("source", "destination"); err != nil {
+			if err := d.Move(context.Background(), "source", "destination"); err != nil {
 				t.Fatalf("Move directory: %v", err)
 			}
-			if data, err := d.Get("destination/nested/file.txt"); err != nil || string(data) != "tree" {
+			if data, err := d.Get(context.Background(), "destination/nested/file.txt"); err != nil || string(data) != "tree" {
 				t.Fatalf("Get moved file = %q err=%v", data, err)
 			}
-			if _, err := d.Stat("source"); !errors.Is(err, storagecore.ErrNotFound) {
+			if _, err := d.Stat(context.Background(), "source"); !errors.Is(err, storagecore.ErrNotFound) {
 				t.Fatalf("Stat moved source error = %v", err)
 			}
 
-			if err := d.Put("same.txt", []byte("same")); err != nil {
+			if err := d.Put(context.Background(), "same.txt", []byte("same")); err != nil {
 				t.Fatalf("Put same: %v", err)
 			}
-			if err := d.Copy("same.txt", "same.txt"); err != nil {
+			if err := d.Copy(context.Background(), "same.txt", "same.txt"); err != nil {
 				t.Fatalf("Copy same path: %v", err)
 			}
-			if err := d.Move("same.txt", "same.txt"); err != nil {
+			if err := d.Move(context.Background(), "same.txt", "same.txt"); err != nil {
 				t.Fatalf("Move same path: %v", err)
 			}
-			if data, err := d.Get("same.txt"); err != nil || string(data) != "same" {
+			if data, err := d.Get(context.Background(), "same.txt"); err != nil || string(data) != "same" {
 				t.Fatalf("Get same path = %q err=%v", data, err)
 			}
-			if err := d.Move("missing", "missing"); !errors.Is(err, storagecore.ErrNotFound) {
+			if err := d.Move(context.Background(), "missing", "missing"); !errors.Is(err, storagecore.ErrNotFound) {
 				t.Fatalf("Move missing same path error = %v", err)
 			}
 
 			for name, err := range map[string]error{
-				"put":         d.Put("", []byte("root")),
-				"get":         func() error { _, err := d.Get(""); return err }(),
-				"copy source": d.Copy("", "same.txt"),
-				"copy target": d.Copy("same.txt", ""),
-				"move source": d.Move("", "other"),
-				"move target": d.Move("same.txt", ""),
-				"delete":      d.Delete(""),
+				"put":         d.Put(context.Background(), "", []byte("root")),
+				"get":         func() error { _, err := d.Get(context.Background(), ""); return err }(),
+				"copy source": d.Copy(context.Background(), "", "same.txt"),
+				"copy target": d.Copy(context.Background(), "same.txt", ""),
+				"move source": d.Move(context.Background(), "", "other"),
+				"move target": d.Move(context.Background(), "same.txt", ""),
+				"delete":      d.Delete(context.Background(), ""),
 			} {
 				if !errors.Is(err, storagecore.ErrForbidden) {
 					t.Errorf("%s root error = %v", name, err)
@@ -714,27 +714,27 @@ func TestRcloneLogicalRootIsSynthetic(t *testing.T) {
 		return &fakeObject{fakeDirEntry: fakeDirEntry{remote: "tenant", fsys: fake, size: 7}}, nil
 	}
 	d := &driver{fs: fake, prefix: "tenant"}
-	if _, err := d.Get(""); !errors.Is(err, storagecore.ErrForbidden) {
+	if _, err := d.Get(context.Background(), ""); !errors.Is(err, storagecore.ErrForbidden) {
 		t.Fatalf("Get root error = %v", err)
 	}
-	entry, err := d.Stat("")
+	entry, err := d.Stat(context.Background(), "")
 	if err != nil || entry.Path != "" || !entry.IsDir {
 		t.Fatalf("Stat root = %+v err=%v", entry, err)
 	}
-	if exists, err := d.Exists(""); err != nil || exists {
+	if exists, err := d.Exists(context.Background(), ""); err != nil || exists {
 		t.Fatalf("Exists root = %v err=%v", exists, err)
 	}
-	if entries, err := d.List(""); err != nil || len(entries) != 0 {
+	if entries, err := d.List(context.Background(), ""); err != nil || len(entries) != 0 {
 		t.Fatalf("List root = %+v err=%v", entries, err)
 	}
 	called := false
-	if err := d.Walk("", func(storagecore.Entry) error { called = true; return nil }); err != nil || called {
+	if err := d.Walk(context.Background(), "", func(storagecore.Entry) error { called = true; return nil }); err != nil || called {
 		t.Fatalf("Walk root called=%v err=%v", called, err)
 	}
-	if err := d.Copy("", "copy.txt"); !errors.Is(err, storagecore.ErrForbidden) {
+	if err := d.Copy(context.Background(), "", "copy.txt"); !errors.Is(err, storagecore.ErrForbidden) {
 		t.Fatalf("Copy source root error = %v", err)
 	}
-	if _, err := d.URL(""); !errors.Is(err, storagecore.ErrForbidden) {
+	if _, err := d.URL(context.Background(), ""); !errors.Is(err, storagecore.ErrForbidden) {
 		t.Fatalf("URL root error = %v", err)
 	}
 	if _, err := d.ModTime(context.Background(), ""); !errors.Is(err, storagecore.ErrForbidden) {
@@ -763,20 +763,20 @@ func TestRcloneCloseOwnsBackendLifecycle(t *testing.T) {
 	if calls != 1 {
 		t.Fatalf("Shutdown calls = %d", calls)
 	}
-	if _, err := d.Get("file.txt"); !errors.Is(err, stdfs.ErrClosed) {
+	if _, err := d.Get(context.Background(), "file.txt"); !errors.Is(err, stdfs.ErrClosed) {
 		t.Fatalf("Get after Close error = %v", err)
 	}
 	closedCalls := []func() error{
-		func() error { return d.Put("file.txt", nil) },
-		func() error { return d.MakeDir("dir") },
-		func() error { return d.Delete("file.txt") },
-		func() error { _, err := d.Stat("file.txt"); return err },
-		func() error { _, err := d.Exists("file.txt"); return err },
-		func() error { _, err := d.List(""); return err },
-		func() error { return d.Walk("", func(storagecore.Entry) error { return nil }) },
-		func() error { return d.Copy("file.txt", "copy.txt") },
-		func() error { return d.Move("file.txt", "moved.txt") },
-		func() error { _, err := d.URL("file.txt"); return err },
+		func() error { return d.Put(context.Background(), "file.txt", nil) },
+		func() error { return d.MakeDir(context.Background(), "dir") },
+		func() error { return d.Delete(context.Background(), "file.txt") },
+		func() error { _, err := d.Stat(context.Background(), "file.txt"); return err },
+		func() error { _, err := d.Exists(context.Background(), "file.txt"); return err },
+		func() error { _, err := d.List(context.Background(), ""); return err },
+		func() error { return d.Walk(context.Background(), "", func(storagecore.Entry) error { return nil }) },
+		func() error { return d.Copy(context.Background(), "file.txt", "copy.txt") },
+		func() error { return d.Move(context.Background(), "file.txt", "moved.txt") },
+		func() error { _, err := d.URL(context.Background(), "file.txt"); return err },
 		func() error { _, err := d.ModTime(context.Background(), "file.txt"); return err },
 	}
 	for index, call := range closedCalls {
@@ -1026,7 +1026,7 @@ func TestInitRclonePathAlreadySetNoConflict(t *testing.T) {
 
 // TestNewInvalidPrefix verifies constructor prefix traversal is rejected.
 func TestNewInvalidPrefix(t *testing.T) {
-	_, err := New(Config{Remote: "localdisk:", Prefix: "../escape"})
+	_, err := New(context.Background(), Config{Remote: "localdisk:", Prefix: "../escape"})
 	if err == nil {
 		t.Fatalf("expected error for invalid prefix")
 	}
@@ -1055,29 +1055,29 @@ func TestInitRcloneConfigDataSetsConfigPath(t *testing.T) {
 func TestRcloneInvalidPathsAndThinWrappers(t *testing.T) {
 	d := &driver{}
 	calls := []func() error{
-		func() error { _, err := d.GetContext(nil, "../bad"); return err },
-		func() error { return d.PutContext(nil, "../bad", nil) },
-		func() error { return d.MakeDirContext(nil, "../bad") },
-		func() error { return d.DeleteContext(nil, "../bad") },
-		func() error { _, err := d.StatContext(nil, "../bad"); return err },
-		func() error { _, err := d.ExistsContext(nil, "../bad"); return err },
-		func() error { _, err := d.ListContext(nil, "../bad"); return err },
-		func() error { return d.WalkContext(nil, "../bad", func(storagecore.Entry) error { return nil }) },
-		func() error { return d.CopyContext(nil, "../bad", "dst") },
-		func() error { return d.CopyContext(nil, "src", "../bad") },
-		func() error { return d.MoveContext(nil, "../bad", "dst") },
-		func() error { return d.MoveContext(nil, "src", "../bad") },
-		func() error { _, err := d.URLContext(nil, "../bad"); return err },
+		func() error { _, err := d.Get(nil, "../bad"); return err },
+		func() error { return d.Put(nil, "../bad", nil) },
+		func() error { return d.MakeDir(nil, "../bad") },
+		func() error { return d.Delete(nil, "../bad") },
+		func() error { _, err := d.Stat(nil, "../bad"); return err },
+		func() error { _, err := d.Exists(nil, "../bad"); return err },
+		func() error { _, err := d.List(nil, "../bad"); return err },
+		func() error { return d.Walk(nil, "../bad", func(storagecore.Entry) error { return nil }) },
+		func() error { return d.Copy(nil, "../bad", "dst") },
+		func() error { return d.Copy(nil, "src", "../bad") },
+		func() error { return d.Move(nil, "../bad", "dst") },
+		func() error { return d.Move(nil, "src", "../bad") },
+		func() error { _, err := d.URL(nil, "../bad"); return err },
 	}
 	for index, call := range calls {
 		if err := call(); !errors.Is(err, storagecore.ErrForbidden) {
 			t.Fatalf("invalid-path call %d error = %v", index, err)
 		}
 	}
-	if err := d.MakeDir("../bad"); !errors.Is(err, storagecore.ErrForbidden) {
+	if err := d.MakeDir(context.Background(), "../bad"); !errors.Is(err, storagecore.ErrForbidden) {
 		t.Fatalf("MakeDir invalid path error = %v", err)
 	}
-	if _, err := d.ListPage("../bad", 0, 1); !errors.Is(err, storagecore.ErrForbidden) {
+	if _, err := d.ListPage(context.Background(), "../bad", 0, 1); !errors.Is(err, storagecore.ErrForbidden) {
 		t.Fatalf("ListPage error = %v", err)
 	}
 }
@@ -1093,15 +1093,15 @@ func TestRcloneRemainingHelperEdges(t *testing.T) {
 
 	fake := newFakeFs()
 	d := &driver{fs: fake, prefix: "pre"}
-	if err := d.MakeDir(""); err != nil {
+	if err := d.MakeDir(context.Background(), ""); err != nil {
 		t.Fatalf("MakeDir root: %v", err)
 	}
 	mkdirErr := errors.New("mkdir")
 	fake.mkdirFunc = func(context.Context, string) error { return mkdirErr }
-	if err := d.MakeDir("dir"); !errors.Is(err, mkdirErr) {
+	if err := d.MakeDir(context.Background(), "dir"); !errors.Is(err, mkdirErr) {
 		t.Fatalf("MakeDir error = %v", err)
 	}
-	if err := d.Walk("", nil); !errors.Is(err, storagecore.ErrForbidden) {
+	if err := d.Walk(context.Background(), "", nil); !errors.Is(err, storagecore.ErrForbidden) {
 		t.Fatalf("Walk nil callback error = %v", err)
 	}
 
@@ -1109,7 +1109,7 @@ func TestRcloneRemainingHelperEdges(t *testing.T) {
 	fake.newObjectFunc = func(context.Context, string) (fs.Object, error) {
 		return &fakeObject{fakeDirEntry: fakeDirEntry{remote: "pre/file", fsys: fake}, openRC: &rcloneCloseReader{closeErr: closeErr}}, nil
 	}
-	if _, err := d.Get("file"); !errors.Is(err, closeErr) {
+	if _, err := d.Get(context.Background(), "file"); !errors.Is(err, closeErr) {
 		t.Fatalf("Get close error = %v", err)
 	}
 
@@ -1176,14 +1176,14 @@ func TestRcloneListingRejectsAliases(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, " report"), []byte("test"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	disk, err := New(Config{Remote: "audit:" + root, RcloneConfigData: "[audit]\ntype = local\n"})
+	disk, err := New(context.Background(), Config{Remote: "audit:" + root, RcloneConfigData: "[audit]\ntype = local\n"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := disk.List(""); !errors.Is(err, storagecore.ErrUnsupported) {
+	if _, err := disk.List(context.Background(), ""); !errors.Is(err, storagecore.ErrUnsupported) {
 		t.Fatalf("List = %v", err)
 	}
-	if err := disk.Walk("", func(storagecore.Entry) error { return nil }); !errors.Is(err, storagecore.ErrUnsupported) {
+	if err := disk.Walk(context.Background(), "", func(storagecore.Entry) error { return nil }); !errors.Is(err, storagecore.ErrUnsupported) {
 		t.Fatalf("Walk = %v", err)
 	}
 }
@@ -1257,8 +1257,8 @@ func TestRcloneCopyStreamsSource(t *testing.T) {
 				}
 				return &fakeObject{fakeDirEntry: fakeDirEntry{remote: info.Remote(), fsys: fsys, size: int64(len(got))}}, nil
 			}
-			if err := disk.CopyContext(ctx, "source", "nested/copy"); !errors.Is(err, test.want) {
-				t.Fatalf("CopyContext = %v, want %v", err, test.want)
+			if err := disk.Copy(ctx, "source", "nested/copy"); !errors.Is(err, test.want) {
+				t.Fatalf("Copy = %v, want %v", err, test.want)
 			}
 			if !uploadStarted || source.closed != 1 {
 				t.Fatalf("upload started = %v, source closes = %d", uploadStarted, source.closed)
@@ -1273,13 +1273,13 @@ func TestRcloneCopyPreflight(t *testing.T) {
 	disk := &driver{fs: fsys}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if err := disk.CopyContext(ctx, "source", "destination"); !errors.Is(err, context.Canceled) {
+	if err := disk.Copy(ctx, "source", "destination"); !errors.Is(err, context.Canceled) {
 		t.Fatalf("copy with canceled context = %v", err)
 	}
-	if err := disk.MoveContext(ctx, "source", "destination"); !errors.Is(err, context.Canceled) {
+	if err := disk.Move(ctx, "source", "destination"); !errors.Is(err, context.Canceled) {
 		t.Fatalf("move with canceled context = %v", err)
 	}
-	if err := disk.Copy("missing", "missing"); !errors.Is(err, storagecore.ErrNotFound) {
+	if err := disk.Copy(context.Background(), "missing", "missing"); !errors.Is(err, storagecore.ErrNotFound) {
 		t.Fatalf("same-path missing source = %v", err)
 	}
 	fsys.newObjectFunc = func(_ context.Context, name string) (fs.Object, error) {
@@ -1291,7 +1291,7 @@ func TestRcloneCopyPreflight(t *testing.T) {
 		}
 		return fs.ErrorPermissionDenied
 	}
-	if err := disk.Copy("source", "nested/copy"); !errors.Is(err, storagecore.ErrForbidden) {
+	if err := disk.Copy(context.Background(), "source", "nested/copy"); !errors.Is(err, storagecore.ErrForbidden) {
 		t.Fatalf("copy into forbidden parent = %v", err)
 	}
 }
@@ -1324,7 +1324,7 @@ func TestRcloneMovePreservesSourceOnUploadFailure(t *testing.T) {
 	}
 	ctx, config := fs.AddConfig(context.Background())
 	config.BufferSize = 0
-	if err := disk.MoveContext(ctx, "source", "destination"); !errors.Is(err, storagecore.ErrForbidden) {
+	if err := disk.Move(ctx, "source", "destination"); !errors.Is(err, storagecore.ErrForbidden) {
 		t.Fatalf("move error = %v", err)
 	}
 	if reader.closed != 1 {

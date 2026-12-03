@@ -19,7 +19,7 @@ import (
 // TestGCSConstructors verifies bucket, prefix, and emulator URL validation.
 func TestGCSConstructors(t *testing.T) {
 	t.Run("new missing bucket", func(t *testing.T) {
-		_, err := New(Config{})
+		_, err := New(context.Background(), Config{})
 		if err == nil {
 			t.Fatal("New returned nil error")
 		}
@@ -27,14 +27,14 @@ func TestGCSConstructors(t *testing.T) {
 
 	t.Run("url emulator unsupported", func(t *testing.T) {
 		d := &driver{emulator: true}
-		_, err := d.URLContext(context.Background(), "file.txt")
+		_, err := d.URL(context.Background(), "file.txt")
 		if !errors.Is(err, storagecore.ErrUnsupported) {
-			t.Fatalf("URLContext error = %v", err)
+			t.Fatalf("URL error = %v", err)
 		}
 	})
 
 	t.Run("new invalid prefix", func(t *testing.T) {
-		_, err := New(Config{Bucket: "bucket", Prefix: "../bad"})
+		_, err := New(context.Background(), Config{Bucket: "bucket", Prefix: "../bad"})
 		if !errors.Is(err, storagecore.ErrForbidden) {
 			t.Fatalf("New invalid prefix error = %v", err)
 		}
@@ -78,32 +78,32 @@ func TestGCSContextCancellation(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 
-	if _, err := d.GetContext(ctx, "file.txt"); !errors.Is(err, context.Canceled) {
-		t.Fatalf("GetContext error = %v", err)
+	if _, err := d.Get(ctx, "file.txt"); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Get error = %v", err)
 	}
-	if err := d.PutContext(ctx, "file.txt", []byte("hello")); !errors.Is(err, context.Canceled) {
-		t.Fatalf("PutContext error = %v", err)
+	if err := d.Put(ctx, "file.txt", []byte("hello")); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Put error = %v", err)
 	}
-	if err := d.DeleteContext(ctx, "file.txt"); !errors.Is(err, context.Canceled) {
-		t.Fatalf("DeleteContext error = %v", err)
+	if err := d.Delete(ctx, "file.txt"); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Delete error = %v", err)
 	}
-	if _, err := d.ExistsContext(ctx, "file.txt"); !errors.Is(err, context.Canceled) {
-		t.Fatalf("ExistsContext error = %v", err)
+	if _, err := d.Exists(ctx, "file.txt"); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Exists error = %v", err)
 	}
-	if _, err := d.ListContext(ctx, ""); !errors.Is(err, context.Canceled) {
-		t.Fatalf("ListContext error = %v", err)
+	if _, err := d.List(ctx, ""); !errors.Is(err, context.Canceled) {
+		t.Fatalf("List error = %v", err)
 	}
-	if err := d.WalkContext(ctx, "", func(storagecore.Entry) error { return nil }); !errors.Is(err, context.Canceled) {
-		t.Fatalf("WalkContext error = %v", err)
+	if err := d.Walk(ctx, "", func(storagecore.Entry) error { return nil }); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Walk error = %v", err)
 	}
-	if err := d.CopyContext(ctx, "file.txt", "copy.txt"); !errors.Is(err, context.Canceled) {
-		t.Fatalf("CopyContext error = %v", err)
+	if err := d.Copy(ctx, "file.txt", "copy.txt"); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Copy error = %v", err)
 	}
-	if err := d.MoveContext(ctx, "file.txt", "moved.txt"); !errors.Is(err, context.Canceled) {
-		t.Fatalf("MoveContext error = %v", err)
+	if err := d.Move(ctx, "file.txt", "moved.txt"); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Move error = %v", err)
 	}
-	if _, err := d.URLContext(ctx, "file.txt"); !errors.Is(err, context.Canceled) {
-		t.Fatalf("URLContext error = %v", err)
+	if _, err := d.URL(ctx, "file.txt"); !errors.Is(err, context.Canceled) {
+		t.Fatalf("URL error = %v", err)
 	}
 }
 
@@ -139,29 +139,29 @@ type fakeGCSClient struct {
 func TestGCSInvalidPathsAndThinWrappers(t *testing.T) {
 	d := &driver{}
 	calls := []func() error{
-		func() error { _, err := d.GetContext(nil, "../bad"); return err },
-		func() error { return d.PutContext(nil, "../bad", nil) },
-		func() error { return d.MakeDirContext(nil, "../bad") },
-		func() error { return d.DeleteContext(nil, "../bad") },
-		func() error { _, err := d.StatContext(nil, "../bad"); return err },
-		func() error { _, err := d.ExistsContext(nil, "../bad"); return err },
-		func() error { _, err := d.ListContext(nil, "../bad"); return err },
-		func() error { return d.WalkContext(nil, "../bad", func(storagecore.Entry) error { return nil }) },
-		func() error { return d.CopyContext(nil, "../bad", "dst") },
-		func() error { return d.CopyContext(nil, "src", "../bad") },
-		func() error { return d.MoveContext(nil, "../bad", "dst") },
-		func() error { return d.MoveContext(nil, "src", "../bad") },
-		func() error { _, err := d.URLContext(nil, "../bad"); return err },
+		func() error { _, err := d.Get(nil, "../bad"); return err },
+		func() error { return d.Put(nil, "../bad", nil) },
+		func() error { return d.MakeDir(nil, "../bad") },
+		func() error { return d.Delete(nil, "../bad") },
+		func() error { _, err := d.Stat(nil, "../bad"); return err },
+		func() error { _, err := d.Exists(nil, "../bad"); return err },
+		func() error { _, err := d.List(nil, "../bad"); return err },
+		func() error { return d.Walk(nil, "../bad", func(storagecore.Entry) error { return nil }) },
+		func() error { return d.Copy(nil, "../bad", "dst") },
+		func() error { return d.Copy(nil, "src", "../bad") },
+		func() error { return d.Move(nil, "../bad", "dst") },
+		func() error { return d.Move(nil, "src", "../bad") },
+		func() error { _, err := d.URL(nil, "../bad"); return err },
 	}
 	for index, call := range calls {
 		if err := call(); !errors.Is(err, storagecore.ErrForbidden) {
 			t.Fatalf("invalid-path call %d error = %v", index, err)
 		}
 	}
-	if err := d.MakeDir("../bad"); !errors.Is(err, storagecore.ErrForbidden) {
+	if err := d.MakeDir(context.Background(), "../bad"); !errors.Is(err, storagecore.ErrForbidden) {
 		t.Fatalf("MakeDir invalid path error = %v", err)
 	}
-	if _, err := d.ListPage("../bad", 0, 1); !errors.Is(err, storagecore.ErrForbidden) {
+	if _, err := d.ListPage(context.Background(), "../bad", 0, 1); !errors.Is(err, storagecore.ErrForbidden) {
 		t.Fatalf("ListPage error = %v", err)
 	}
 }
@@ -343,38 +343,38 @@ func TestGCSFakeBackedOperations(t *testing.T) {
 		prefix: "pre",
 	}
 
-	data, err := d.Get("file.txt")
+	data, err := d.Get(context.Background(), "file.txt")
 	if err != nil || string(data) != "hello" {
 		t.Fatalf("Get = %q err=%v", data, err)
 	}
-	if err := d.Put("file.txt", []byte("payload")); err != nil {
+	if err := d.Put(context.Background(), "file.txt", []byte("payload")); err != nil {
 		t.Fatalf("Put: %v", err)
 	}
 	if got := object.writeBuf.String(); got != "payload" {
 		t.Fatalf("written payload = %q", got)
 	}
-	if err := d.Delete("file.txt"); err != nil {
+	if err := d.Delete(context.Background(), "file.txt"); err != nil {
 		t.Fatalf("Delete: %v", err)
 	}
-	entry, err := d.Stat("file.txt")
+	entry, err := d.Stat(context.Background(), "file.txt")
 	if err != nil {
 		t.Fatalf("Stat: %v", err)
 	}
 	if entry.Path != "file.txt" || entry.Size != 5 {
 		t.Fatalf("Stat entry = %+v", entry)
 	}
-	exists, err := d.Exists("file.txt")
+	exists, err := d.Exists(context.Background(), "file.txt")
 	if err != nil || !exists {
 		t.Fatalf("Exists = %v err=%v", exists, err)
 	}
-	entries, err := d.List("dir")
+	entries, err := d.List(context.Background(), "dir")
 	if err != nil || len(entries) != 2 {
 		t.Fatalf("List entries=%v err=%v", entries, err)
 	}
 	if bucket.queryPrefix != "pre/dir/" {
 		t.Fatalf("List query prefix = %q", bucket.queryPrefix)
 	}
-	url, err := d.URL("file.txt")
+	url, err := d.URL(context.Background(), "file.txt")
 	if err != nil || url == "" {
 		t.Fatalf("URL = %q err=%v", url, err)
 	}
@@ -391,7 +391,7 @@ func TestGCSFakeWalkAndErrorBranches(t *testing.T) {
 		d := &driver{client: fakeGCSClient{bucket: bucket}, bucket: "bucket", prefix: "pre"}
 
 		var got []storagecore.Entry
-		if err := d.Walk("file.txt", func(entry storagecore.Entry) error {
+		if err := d.Walk(context.Background(), "file.txt", func(entry storagecore.Entry) error {
 			got = append(got, entry)
 			return nil
 		}); err != nil {
@@ -414,7 +414,7 @@ func TestGCSFakeWalkAndErrorBranches(t *testing.T) {
 		d := &driver{client: fakeGCSClient{bucket: bucket}, bucket: "bucket", prefix: "pre"}
 
 		stop := errors.New("stop")
-		err := d.Walk("folder", func(entry storagecore.Entry) error {
+		err := d.Walk(context.Background(), "folder", func(entry storagecore.Entry) error {
 			if entry.Path == "folder/file-b.txt" {
 				return stop
 			}
@@ -432,7 +432,7 @@ func TestGCSFakeWalkAndErrorBranches(t *testing.T) {
 		}}
 		d := &driver{client: fakeGCSClient{bucket: bucket}, bucket: "bucket", prefix: "pre"}
 		var paths []string
-		if err := d.Walk("move-dir/source", func(entry storagecore.Entry) error {
+		if err := d.Walk(context.Background(), "move-dir/source", func(entry storagecore.Entry) error {
 			paths = append(paths, entry.Path)
 			return nil
 		}); err != nil {
@@ -457,25 +457,25 @@ func TestGCSFakeWalkAndErrorBranches(t *testing.T) {
 		}
 		d := &driver{client: fakeGCSClient{bucket: bucket}, bucket: "bucket", prefix: "pre"}
 
-		if _, err := d.Get("file.txt"); !errors.Is(err, storagecore.ErrNotFound) {
+		if _, err := d.Get(context.Background(), "file.txt"); !errors.Is(err, storagecore.ErrNotFound) {
 			t.Fatalf("Get error = %v", err)
 		}
-		if err := d.Put("file.txt", []byte("x")); err == nil {
+		if err := d.Put(context.Background(), "file.txt", []byte("x")); err == nil {
 			t.Fatal("Put returned nil error")
 		}
-		if err := d.Delete("file.txt"); err == nil {
+		if err := d.Delete(context.Background(), "file.txt"); err == nil {
 			t.Fatal("Delete returned nil error")
 		}
-		if _, err := d.Stat("file.txt"); err == nil {
+		if _, err := d.Stat(context.Background(), "file.txt"); err == nil {
 			t.Fatal("Stat returned nil error")
 		}
-		if _, err := d.Exists("file.txt"); err == nil {
+		if _, err := d.Exists(context.Background(), "file.txt"); err == nil {
 			t.Fatal("Exists returned nil error")
 		}
-		if _, err := d.List(""); err == nil {
+		if _, err := d.List(context.Background(), ""); err == nil {
 			t.Fatal("List returned nil error")
 		}
-		if _, err := d.URL("file.txt"); err == nil {
+		if _, err := d.URL(context.Background(), "file.txt"); err == nil {
 			t.Fatal("URL returned nil error")
 		}
 	})
@@ -487,7 +487,7 @@ func TestGCSFakeWalkAndErrorBranches(t *testing.T) {
 			bucket: "bucket",
 			prefix: "pre",
 		}
-		if _, err := d.Get("file.txt"); err == nil {
+		if _, err := d.Get(context.Background(), "file.txt"); err == nil {
 			t.Fatal("Get returned nil error")
 		}
 	})
@@ -501,7 +501,7 @@ func TestGCSFakeWalkAndErrorBranches(t *testing.T) {
 			bucket: "bucket",
 			prefix: "pre",
 		}
-		err := d.Put("file.txt", []byte("payload"))
+		err := d.Put(context.Background(), "file.txt", []byte("payload"))
 		if !errors.Is(err, writeErr) || !errors.Is(err, abortErr) {
 			t.Fatalf("Put error = %v", err)
 		}
@@ -518,38 +518,38 @@ func TestGCSFakeWalkAndErrorBranches(t *testing.T) {
 			bucket: "bucket",
 			prefix: "pre",
 		}
-		if err := d.MakeDir(""); err != nil {
+		if err := d.MakeDir(context.Background(), ""); err != nil {
 			t.Fatalf("MakeDir root: %v", err)
 		}
-		entry, err := d.Stat("")
+		entry, err := d.Stat(context.Background(), "")
 		if err != nil || !entry.IsDir || entry.Path != "" {
 			t.Fatalf("Stat root = %+v err=%v", entry, err)
 		}
-		if err := d.Walk("", func(storagecore.Entry) error { return nil }); err != nil {
+		if err := d.Walk(context.Background(), "", func(storagecore.Entry) error { return nil }); err != nil {
 			t.Fatalf("Walk empty root: %v", err)
 		}
-		if err := d.Put("", []byte("payload")); !errors.Is(err, storagecore.ErrForbidden) {
+		if err := d.Put(context.Background(), "", []byte("payload")); !errors.Is(err, storagecore.ErrForbidden) {
 			t.Fatalf("Put root error = %v", err)
 		}
-		if err := d.Delete(""); !errors.Is(err, storagecore.ErrForbidden) {
+		if err := d.Delete(context.Background(), ""); !errors.Is(err, storagecore.ErrForbidden) {
 			t.Fatalf("Delete root error = %v", err)
 		}
-		if _, err := d.Get(""); !errors.Is(err, storagecore.ErrForbidden) {
+		if _, err := d.Get(context.Background(), ""); !errors.Is(err, storagecore.ErrForbidden) {
 			t.Fatalf("Get root error = %v", err)
 		}
-		if _, err := d.URL(""); !errors.Is(err, storagecore.ErrForbidden) {
+		if _, err := d.URL(context.Background(), ""); !errors.Is(err, storagecore.ErrForbidden) {
 			t.Fatalf("URL root error = %v", err)
 		}
-		if err := d.Copy("", "copy.txt"); !errors.Is(err, storagecore.ErrForbidden) {
+		if err := d.Copy(context.Background(), "", "copy.txt"); !errors.Is(err, storagecore.ErrForbidden) {
 			t.Fatalf("Copy source root error = %v", err)
 		}
-		if err := d.Copy("file.txt", ""); !errors.Is(err, storagecore.ErrForbidden) {
+		if err := d.Copy(context.Background(), "file.txt", ""); !errors.Is(err, storagecore.ErrForbidden) {
 			t.Fatalf("Copy target root error = %v", err)
 		}
 		if object.closeCalls != 0 {
 			t.Fatalf("logical root Put committed %d writers", object.closeCalls)
 		}
-		if err := d.Move("file.txt", "file.txt"); err != nil {
+		if err := d.Move(context.Background(), "file.txt", "file.txt"); err != nil {
 			t.Fatalf("Move same path: %v", err)
 		}
 	})
@@ -565,7 +565,7 @@ func TestGCSFakeWalkAndErrorBranches(t *testing.T) {
 		}
 		d := &driver{client: fakeGCSClient{bucket: bucket}, bucket: "bucket", prefix: "assets"}
 		var paths []string
-		if err := d.Walk("", func(entry storagecore.Entry) error {
+		if err := d.Walk(context.Background(), "", func(entry storagecore.Entry) error {
 			paths = append(paths, entry.Path)
 			return nil
 		}); err != nil {
@@ -582,14 +582,14 @@ func TestGCSFakeWalkAndErrorBranches(t *testing.T) {
 	t.Run("same-path copy validates without writing", func(t *testing.T) {
 		object := &fakeGCSObject{readData: "payload"}
 		d := &driver{client: fakeGCSClient{bucket: &fakeGCSBucket{object: object}}, bucket: "bucket"}
-		if err := d.Copy("file.txt", "file.txt"); err != nil {
+		if err := d.Copy(context.Background(), "file.txt", "file.txt"); err != nil {
 			t.Fatalf("Copy same path: %v", err)
 		}
 		if object.closeCalls != 0 {
 			t.Fatalf("same-path Copy committed %d writers", object.closeCalls)
 		}
 		object.attrsErr = storage.ErrObjectNotExist
-		if err := d.Copy("missing.txt", "missing.txt"); !errors.Is(err, storagecore.ErrNotFound) {
+		if err := d.Copy(context.Background(), "missing.txt", "missing.txt"); !errors.Is(err, storagecore.ErrNotFound) {
 			t.Fatalf("Copy missing same path error = %v", err)
 		}
 	})
@@ -606,11 +606,11 @@ func TestGCSDirectoryAndLifecycleEdges(t *testing.T) {
 		}
 		d := &driver{client: fakeGCSClient{bucket: bucket}, bucket: "bucket", prefix: "pre"}
 
-		entry, err := d.Stat("empty")
+		entry, err := d.Stat(context.Background(), "empty")
 		if err != nil || !entry.IsDir {
 			t.Fatalf("Stat directory = %+v, %v", entry, err)
 		}
-		if err := d.Delete("empty"); err != nil {
+		if err := d.Delete(context.Background(), "empty"); err != nil {
 			t.Fatalf("Delete empty directory: %v", err)
 		}
 	})
@@ -625,7 +625,7 @@ func TestGCSDirectoryAndLifecycleEdges(t *testing.T) {
 			},
 		}
 		d := &driver{client: fakeGCSClient{bucket: bucket}, bucket: "bucket", prefix: "pre"}
-		if err := d.Delete("folder"); !errors.Is(err, storagecore.ErrForbidden) {
+		if err := d.Delete(context.Background(), "folder"); !errors.Is(err, storagecore.ErrForbidden) {
 			t.Fatalf("Delete non-empty directory error = %v", err)
 		}
 	})
@@ -634,18 +634,18 @@ func TestGCSDirectoryAndLifecycleEdges(t *testing.T) {
 		object := &fakeGCSObject{attrsErr: storage.ErrObjectNotExist}
 		bucket := &fakeGCSBucket{object: object, objects: []*storage.ObjectAttrs{{Name: "pre/implicit/file.txt"}}}
 		d := &driver{client: fakeGCSClient{bucket: bucket}, bucket: "bucket", prefix: "pre"}
-		entry, err := d.Stat("implicit")
+		entry, err := d.Stat(context.Background(), "implicit")
 		if err != nil || !entry.IsDir {
 			t.Fatalf("Stat implicit directory = %+v, %v", entry, err)
 		}
 		bucket.objects = nil
-		if _, err := d.Stat("missing"); !errors.Is(err, storagecore.ErrNotFound) {
+		if _, err := d.Stat(context.Background(), "missing"); !errors.Is(err, storagecore.ErrNotFound) {
 			t.Fatalf("Stat missing error = %v", err)
 		}
-		if exists, err := d.Exists(""); err != nil || exists {
+		if exists, err := d.Exists(context.Background(), ""); err != nil || exists {
 			t.Fatalf("Exists root = %v, %v", exists, err)
 		}
-		if exists, err := d.Exists("missing"); err != nil || exists {
+		if exists, err := d.Exists(context.Background(), "missing"); err != nil || exists {
 			t.Fatalf("Exists missing = %v, %v", exists, err)
 		}
 	})
@@ -658,16 +658,16 @@ func TestGCSDirectoryAndLifecycleEdges(t *testing.T) {
 			{Prefix: "pre/dir/"},
 		}}
 		d := &driver{client: fakeGCSClient{bucket: bucket}, bucket: "bucket", prefix: "pre"}
-		page, err := d.ListPage("", 0, 1)
+		page, err := d.ListPage(context.Background(), "", 0, 1)
 		if err != nil || len(page.Entries) != 1 || !page.HasMore {
 			t.Fatalf("ListPage = %+v, %v", page, err)
 		}
-		if err := d.Walk("", nil); !errors.Is(err, storagecore.ErrForbidden) {
+		if err := d.Walk(context.Background(), "", nil); !errors.Is(err, storagecore.ErrForbidden) {
 			t.Fatalf("Walk nil callback error = %v", err)
 		}
 		object.attrsErr = storage.ErrObjectNotExist
 		bucket.objects = nil
-		if err := d.Walk("missing", func(storagecore.Entry) error { return nil }); !errors.Is(err, storagecore.ErrNotFound) {
+		if err := d.Walk(context.Background(), "missing", func(storagecore.Entry) error { return nil }); !errors.Is(err, storagecore.ErrNotFound) {
 			t.Fatalf("Walk missing error = %v", err)
 		}
 	})
@@ -682,17 +682,17 @@ func TestGCSDirectoryAndLifecycleEdges(t *testing.T) {
 			t.Fatalf("second Close: %v", err)
 		}
 		calls := []func() error{
-			func() error { _, err := d.Get("file"); return err },
-			func() error { return d.Put("file", nil) },
-			func() error { return d.MakeDir("dir") },
-			func() error { return d.Delete("file") },
-			func() error { _, err := d.Stat("file"); return err },
-			func() error { _, err := d.Exists("file"); return err },
-			func() error { _, err := d.List(""); return err },
-			func() error { return d.Walk("", func(storagecore.Entry) error { return nil }) },
-			func() error { return d.Copy("file", "copy") },
-			func() error { return d.Move("file", "moved") },
-			func() error { _, err := d.URL("file"); return err },
+			func() error { _, err := d.Get(context.Background(), "file"); return err },
+			func() error { return d.Put(context.Background(), "file", nil) },
+			func() error { return d.MakeDir(context.Background(), "dir") },
+			func() error { return d.Delete(context.Background(), "file") },
+			func() error { _, err := d.Stat(context.Background(), "file"); return err },
+			func() error { _, err := d.Exists(context.Background(), "file"); return err },
+			func() error { _, err := d.List(context.Background(), ""); return err },
+			func() error { return d.Walk(context.Background(), "", func(storagecore.Entry) error { return nil }) },
+			func() error { return d.Copy(context.Background(), "file", "copy") },
+			func() error { return d.Move(context.Background(), "file", "moved") },
+			func() error { _, err := d.URL(context.Background(), "file"); return err },
 		}
 		for index, call := range calls {
 			if err := call(); err == nil {
@@ -758,8 +758,8 @@ func TestGCSListingCancellationAndFilters(t *testing.T) {
 			iteratorHook: cancel,
 		}
 		d := &driver{client: fakeGCSClient{bucket: bucket}, bucket: "bucket", prefix: "pre"}
-		if _, err := d.ListContext(ctx, ""); !errors.Is(err, context.Canceled) {
-			t.Fatalf("ListContext cancellation = %v", err)
+		if _, err := d.List(ctx, ""); !errors.Is(err, context.Canceled) {
+			t.Fatalf("List cancellation = %v", err)
 		}
 	})
 	t.Run("walk cancellation", func(t *testing.T) {
@@ -770,8 +770,8 @@ func TestGCSListingCancellationAndFilters(t *testing.T) {
 			iteratorHook: cancel,
 		}
 		d := &driver{client: fakeGCSClient{bucket: bucket}, bucket: "bucket"}
-		if err := d.WalkContext(ctx, "", func(storagecore.Entry) error { return nil }); !errors.Is(err, context.Canceled) {
-			t.Fatalf("WalkContext cancellation = %v", err)
+		if err := d.Walk(ctx, "", func(storagecore.Entry) error { return nil }); !errors.Is(err, context.Canceled) {
+			t.Fatalf("Walk cancellation = %v", err)
 		}
 	})
 	t.Run("markers are filtered", func(t *testing.T) {
@@ -781,7 +781,7 @@ func TestGCSListingCancellationAndFilters(t *testing.T) {
 			{Name: "pre"},
 		}}
 		d := &driver{client: fakeGCSClient{bucket: bucket}, bucket: "bucket", prefix: "pre"}
-		entries, err := d.List("")
+		entries, err := d.List(context.Background(), "")
 		if err != nil || len(entries) != 0 {
 			t.Fatalf("List marker entries = %+v, %v", entries, err)
 		}
@@ -791,13 +791,13 @@ func TestGCSListingCancellationAndFilters(t *testing.T) {
 		d := &driver{client: fakeGCSClient{bucket: bucket}, bucket: "bucket"}
 		ctx, cancel := context.WithCancel(context.Background())
 		seen := 0
-		err := d.WalkContext(ctx, "", func(storagecore.Entry) error {
+		err := d.Walk(ctx, "", func(storagecore.Entry) error {
 			seen++
 			cancel()
 			return nil
 		})
 		if !errors.Is(err, context.Canceled) || seen != 1 {
-			t.Fatalf("WalkContext callback cancellation = %v after %d entries", err, seen)
+			t.Fatalf("Walk callback cancellation = %v after %d entries", err, seen)
 		}
 	})
 }
@@ -826,7 +826,7 @@ func TestGCSBackendFailureEdges(t *testing.T) {
 		closeErr := errors.New("close")
 		object := &fakeGCSObject{readBody: &gcsCloseReader{Reader: strings.NewReader("data"), err: closeErr}}
 		d := newFakeGCSDriver(object, nil)
-		if _, err := d.Get("file"); !errors.Is(err, closeErr) {
+		if _, err := d.Get(context.Background(), "file"); !errors.Is(err, closeErr) {
 			t.Fatalf("Get close error = %v", err)
 		}
 	})
@@ -835,8 +835,8 @@ func TestGCSBackendFailureEdges(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())
 		object := &fakeGCSObject{readBody: &gcsCancelEOFReader{cancel: cancel}}
 		d := newFakeGCSDriver(object, nil)
-		if _, err := d.GetContext(ctx, "file"); !errors.Is(err, context.Canceled) {
-			t.Fatalf("GetContext cancellation = %v", err)
+		if _, err := d.Get(ctx, "file"); !errors.Is(err, context.Canceled) {
+			t.Fatalf("Get cancellation = %v", err)
 		}
 	})
 
@@ -844,8 +844,8 @@ func TestGCSBackendFailureEdges(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())
 		object := &fakeGCSObject{writeHook: cancel}
 		d := newFakeGCSDriver(object, nil)
-		if err := d.PutContext(ctx, "file", []byte("data")); !errors.Is(err, context.Canceled) || object.abortCalls != 1 {
-			t.Fatalf("PutContext cancellation = %v aborts=%d", err, object.abortCalls)
+		if err := d.Put(ctx, "file", []byte("data")); !errors.Is(err, context.Canceled) || object.abortCalls != 1 {
+			t.Fatalf("Put cancellation = %v aborts=%d", err, object.abortCalls)
 		}
 	})
 
@@ -853,14 +853,14 @@ func TestGCSBackendFailureEdges(t *testing.T) {
 		object := &fakeGCSObject{}
 		d := newFakeGCSDriver(object, nil)
 		ctx := &gcsStepContext{Context: context.Background(), cancelAt: 3}
-		if err := d.PutContext(ctx, "file", nil); !errors.Is(err, context.Canceled) || object.abortCalls != 1 {
-			t.Fatalf("PutContext post-copy cancellation = %v aborts=%d", err, object.abortCalls)
+		if err := d.Put(ctx, "file", nil); !errors.Is(err, context.Canceled) || object.abortCalls != 1 {
+			t.Fatalf("Put post-copy cancellation = %v aborts=%d", err, object.abortCalls)
 		}
 
 		closeErr := errors.New("close")
 		object = &fakeGCSObject{writeErr: closeErr}
 		d = newFakeGCSDriver(object, nil)
-		if err := d.Put("file", nil); !errors.Is(err, closeErr) {
+		if err := d.Put(context.Background(), "file", nil); !errors.Is(err, closeErr) {
 			t.Fatalf("Put close error = %v", err)
 		}
 	})
@@ -869,14 +869,14 @@ func TestGCSBackendFailureEdges(t *testing.T) {
 		writeErr := errors.New("write close")
 		object := &fakeGCSObject{writeErr: writeErr}
 		d := newFakeGCSDriver(object, nil)
-		if err := d.MakeDir("dir"); !errors.Is(err, writeErr) {
+		if err := d.MakeDir(context.Background(), "dir"); !errors.Is(err, writeErr) {
 			t.Fatalf("MakeDir close error = %v", err)
 		}
 
 		deleteErr := errors.New("delete")
 		object = &fakeGCSObject{attrs: &storage.ObjectAttrs{}, deleteErr: deleteErr}
 		d = newFakeGCSDriver(object, nil)
-		if err := d.Delete("file"); !errors.Is(err, deleteErr) {
+		if err := d.Delete(context.Background(), "file"); !errors.Is(err, deleteErr) {
 			t.Fatalf("Delete object error = %v", err)
 		}
 	})
@@ -886,7 +886,7 @@ func TestGCSBackendFailureEdges(t *testing.T) {
 		object := &fakeGCSObject{attrsErr: storage.ErrObjectNotExist}
 		d := newFakeGCSDriver(object, nil)
 		d.client.(fakeGCSClient).bucket.objectsErr = iterErr
-		if err := d.Delete("dir"); !errors.Is(err, iterErr) {
+		if err := d.Delete(context.Background(), "dir"); !errors.Is(err, iterErr) {
 			t.Fatalf("Delete iterator error = %v", err)
 		}
 	})
@@ -895,19 +895,19 @@ func TestGCSBackendFailureEdges(t *testing.T) {
 		backendErr := errors.New("backend")
 		object := &fakeGCSObject{attrsErr: backendErr}
 		d := newFakeGCSDriver(object, nil)
-		if _, err := d.Stat("file"); !errors.Is(err, backendErr) {
+		if _, err := d.Stat(context.Background(), "file"); !errors.Is(err, backendErr) {
 			t.Fatalf("Stat metadata error = %v", err)
 		}
-		if err := d.Walk("file", func(storagecore.Entry) error { return nil }); !errors.Is(err, backendErr) {
+		if err := d.Walk(context.Background(), "file", func(storagecore.Entry) error { return nil }); !errors.Is(err, backendErr) {
 			t.Fatalf("Walk metadata error = %v", err)
 		}
 
 		object.attrsErr = storage.ErrObjectNotExist
 		d.client.(fakeGCSClient).bucket.objectsErr = backendErr
-		if _, err := d.Stat("file"); !errors.Is(err, backendErr) {
+		if _, err := d.Stat(context.Background(), "file"); !errors.Is(err, backendErr) {
 			t.Fatalf("Stat iterator error = %v", err)
 		}
-		if err := d.Walk("file", func(storagecore.Entry) error { return nil }); !errors.Is(err, backendErr) {
+		if err := d.Walk(context.Background(), "file", func(storagecore.Entry) error { return nil }); !errors.Is(err, backendErr) {
 			t.Fatalf("Walk iterator error = %v", err)
 		}
 	})
@@ -915,7 +915,7 @@ func TestGCSBackendFailureEdges(t *testing.T) {
 	t.Run("empty walk records", func(t *testing.T) {
 		object := &fakeGCSObject{attrsErr: storage.ErrObjectNotExist}
 		d := newFakeGCSDriver(object, []*storage.ObjectAttrs{{Name: ""}})
-		if err := d.Walk("", func(storagecore.Entry) error { return nil }); err != nil {
+		if err := d.Walk(context.Background(), "", func(storagecore.Entry) error { return nil }); err != nil {
 			t.Fatalf("Walk empty records: %v", err)
 		}
 	})
@@ -923,13 +923,13 @@ func TestGCSBackendFailureEdges(t *testing.T) {
 	t.Run("empty list records and move failures", func(t *testing.T) {
 		object := &fakeGCSObject{attrsErr: storage.ErrObjectNotExist}
 		d := newFakeGCSDriver(object, []*storage.ObjectAttrs{{Name: ""}})
-		if entries, err := d.List(""); err != nil || len(entries) != 0 {
+		if entries, err := d.List(context.Background(), ""); err != nil || len(entries) != 0 {
 			t.Fatalf("List empty record = %+v, %v", entries, err)
 		}
-		if err := d.Move("", "destination"); !errors.Is(err, storagecore.ErrForbidden) {
+		if err := d.Move(context.Background(), "", "destination"); !errors.Is(err, storagecore.ErrForbidden) {
 			t.Fatalf("Move root error = %v", err)
 		}
-		if err := d.Move("missing", "destination"); !errors.Is(err, storagecore.ErrNotFound) {
+		if err := d.Move(context.Background(), "missing", "destination"); !errors.Is(err, storagecore.ErrNotFound) {
 			t.Fatalf("Move missing source error = %v", err)
 		}
 
@@ -938,7 +938,7 @@ func TestGCSBackendFailureEdges(t *testing.T) {
 		d = newFakeGCSDriver(object, nil)
 		bucket := d.client.Bucket(d.bucket).(*fakeGCSBucket)
 		bucket.generationError = copyErr
-		if err := d.Move("source", "destination"); !errors.Is(err, copyErr) {
+		if err := d.Move(context.Background(), "source", "destination"); !errors.Is(err, copyErr) {
 			t.Fatalf("Move copy error = %v", err)
 		}
 	})
@@ -1017,14 +1017,14 @@ func TestGCSCopyUsesProviderRewrite(t *testing.T) {
 	disk := newFakeGCSDriver(object, nil)
 	disk.prefix = "pre"
 	bucket := disk.client.Bucket(disk.bucket).(*fakeGCSBucket)
-	if err := disk.Copy("source", "nested/destination"); err != nil {
+	if err := disk.Copy(context.Background(), "source", "nested/destination"); err != nil {
 		t.Fatal(err)
 	}
 	if bucket.copySource != "pre/source" || bucket.copyDestination != "pre/nested/destination" || bucket.copyGeneration != 0 || object.closeCalls != 0 {
 		t.Fatalf("copy = %q -> %q, generation %d, writer commits %d", bucket.copySource, bucket.copyDestination, bucket.copyGeneration, object.closeCalls)
 	}
 	bucket.generationError = &googleapi.Error{Code: 404}
-	if err := disk.Copy("missing", "destination"); !errors.Is(err, storagecore.ErrNotFound) {
+	if err := disk.Copy(context.Background(), "missing", "destination"); !errors.Is(err, storagecore.ErrNotFound) {
 		t.Fatalf("copy missing source = %v", err)
 	}
 }
@@ -1033,17 +1033,17 @@ func TestGCSCopyUsesProviderRewrite(t *testing.T) {
 func TestGCSMovePinsSourceGeneration(t *testing.T) {
 	disk := newFakeGCSDriver(&fakeGCSObject{attrs: &storage.ObjectAttrs{Generation: 42}}, nil)
 	bucket := disk.client.Bucket(disk.bucket).(*fakeGCSBucket)
-	if err := disk.Move("source", "destination"); err != nil {
+	if err := disk.Move(context.Background(), "source", "destination"); err != nil {
 		t.Fatal(err)
 	}
 	if bucket.copyGeneration != 42 || bucket.deleteGeneration != 42 {
 		t.Fatalf("copy generation = %d, delete generation = %d", bucket.copyGeneration, bucket.deleteGeneration)
 	}
 	bucket.generationError = &googleapi.Error{Code: 412}
-	if err := disk.DeleteMoveFileContext(context.Background(), "source", "42"); !errors.Is(err, storagecore.ErrConflict) {
+	if err := disk.DeleteMoveFile(context.Background(), "source", "42"); !errors.Is(err, storagecore.ErrConflict) {
 		t.Fatalf("delete with stale generation = %v", err)
 	}
-	if err := disk.DeleteMoveFileContext(context.Background(), "source", "bad"); !errors.Is(err, storagecore.ErrForbidden) {
+	if err := disk.DeleteMoveFile(context.Background(), "source", "bad"); !errors.Is(err, storagecore.ErrForbidden) {
 		t.Fatalf("delete with invalid generation = %v", err)
 	}
 }
@@ -1052,12 +1052,12 @@ func TestGCSMovePinsSourceGeneration(t *testing.T) {
 func TestGCSListingRejectsAliases(t *testing.T) {
 	for _, attrs := range []*storage.ObjectAttrs{{Name: "report "}, {Prefix: "folder /"}} {
 		disk := newFakeGCSDriver(nil, []*storage.ObjectAttrs{attrs})
-		if _, err := disk.List(""); !errors.Is(err, storagecore.ErrUnsupported) {
+		if _, err := disk.List(context.Background(), ""); !errors.Is(err, storagecore.ErrUnsupported) {
 			t.Fatalf("List %+v = %v", attrs, err)
 		}
 	}
 	disk := newFakeGCSDriver(nil, []*storage.ObjectAttrs{{Name: "folder//item"}})
-	if err := disk.Walk("", func(storagecore.Entry) error { return nil }); !errors.Is(err, storagecore.ErrUnsupported) {
+	if err := disk.Walk(context.Background(), "", func(storagecore.Entry) error { return nil }); !errors.Is(err, storagecore.ErrUnsupported) {
 		t.Fatalf("Walk = %v", err)
 	}
 }
@@ -1073,16 +1073,16 @@ func TestGCSMoveGuardsValidateInputs(t *testing.T) {
 		want error
 		call func() error
 	}{
-		{"copy canceled", context.Canceled, func() error { _, err := disk.CopyMoveFileContext(canceled, "source", "dst"); return err }},
-		{"copy invalid source", storagecore.ErrForbidden, func() error { _, err := disk.CopyMoveFileContext(ctx, "../source", "dst"); return err }},
-		{"copy invalid target", storagecore.ErrForbidden, func() error { _, err := disk.CopyMoveFileContext(ctx, "source", "../dst"); return err }},
-		{"copy root", storagecore.ErrForbidden, func() error { _, err := disk.CopyMoveFileContext(ctx, "source", ""); return err }},
-		{"copy without generation", storagecore.ErrUnsupported, func() error { _, err := disk.CopyMoveFileContext(ctx, "source", "dst"); return err }},
-		{"delete file canceled", context.Canceled, func() error { return disk.DeleteMoveFileContext(canceled, "source", "1") }},
-		{"delete file invalid path", storagecore.ErrForbidden, func() error { return disk.DeleteMoveFileContext(ctx, "../file", "1") }},
-		{"delete directory canceled", context.Canceled, func() error { return disk.DeleteMoveDirectoryContext(canceled, "source") }},
-		{"delete directory invalid path", storagecore.ErrForbidden, func() error { return disk.DeleteMoveDirectoryContext(ctx, "../source") }},
-		{"delete directory root", storagecore.ErrForbidden, func() error { return disk.DeleteMoveDirectoryContext(ctx, "") }},
+		{"copy canceled", context.Canceled, func() error { _, err := disk.CopyMoveFile(canceled, "source", "dst"); return err }},
+		{"copy invalid source", storagecore.ErrForbidden, func() error { _, err := disk.CopyMoveFile(ctx, "../source", "dst"); return err }},
+		{"copy invalid target", storagecore.ErrForbidden, func() error { _, err := disk.CopyMoveFile(ctx, "source", "../dst"); return err }},
+		{"copy root", storagecore.ErrForbidden, func() error { _, err := disk.CopyMoveFile(ctx, "source", ""); return err }},
+		{"copy without generation", storagecore.ErrUnsupported, func() error { _, err := disk.CopyMoveFile(ctx, "source", "dst"); return err }},
+		{"delete file canceled", context.Canceled, func() error { return disk.DeleteMoveFile(canceled, "source", "1") }},
+		{"delete file invalid path", storagecore.ErrForbidden, func() error { return disk.DeleteMoveFile(ctx, "../file", "1") }},
+		{"delete directory canceled", context.Canceled, func() error { return disk.DeleteMoveDirectory(canceled, "source") }},
+		{"delete directory invalid path", storagecore.ErrForbidden, func() error { return disk.DeleteMoveDirectory(ctx, "../source") }},
+		{"delete directory root", storagecore.ErrForbidden, func() error { return disk.DeleteMoveDirectory(ctx, "") }},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			if err := test.call(); !errors.Is(err, test.want) {
@@ -1093,13 +1093,13 @@ func TestGCSMoveGuardsValidateInputs(t *testing.T) {
 	if err := disk.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := disk.CopyMoveFileContext(ctx, "source", "dst"); err == nil {
+	if _, err := disk.CopyMoveFile(ctx, "source", "dst"); err == nil {
 		t.Fatal("closed disk allowed a move copy")
 	}
-	if err := disk.DeleteMoveFileContext(ctx, "source", "1"); err == nil {
+	if err := disk.DeleteMoveFile(ctx, "source", "1"); err == nil {
 		t.Fatal("closed disk allowed a move deletion")
 	}
-	if err := disk.DeleteMoveDirectoryContext(ctx, "source"); err == nil {
+	if err := disk.DeleteMoveDirectory(ctx, "source"); err == nil {
 		t.Fatal("closed disk allowed directory cleanup")
 	}
 }
@@ -1108,12 +1108,12 @@ func TestGCSMoveGuardsValidateInputs(t *testing.T) {
 func TestGCSMoveReportsProviderReadFailures(t *testing.T) {
 	ctx := context.Background()
 	disk := newFakeGCSDriver(&fakeGCSObject{attrsErr: storage.ErrObjectNotExist}, nil)
-	if _, err := disk.CopyMoveFileContext(ctx, "source", "dst"); !errors.Is(err, storagecore.ErrNotFound) {
+	if _, err := disk.CopyMoveFile(ctx, "source", "dst"); !errors.Is(err, storagecore.ErrNotFound) {
 		t.Fatalf("copy with missing source = %v", err)
 	}
 	bucket := disk.client.Bucket(disk.bucket).(*fakeGCSBucket)
 	bucket.objectsErr = &googleapi.Error{Code: 403}
-	if err := disk.DeleteMoveDirectoryContext(ctx, "source"); !errors.Is(err, storagecore.ErrForbidden) {
+	if err := disk.DeleteMoveDirectory(ctx, "source"); !errors.Is(err, storagecore.ErrForbidden) {
 		t.Fatalf("directory cleanup with failed list = %v", err)
 	}
 }

@@ -54,7 +54,7 @@ func TestBucketPreparationFailureBoundaries(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			buildS3Clients = func(aws.Config, storagecore.ResolvedConfig) (s3API, s3PresignAPI) { return test.client, nil }
-			err := PrepareBucketContext(context.Background(), test.cfg)
+			err := PrepareBucket(context.Background(), test.cfg)
 			if (err != nil) != test.wantError {
 				t.Fatal("unexpected provisioning outcome", err)
 			}
@@ -93,21 +93,21 @@ func TestObjectPaginationPreservesContinuationAndCancellation(t *testing.T) {
 	}}
 	disk := &driver{client: fake, bucket: "fixture"}
 	var found []storagecore.ObjectInfo
-	if err := disk.WalkObjectsContext(context.Background(), "", func(info storagecore.ObjectInfo) error { found = append(found, info); return nil }); err != nil {
+	if err := disk.WalkObjects(context.Background(), "", func(info storagecore.ObjectInfo) error { found = append(found, info); return nil }); err != nil {
 		t.Fatal(err)
 	}
 	if len(found) != 2 || found[0].Key != "first" || !found[0].ModifiedAt.Equal(modified) || found[1].Key != "second" || len(fake.listInputs) != 2 || aws.ToString(fake.listInputs[1].ContinuationToken) != "second-page" {
 		t.Fatal("pagination lost data", found, fake.listInputs)
 	}
 	fake.listSeq = []*s3.ListObjectsV2Output{{IsTruncated: aws.Bool(true), NextContinuationToken: aws.String("repeated")}, {IsTruncated: aws.Bool(true), NextContinuationToken: aws.String("repeated")}}
-	if err := disk.WalkObjectsContext(context.Background(), "", func(storagecore.ObjectInfo) error { return nil }); err == nil {
+	if err := disk.WalkObjects(context.Background(), "", func(storagecore.ObjectInfo) error { return nil }); err == nil {
 		t.Fatal("repeated token accepted")
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	fake.listHook = cancel
 	fake.listOut = &s3.ListObjectsV2Output{Contents: []types.Object{{Key: aws.String("after-cancellation")}}}
 	called := false
-	if err := disk.WalkObjectsContext(ctx, "", func(storagecore.ObjectInfo) error { called = true; return nil }); !errors.Is(err, context.Canceled) || called {
+	if err := disk.WalkObjects(ctx, "", func(storagecore.ObjectInfo) error { called = true; return nil }); !errors.Is(err, context.Canceled) || called {
 		t.Fatal("canceled page delivered", called, err)
 	}
 }
@@ -118,7 +118,7 @@ func TestObjectStreamingOwnershipAndMetadata(t *testing.T) {
 	body := &trackedReadCloser{reader: strings.NewReader("data")}
 	fixture := &objectResponseFixture{response: &s3.GetObjectOutput{Body: body, ContentLength: aws.Int64(4), ETag: aws.String("\"observed\""), VersionId: aws.String("version"), LastModified: &modified, ContentType: aws.String("text/plain"), ContentEncoding: aws.String("identity"), ContentDisposition: aws.String("attachment"), CacheControl: aws.String("max-age=60"), Metadata: map[string]string{"owner": "fixture"}}}
 	disk := &driver{client: fixture, bucket: "fixture"}
-	reader, err := disk.OpenObjectContext(context.Background(), "path/../opaque", storagecore.OpenObjectOptions{Version: "version", IfMatch: "observed"})
+	reader, err := disk.OpenObject(context.Background(), "path/../opaque", storagecore.OpenObjectOptions{Version: "version", IfMatch: "observed"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -136,7 +136,7 @@ func TestObjectStreamingOwnershipAndMetadata(t *testing.T) {
 	if metadata.ContentType != "text/plain" || metadata.ContentEncoding != "identity" || metadata.ContentDisposition != "attachment" || metadata.CacheControl != "max-age=60" || metadata.Values["owner"] != "fixture" {
 		t.Fatal("read metadata lost", metadata)
 	}
-	if _, err := disk.PutObjectContext(context.Background(), "path/../opaque", strings.NewReader("data"), storagecore.PutObjectOptions{Size: 4, Metadata: metadata}); err != nil {
+	if _, err := disk.PutObject(context.Background(), "path/../opaque", strings.NewReader("data"), storagecore.PutObjectOptions{Size: 4, Metadata: metadata}); err != nil {
 		t.Fatal(err)
 	}
 	put := fixture.putInputs[0]
@@ -144,7 +144,7 @@ func TestObjectStreamingOwnershipAndMetadata(t *testing.T) {
 		t.Fatal("write metadata or key changed", put)
 	}
 	body.closed = false
-	if _, err := disk.OpenObjectContext(context.Background(), "key", storagecore.OpenObjectOptions{IfMatch: "stale"}); err == nil || !body.closed {
+	if _, err := disk.OpenObject(context.Background(), "key", storagecore.OpenObjectOptions{IfMatch: "stale"}); err == nil || !body.closed {
 		t.Fatal("stale stream retained")
 	}
 }

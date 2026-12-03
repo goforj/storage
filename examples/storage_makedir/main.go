@@ -4,6 +4,7 @@
 package main
 
 import (
+	"context"
 	"github.com/goforj/storage"
 	"github.com/goforj/storage/driver/localstorage"
 )
@@ -13,8 +14,8 @@ func main() {
 	// MakeDir creates a directory-like entry at path.
 
 	// Example: create a directory
-	disk, _ := storage.Build(localstorage.Config{
+	disk, _ := storage.Build(context.Background(), localstorage.Config{
 		Root: "/tmp/storage-mkdir",
 	})
-	_ = disk.MakeDir("docs/archive")
+	_ = disk.MakeDir(context.Background(), "docs/archive")
 }

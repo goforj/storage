@@ -4,6 +4,7 @@
 package main
 
 import (
+	"context"
 	"github.com/goforj/storage/driver/webdavstorage"
 	"log"
 	"os"
@@ -15,7 +16,7 @@ func main() {
 
 	// Example: initialize WebDAV
 	cfg := webdavstorage.Config{Endpoint: "https://files.example.com/remote.php/dav/files/backups/", User: "backups", Password: os.Getenv("WEBDAV_PASSWORD")}
-	disk, err := webdavstorage.New(cfg)
+	disk, err := webdavstorage.New(context.Background(), cfg)
 	if err != nil {
 		log.Fatal(err)
 	}

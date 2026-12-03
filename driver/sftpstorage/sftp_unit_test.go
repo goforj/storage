@@ -22,7 +22,7 @@ func TestSFTPConstructorsAndAuth(t *testing.T) {
 	}
 
 	t.Run("new missing host", func(t *testing.T) {
-		_, err := New(Config{})
+		_, err := New(context.Background(), Config{})
 		if err == nil {
 			t.Fatal("New returned nil error")
 		}
@@ -143,31 +143,31 @@ func TestSFTPContextCancellation(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 
-	if _, err := d.GetContext(ctx, "file.txt"); !errors.Is(err, context.Canceled) {
-		t.Fatalf("GetContext error = %v", err)
+	if _, err := d.Get(ctx, "file.txt"); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Get error = %v", err)
 	}
-	if err := d.PutContext(ctx, "file.txt", []byte("hello")); !errors.Is(err, context.Canceled) {
-		t.Fatalf("PutContext error = %v", err)
+	if err := d.Put(ctx, "file.txt", []byte("hello")); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Put error = %v", err)
 	}
-	if err := d.DeleteContext(ctx, "file.txt"); !errors.Is(err, context.Canceled) {
-		t.Fatalf("DeleteContext error = %v", err)
+	if err := d.Delete(ctx, "file.txt"); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Delete error = %v", err)
 	}
-	if _, err := d.ExistsContext(ctx, "file.txt"); !errors.Is(err, context.Canceled) {
-		t.Fatalf("ExistsContext error = %v", err)
+	if _, err := d.Exists(ctx, "file.txt"); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Exists error = %v", err)
 	}
-	if _, err := d.ListContext(ctx, ""); !errors.Is(err, context.Canceled) {
-		t.Fatalf("ListContext error = %v", err)
+	if _, err := d.List(ctx, ""); !errors.Is(err, context.Canceled) {
+		t.Fatalf("List error = %v", err)
 	}
-	if err := d.WalkContext(ctx, "", func(storagecore.Entry) error { return nil }); !errors.Is(err, context.Canceled) {
-		t.Fatalf("WalkContext error = %v", err)
+	if err := d.Walk(ctx, "", func(storagecore.Entry) error { return nil }); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Walk error = %v", err)
 	}
-	if err := d.CopyContext(ctx, "file.txt", "copy.txt"); !errors.Is(err, context.Canceled) {
-		t.Fatalf("CopyContext error = %v", err)
+	if err := d.Copy(ctx, "file.txt", "copy.txt"); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Copy error = %v", err)
 	}
-	if err := d.MoveContext(ctx, "file.txt", "moved.txt"); !errors.Is(err, context.Canceled) {
-		t.Fatalf("MoveContext error = %v", err)
+	if err := d.Move(ctx, "file.txt", "moved.txt"); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Move error = %v", err)
 	}
-	if _, err := d.URL("file.txt"); !errors.Is(err, storagecore.ErrUnsupported) {
+	if _, err := d.URL(context.Background(), "file.txt"); !errors.Is(err, storagecore.ErrUnsupported) {
 		t.Fatalf("URL error = %v", err)
 	}
 }
@@ -230,28 +230,28 @@ type fakeSFTPClient struct {
 func TestSFTPInvalidPathsAndThinWrappers(t *testing.T) {
 	d := &driver{}
 	calls := []func() error{
-		func() error { _, err := d.GetContext(nil, "../bad"); return err },
-		func() error { return d.PutContext(nil, "../bad", nil) },
-		func() error { return d.MakeDirContext(nil, "../bad") },
-		func() error { return d.DeleteContext(nil, "../bad") },
-		func() error { _, err := d.StatContext(nil, "../bad"); return err },
-		func() error { _, err := d.ExistsContext(nil, "../bad"); return err },
-		func() error { _, err := d.ListContext(nil, "../bad"); return err },
-		func() error { return d.WalkContext(nil, "../bad", func(storagecore.Entry) error { return nil }) },
-		func() error { return d.CopyContext(nil, "../bad", "dst") },
-		func() error { return d.CopyContext(nil, "src", "../bad") },
-		func() error { return d.MoveContext(nil, "../bad", "dst") },
-		func() error { return d.MoveContext(nil, "src", "../bad") },
+		func() error { _, err := d.Get(nil, "../bad"); return err },
+		func() error { return d.Put(nil, "../bad", nil) },
+		func() error { return d.MakeDir(nil, "../bad") },
+		func() error { return d.Delete(nil, "../bad") },
+		func() error { _, err := d.Stat(nil, "../bad"); return err },
+		func() error { _, err := d.Exists(nil, "../bad"); return err },
+		func() error { _, err := d.List(nil, "../bad"); return err },
+		func() error { return d.Walk(nil, "../bad", func(storagecore.Entry) error { return nil }) },
+		func() error { return d.Copy(nil, "../bad", "dst") },
+		func() error { return d.Copy(nil, "src", "../bad") },
+		func() error { return d.Move(nil, "../bad", "dst") },
+		func() error { return d.Move(nil, "src", "../bad") },
 	}
 	for index, call := range calls {
 		if err := call(); !errors.Is(err, storagecore.ErrForbidden) {
 			t.Fatalf("invalid-path call %d error = %v", index, err)
 		}
 	}
-	if err := d.MakeDir("../bad"); !errors.Is(err, storagecore.ErrForbidden) {
+	if err := d.MakeDir(context.Background(), "../bad"); !errors.Is(err, storagecore.ErrForbidden) {
 		t.Fatalf("MakeDir invalid path error = %v", err)
 	}
-	if _, err := d.ListPage("../bad", 0, 1); !errors.Is(err, storagecore.ErrForbidden) {
+	if _, err := d.ListPage(context.Background(), "../bad", 0, 1); !errors.Is(err, storagecore.ErrForbidden) {
 		t.Fatalf("ListPage error = %v", err)
 	}
 }
@@ -396,11 +396,11 @@ func TestSFTPFakeBackedOperations(t *testing.T) {
 	}
 	d := &driver{client: client, prefix: "pre"}
 
-	data, err := d.Get("file.txt")
+	data, err := d.Get(context.Background(), "file.txt")
 	if err != nil || string(data) != "hello" {
 		t.Fatalf("Get = %q err=%v", data, err)
 	}
-	if err := d.Put("folder/file.txt", []byte("payload")); err != nil {
+	if err := d.Put(context.Background(), "folder/file.txt", []byte("payload")); err != nil {
 		t.Fatalf("Put: %v", err)
 	}
 	if got := client.openFile.buf.String(); got != "payload" {
@@ -412,18 +412,18 @@ func TestSFTPFakeBackedOperations(t *testing.T) {
 	if client.openFileFlags&os.O_EXCL == 0 || client.openFileFlags&os.O_TRUNC != 0 {
 		t.Fatalf("Put flags = %d", client.openFileFlags)
 	}
-	if err := d.Delete("file.txt"); err != nil {
+	if err := d.Delete(context.Background(), "file.txt"); err != nil {
 		t.Fatalf("Delete: %v", err)
 	}
-	entry, err := d.Stat("file.txt")
+	entry, err := d.Stat(context.Background(), "file.txt")
 	if err != nil || entry.Path != "file.txt" || entry.Size != 5 || entry.IsDir {
 		t.Fatalf("Stat = %+v err=%v", entry, err)
 	}
-	exists, err := d.Exists("file.txt")
+	exists, err := d.Exists(context.Background(), "file.txt")
 	if err != nil || !exists {
 		t.Fatalf("Exists = %v err=%v", exists, err)
 	}
-	entries, err := d.List("")
+	entries, err := d.List(context.Background(), "")
 	if err != nil || len(entries) != 2 {
 		t.Fatalf("List = %+v err=%v", entries, err)
 	}
@@ -435,7 +435,7 @@ func TestSFTPPutFailurePreservesDestination(t *testing.T) {
 		writeErr := errors.New("write boom")
 		client := &fakeSFTPClient{openFile: &fakeWriteCloser{writeErr: writeErr}}
 		d := &driver{client: client, prefix: "pre"}
-		if err := d.Put("file.txt", []byte("replacement")); !errors.Is(err, writeErr) {
+		if err := d.Put(context.Background(), "file.txt", []byte("replacement")); !errors.Is(err, writeErr) {
 			t.Fatalf("Put error = %v", err)
 		}
 		if client.renameNew != "" {
@@ -450,7 +450,7 @@ func TestSFTPPutFailurePreservesDestination(t *testing.T) {
 		renameErr := errors.New("rename boom")
 		client := &fakeSFTPClient{renameErr: renameErr}
 		d := &driver{client: client, prefix: "pre"}
-		if err := d.Put("file.txt", []byte("replacement")); !errors.Is(err, renameErr) {
+		if err := d.Put(context.Background(), "file.txt", []byte("replacement")); !errors.Is(err, renameErr) {
 			t.Fatalf("Put error = %v", err)
 		}
 		if client.renameNew != "pre/file.txt" || len(client.removePaths) != 1 || client.removePaths[0] != client.openFilePath {
@@ -462,8 +462,8 @@ func TestSFTPPutFailurePreservesDestination(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())
 		client := &fakeSFTPClient{openFile: &fakeWriteCloser{afterWrite: cancel}}
 		d := &driver{client: client, prefix: "pre"}
-		if err := d.PutContext(ctx, "file.txt", []byte("replacement")); !errors.Is(err, context.Canceled) {
-			t.Fatalf("PutContext error = %v", err)
+		if err := d.Put(ctx, "file.txt", []byte("replacement")); !errors.Is(err, context.Canceled) {
+			t.Fatalf("Put error = %v", err)
 		}
 		if client.renameNew != "" || len(client.removePaths) != 1 {
 			t.Fatalf("rename target=%q removed=%v", client.renameNew, client.removePaths)
@@ -480,27 +480,27 @@ func TestSFTPRootAndSamePathMutations(t *testing.T) {
 				statInfo: fakeFileInfo{name: "file.txt", size: 7},
 			}
 			d := &driver{client: client, prefix: prefix}
-			if err := d.Copy("file.txt", "file.txt"); err != nil {
+			if err := d.Copy(context.Background(), "file.txt", "file.txt"); err != nil {
 				t.Fatalf("Copy same path: %v", err)
 			}
-			if err := d.Move("file.txt", "file.txt"); err != nil {
+			if err := d.Move(context.Background(), "file.txt", "file.txt"); err != nil {
 				t.Fatalf("Move same path: %v", err)
 			}
 			if client.renameNew != "" {
 				t.Fatalf("same-path operations renamed to %q", client.renameNew)
 			}
 			client.statErr = os.ErrNotExist
-			if err := d.Move("missing", "missing"); !errors.Is(err, storagecore.ErrNotFound) {
+			if err := d.Move(context.Background(), "missing", "missing"); !errors.Is(err, storagecore.ErrNotFound) {
 				t.Fatalf("Move missing same path error = %v", err)
 			}
 			client.statErr = nil
 			for name, err := range map[string]error{
-				"put":         d.Put("", []byte("root")),
-				"copy source": d.Copy("", "file.txt"),
-				"copy target": d.Copy("file.txt", ""),
-				"move source": d.Move("", "other"),
-				"move target": d.Move("file.txt", ""),
-				"delete":      d.Delete(""),
+				"put":         d.Put(context.Background(), "", []byte("root")),
+				"copy source": d.Copy(context.Background(), "", "file.txt"),
+				"copy target": d.Copy(context.Background(), "file.txt", ""),
+				"move source": d.Move(context.Background(), "", "other"),
+				"move target": d.Move(context.Background(), "file.txt", ""),
+				"delete":      d.Delete(context.Background(), ""),
 			} {
 				if !errors.Is(err, storagecore.ErrForbidden) {
 					t.Errorf("%s root error = %v", name, err)
@@ -515,7 +515,7 @@ func TestSFTPDeleteDispatchesByType(t *testing.T) {
 	t.Run("file", func(t *testing.T) {
 		client := &fakeSFTPClient{statInfo: fakeFileInfo{name: "file.txt"}}
 		d := &driver{client: client}
-		if err := d.Delete("file.txt"); err != nil {
+		if err := d.Delete(context.Background(), "file.txt"); err != nil {
 			t.Fatalf("Delete file: %v", err)
 		}
 		if len(client.removePaths) != 1 || len(client.removeDirs) != 0 {
@@ -526,7 +526,7 @@ func TestSFTPDeleteDispatchesByType(t *testing.T) {
 	t.Run("empty directory", func(t *testing.T) {
 		client := &fakeSFTPClient{statInfo: fakeFileInfo{name: "folder", isDir: true}}
 		d := &driver{client: client}
-		if err := d.Delete("folder"); err != nil {
+		if err := d.Delete(context.Background(), "folder"); err != nil {
 			t.Fatalf("Delete directory: %v", err)
 		}
 		if len(client.removeDirs) != 1 || len(client.removePaths) != 0 {
@@ -540,7 +540,7 @@ func TestSFTPDeleteDispatchesByType(t *testing.T) {
 			removeDirErr: syscall.ENOTEMPTY,
 		}
 		d := &driver{client: client}
-		if err := d.Delete("folder"); !errors.Is(err, storagecore.ErrForbidden) {
+		if err := d.Delete(context.Background(), "folder"); !errors.Is(err, storagecore.ErrForbidden) {
 			t.Fatalf("Delete nonempty directory error = %v", err)
 		}
 	})
@@ -560,24 +560,24 @@ func TestSFTPLogicalRootIsSynthetic(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			d := &driver{client: tt.client, prefix: tt.prefix}
-			if _, err := d.Get(""); !errors.Is(err, storagecore.ErrForbidden) {
+			if _, err := d.Get(context.Background(), ""); !errors.Is(err, storagecore.ErrForbidden) {
 				t.Fatalf("Get root error = %v", err)
 			}
-			entry, err := d.Stat("")
+			entry, err := d.Stat(context.Background(), "")
 			if err != nil || entry.Path != "" || !entry.IsDir {
 				t.Fatalf("Stat root = %+v err=%v", entry, err)
 			}
-			if exists, err := d.Exists(""); err != nil || exists {
+			if exists, err := d.Exists(context.Background(), ""); err != nil || exists {
 				t.Fatalf("Exists root = %v err=%v", exists, err)
 			}
-			if entries, err := d.List(""); err != nil || len(entries) != 0 {
+			if entries, err := d.List(context.Background(), ""); err != nil || len(entries) != 0 {
 				t.Fatalf("List root = %+v err=%v", entries, err)
 			}
 			called := false
-			if err := d.Walk("", func(storagecore.Entry) error { called = true; return nil }); err != nil || called {
+			if err := d.Walk(context.Background(), "", func(storagecore.Entry) error { called = true; return nil }); err != nil || called {
 				t.Fatalf("Walk root called=%v err=%v", called, err)
 			}
-			if err := d.Copy("", "copy.txt"); !errors.Is(err, storagecore.ErrForbidden) {
+			if err := d.Copy(context.Background(), "", "copy.txt"); !errors.Is(err, storagecore.ErrForbidden) {
 				t.Fatalf("Copy source root error = %v", err)
 			}
 		})
@@ -592,7 +592,7 @@ func TestSFTPFakeWalkAndErrors(t *testing.T) {
 			prefix: "pre",
 		}
 		var got []storagecore.Entry
-		if err := d.Walk("file.txt", func(entry storagecore.Entry) error {
+		if err := d.Walk(context.Background(), "file.txt", func(entry storagecore.Entry) error {
 			got = append(got, entry)
 			return nil
 		}); err != nil {
@@ -613,7 +613,7 @@ func TestSFTPFakeWalkAndErrors(t *testing.T) {
 		}
 		d := &driver{client: client, prefix: "pre"}
 		stop := errors.New("stop")
-		err := d.Walk("folder", func(entry storagecore.Entry) error {
+		err := d.Walk(context.Background(), "folder", func(entry storagecore.Entry) error {
 			if entry.Path == "folder/sub" {
 				return stop
 			}
@@ -636,34 +636,34 @@ func TestSFTPFakeWalkAndErrors(t *testing.T) {
 			},
 			prefix: "pre",
 		}
-		if _, err := d.Get("file.txt"); !errors.Is(err, storagecore.ErrNotFound) {
+		if _, err := d.Get(context.Background(), "file.txt"); !errors.Is(err, storagecore.ErrNotFound) {
 			t.Fatalf("Get error = %v", err)
 		}
-		if err := d.Put("file.txt", []byte("x")); !errors.Is(err, storagecore.ErrForbidden) {
+		if err := d.Put(context.Background(), "file.txt", []byte("x")); !errors.Is(err, storagecore.ErrForbidden) {
 			t.Fatalf("Put error = %v", err)
 		}
-		if err := d.Delete("file.txt"); !errors.Is(err, storagecore.ErrForbidden) {
+		if err := d.Delete(context.Background(), "file.txt"); !errors.Is(err, storagecore.ErrForbidden) {
 			t.Fatalf("Delete error = %v", err)
 		}
-		if _, err := d.Stat("file.txt"); !errors.Is(err, storagecore.ErrForbidden) {
+		if _, err := d.Stat(context.Background(), "file.txt"); !errors.Is(err, storagecore.ErrForbidden) {
 			t.Fatalf("Stat error = %v", err)
 		}
-		if _, err := d.Exists("file.txt"); !errors.Is(err, storagecore.ErrForbidden) {
+		if _, err := d.Exists(context.Background(), "file.txt"); !errors.Is(err, storagecore.ErrForbidden) {
 			t.Fatalf("Exists error = %v", err)
 		}
-		if _, err := d.List("file.txt"); !errors.Is(err, storagecore.ErrForbidden) {
+		if _, err := d.List(context.Background(), "file.txt"); !errors.Is(err, storagecore.ErrForbidden) {
 			t.Fatalf("List error = %v", err)
 		}
 	})
 
 	t.Run("exists false for dir and missing", func(t *testing.T) {
 		d := &driver{client: &fakeSFTPClient{statInfo: fakeFileInfo{name: "dir", isDir: true}}, prefix: "pre"}
-		ok, err := d.Exists("dir")
+		ok, err := d.Exists(context.Background(), "dir")
 		if err != nil || ok {
 			t.Fatalf("Exists dir = %v err=%v", ok, err)
 		}
 		d = &driver{client: &fakeSFTPClient{statErr: os.ErrNotExist}, prefix: "pre"}
-		ok, err = d.Exists("missing")
+		ok, err = d.Exists(context.Background(), "missing")
 		if err != nil || ok {
 			t.Fatalf("Exists missing = %v err=%v", ok, err)
 		}
@@ -677,10 +677,10 @@ func TestSFTPFakeWalkAndErrors(t *testing.T) {
 			},
 			prefix: "pre",
 		}
-		if _, err := d.Get("file.txt"); err == nil {
+		if _, err := d.Get(context.Background(), "file.txt"); err == nil {
 			t.Fatal("Get returned nil error")
 		}
-		if err := d.Put("file.txt", []byte("x")); err == nil {
+		if err := d.Put(context.Background(), "file.txt", []byte("x")); err == nil {
 			t.Fatal("Put returned nil error")
 		}
 	})
@@ -694,14 +694,14 @@ func TestSFTPEdgeFailures(t *testing.T) {
 			fakeFileInfo{name: "a"}, fakeFileInfo{name: "b"},
 		}}
 		d := &driver{client: client}
-		page, err := d.ListPage("", 0, 1)
+		page, err := d.ListPage(context.Background(), "", 0, 1)
 		if err != nil || len(page.Entries) != 1 || !page.HasMore {
 			t.Fatalf("ListPage = %+v, %v", page, err)
 		}
-		if err := d.Walk("", nil); !errors.Is(err, storagecore.ErrForbidden) {
+		if err := d.Walk(context.Background(), "", nil); !errors.Is(err, storagecore.ErrForbidden) {
 			t.Fatalf("Walk nil callback error = %v", err)
 		}
-		if err := d.MakeDir(""); err != nil {
+		if err := d.MakeDir(context.Background(), ""); err != nil {
 			t.Fatalf("MakeDir root: %v", err)
 		}
 	})
@@ -709,16 +709,16 @@ func TestSFTPEdgeFailures(t *testing.T) {
 	t.Run("copy and move failures", func(t *testing.T) {
 		client := &fakeSFTPClient{openErr: os.ErrNotExist, statErr: os.ErrNotExist}
 		d := &driver{client: client}
-		if err := d.Copy("missing", "copy"); !errors.Is(err, storagecore.ErrNotFound) {
+		if err := d.Copy(context.Background(), "missing", "copy"); !errors.Is(err, storagecore.ErrNotFound) {
 			t.Fatalf("Copy missing error = %v", err)
 		}
-		if err := d.Move("missing", "moved"); !errors.Is(err, storagecore.ErrNotFound) {
+		if err := d.Move(context.Background(), "missing", "moved"); !errors.Is(err, storagecore.ErrNotFound) {
 			t.Fatalf("Move missing error = %v", err)
 		}
 
 		client = &fakeSFTPClient{statInfo: fakeFileInfo{name: "file"}, renameErr: os.ErrPermission}
 		d = &driver{client: client}
-		if err := d.Move("file", "moved"); !errors.Is(err, storagecore.ErrForbidden) {
+		if err := d.Move(context.Background(), "file", "moved"); !errors.Is(err, storagecore.ErrForbidden) {
 			t.Fatalf("Move rename error = %v", err)
 		}
 	})
@@ -732,7 +732,7 @@ func TestSFTPEdgeFailures(t *testing.T) {
 			removeErr: removeErr,
 		}
 		d := &driver{client: client}
-		err := d.Put("file", []byte("data"))
+		err := d.Put(context.Background(), "file", []byte("data"))
 		if !errors.Is(err, writeErr) || !errors.Is(err, closeErr) || !errors.Is(err, removeErr) {
 			t.Fatalf("Put joined error = %v", err)
 		}
@@ -748,16 +748,16 @@ func TestSFTPEdgeFailures(t *testing.T) {
 			t.Fatalf("second Close error = %v", err)
 		}
 		calls := []func() error{
-			func() error { _, err := d.Get("file"); return err },
-			func() error { return d.Put("file", nil) },
-			func() error { return d.MakeDir("dir") },
-			func() error { return d.Delete("file") },
-			func() error { _, err := d.Stat("file"); return err },
-			func() error { _, err := d.Exists("file"); return err },
-			func() error { _, err := d.List(""); return err },
-			func() error { return d.Walk("", func(storagecore.Entry) error { return nil }) },
-			func() error { return d.Copy("file", "copy") },
-			func() error { return d.Move("file", "moved") },
+			func() error { _, err := d.Get(context.Background(), "file"); return err },
+			func() error { return d.Put(context.Background(), "file", nil) },
+			func() error { return d.MakeDir(context.Background(), "dir") },
+			func() error { return d.Delete(context.Background(), "file") },
+			func() error { _, err := d.Stat(context.Background(), "file"); return err },
+			func() error { _, err := d.Exists(context.Background(), "file"); return err },
+			func() error { _, err := d.List(context.Background(), ""); return err },
+			func() error { return d.Walk(context.Background(), "", func(storagecore.Entry) error { return nil }) },
+			func() error { return d.Copy(context.Background(), "file", "copy") },
+			func() error { return d.Move(context.Background(), "file", "moved") },
 		}
 		for index, call := range calls {
 			if err := call(); err == nil {
@@ -775,13 +775,13 @@ func TestSFTPPostClientCancellation(t *testing.T) {
 		call func(*driver, context.Context) error
 		make func(context.CancelFunc) *fakeSFTPClient
 	}{
-		{name: "get", call: func(d *driver, ctx context.Context) error { _, err := d.GetContext(ctx, "file"); return err }, make: func(cancel context.CancelFunc) *fakeSFTPClient {
+		{name: "get", call: func(d *driver, ctx context.Context) error { _, err := d.Get(ctx, "file"); return err }, make: func(cancel context.CancelFunc) *fakeSFTPClient {
 			return &fakeSFTPClient{openData: "data", openHook: cancel}
 		}},
-		{name: "delete stat", call: func(d *driver, ctx context.Context) error { return d.DeleteContext(ctx, "file") }, make: func(cancel context.CancelFunc) *fakeSFTPClient {
+		{name: "delete stat", call: func(d *driver, ctx context.Context) error { return d.Delete(ctx, "file") }, make: func(cancel context.CancelFunc) *fakeSFTPClient {
 			return &fakeSFTPClient{statInfo: fakeFileInfo{name: "file"}, statHook: cancel}
 		}},
-		{name: "delete remove", call: func(d *driver, ctx context.Context) error { return d.DeleteContext(ctx, "file") }, make: func(cancel context.CancelFunc) *fakeSFTPClient {
+		{name: "delete remove", call: func(d *driver, ctx context.Context) error { return d.Delete(ctx, "file") }, make: func(cancel context.CancelFunc) *fakeSFTPClient {
 			return &fakeSFTPClient{statInfo: fakeFileInfo{name: "file"}, removeHook: cancel}
 		}},
 	}
@@ -810,7 +810,7 @@ func TestSFTPPureHelperEdges(t *testing.T) {
 		t.Fatal("newFromDiskConfig accepted conflicting host-key settings")
 	}
 	for _, port := range []int{-1, 65536} {
-		if _, err := New(Config{Host: "host", Port: port, Password: "secret", InsecureIgnoreHostKey: true}); err == nil {
+		if _, err := New(context.Background(), Config{Host: "host", Port: port, Password: "secret", InsecureIgnoreHostKey: true}); err == nil {
 			t.Fatalf("New accepted port %d", port)
 		}
 	}
@@ -830,31 +830,31 @@ func TestSFTPPureHelperEdges(t *testing.T) {
 	closeErr := errors.New("close")
 	writeErr := errors.New("write")
 	d := &driver{client: &fakeSFTPClient{openReader: &sftpTrackedReader{Reader: bytes.NewReader([]byte("data")), closeErr: closeErr}}}
-	if _, err := d.Get("file"); !errors.Is(err, closeErr) {
+	if _, err := d.Get(context.Background(), "file"); !errors.Is(err, closeErr) {
 		t.Fatalf("Get close error = %v", err)
 	}
 	d = &driver{client: &fakeSFTPClient{openFile: &fakeWriteCloser{zeroWrite: true}}}
-	if err := d.Put("file", []byte("data")); !errors.Is(err, io.ErrShortWrite) {
+	if err := d.Put(context.Background(), "file", []byte("data")); !errors.Is(err, io.ErrShortWrite) {
 		t.Fatalf("Put short write error = %v", err)
 	}
 	d = &driver{client: &fakeSFTPClient{mkdirErr: os.ErrPermission}}
-	if err := d.MakeDir("dir"); !errors.Is(err, storagecore.ErrForbidden) {
+	if err := d.MakeDir(context.Background(), "dir"); !errors.Is(err, storagecore.ErrForbidden) {
 		t.Fatalf("MakeDir error = %v", err)
 	}
 	d = &driver{client: &fakeSFTPClient{openFileErr: os.ErrPermission}}
-	if err := d.Put("file", []byte("data")); !errors.Is(err, storagecore.ErrForbidden) {
+	if err := d.Put(context.Background(), "file", []byte("data")); !errors.Is(err, storagecore.ErrForbidden) {
 		t.Fatalf("Put open error = %v", err)
 	}
 	d = &driver{client: &fakeSFTPClient{openFile: &fakeWriteCloser{closeErr: closeErr}}}
-	if err := d.Put("file", []byte("data")); !errors.Is(err, closeErr) {
+	if err := d.Put(context.Background(), "file", []byte("data")); !errors.Is(err, closeErr) {
 		t.Fatalf("Put close error = %v", err)
 	}
 	d = &driver{client: &fakeSFTPClient{openFile: &fakeWriteCloser{writeErr: writeErr}, removeErr: os.ErrNotExist}}
-	if err := d.Put("file", []byte("data")); !errors.Is(err, writeErr) {
+	if err := d.Put(context.Background(), "file", []byte("data")); !errors.Is(err, writeErr) {
 		t.Fatalf("Put cleanup not-found error = %v", err)
 	}
 	d = &driver{client: &fakeSFTPClient{statInfo: fakeFileInfo{name: "file"}, mkdirErr: os.ErrPermission}}
-	if err := d.Move("file", "nested/moved"); !errors.Is(err, storagecore.ErrForbidden) {
+	if err := d.Move(context.Background(), "file", "nested/moved"); !errors.Is(err, storagecore.ErrForbidden) {
 		t.Fatalf("Move mkdir error = %v", err)
 	}
 
@@ -880,11 +880,11 @@ func TestSFTPMidIterationCancellation(t *testing.T) {
 		readDir:  []os.FileInfo{fakeFileInfo{name: "a"}, fakeFileInfo{name: "b"}},
 	}
 	d := &driver{client: client}
-	if _, err := d.ListContext(&sftpStepContext{Context: context.Background(), cancelAt: 2}, ""); !errors.Is(err, context.Canceled) {
-		t.Fatalf("ListContext cancellation = %v", err)
+	if _, err := d.List(&sftpStepContext{Context: context.Background(), cancelAt: 2}, ""); !errors.Is(err, context.Canceled) {
+		t.Fatalf("List cancellation = %v", err)
 	}
-	if err := d.WalkContext(&sftpStepContext{Context: context.Background(), cancelAt: 3}, "dir", func(storagecore.Entry) error { return nil }); !errors.Is(err, context.Canceled) {
-		t.Fatalf("WalkContext cancellation = %v", err)
+	if err := d.Walk(&sftpStepContext{Context: context.Background(), cancelAt: 3}, "dir", func(storagecore.Entry) error { return nil }); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Walk cancellation = %v", err)
 	}
 }
 
@@ -921,7 +921,7 @@ func TestSFTPPutCanceledBeforeFirstWrite(t *testing.T) {
 	defer cancel()
 	client := &fakeSFTPClient{openFileHook: cancel, openFile: &fakeWriteCloser{}}
 	disk := &driver{client: client}
-	if err := disk.PutContext(ctx, "destination", []byte("payload")); !errors.Is(err, context.Canceled) {
+	if err := disk.Put(ctx, "destination", []byte("payload")); !errors.Is(err, context.Canceled) {
 		t.Fatalf("put = %v", err)
 	}
 	if client.openFile.buf.Len() != 0 || client.renameNew != "" || len(client.removePaths) != 1 || client.removePaths[0] != client.openFilePath {
@@ -967,7 +967,7 @@ func TestSFTPCopyStreamsAndStages(t *testing.T) {
 				client.openFile.afterWrite = cancel
 			}
 			disk := &driver{client: client, prefix: "pre"}
-			if err := disk.CopyContext(ctx, "source", "dir/destination"); !errors.Is(err, test.err) {
+			if err := disk.Copy(ctx, "source", "dir/destination"); !errors.Is(err, test.err) {
 				t.Fatalf("copy = %v, want %v", err, test.err)
 			}
 			if reader.closes != 1 {
@@ -1030,10 +1030,10 @@ func TestSFTPDirectoryReadsRejectAliases(t *testing.T) {
 			fakeFileInfo{name: "report "},
 		},
 	}}
-	if _, err := disk.List(""); !errors.Is(err, storagecore.ErrUnsupported) {
+	if _, err := disk.List(context.Background(), ""); !errors.Is(err, storagecore.ErrUnsupported) {
 		t.Fatalf("List = %v", err)
 	}
-	if err := disk.Walk("", func(entry storagecore.Entry) error { return nil }); !errors.Is(err, storagecore.ErrUnsupported) {
+	if err := disk.Walk(context.Background(), "", func(entry storagecore.Entry) error { return nil }); !errors.Is(err, storagecore.ErrUnsupported) {
 		t.Fatalf("Walk = %v", err)
 	}
 }

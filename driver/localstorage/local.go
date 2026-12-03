@@ -97,13 +97,13 @@ func (d *driver) Close() error { return nil }
 //
 // Example: local storage
 //
-//	fs, _ := localstorage.New(localstorage.Config{
+//	fs, _ := localstorage.New(context.Background(), localstorage.Config{
 //		Root:   "/tmp/storage-local",
 //		Prefix: "sandbox",
 //	})
 //	_ = fs
-func New(cfg Config) (storagecore.Storage, error) {
-	return newFromDiskConfig(context.Background(), cfg.ResolvedConfig())
+func New(ctx context.Context, cfg Config) (storagecore.Storage, error) {
+	return newFromDiskConfig(ctx, cfg.ResolvedConfig())
 }
 
 // newFromDiskConfig validates the namespace before filesystem access so every
@@ -142,13 +142,8 @@ func newFromDiskConfig(ctx context.Context, cfg storagecore.ResolvedConfig) (sto
 	return &driver{root: root, prefix: cleanPrefix, bufferedWrites: cfg.LocalBufferedWrites}, nil
 }
 
-// Get reads one traversal-confined local file without caller cancellation.
-func (d *driver) Get(p string) ([]byte, error) {
-	return d.GetContext(context.Background(), p)
-}
-
-// GetContext reads through os.Root so symlink swaps cannot escape the configured root.
-func (d *driver) GetContext(ctx context.Context, p string) ([]byte, error) {
+// Get reads through os.Root so symlink swaps cannot escape the configured root.
+func (d *driver) Get(ctx context.Context, p string) ([]byte, error) {
 	ctx = normalizeContext(ctx)
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -181,13 +176,8 @@ func (d *driver) GetContext(ctx context.Context, p string) ([]byte, error) {
 	return data.Bytes(), nil
 }
 
-// Put atomically stores one local file without caller cancellation.
-func (d *driver) Put(p string, contents []byte) error {
-	return d.PutContext(context.Background(), p, contents)
-}
-
-// PutContext atomically replaces a file after syncing its complete contents.
-func (d *driver) PutContext(ctx context.Context, p string, contents []byte) error {
+// Put atomically replaces a file after syncing its complete contents.
+func (d *driver) Put(ctx context.Context, p string, contents []byte) error {
 	ctx = normalizeContext(ctx)
 	if err := ctx.Err(); err != nil {
 		return err
@@ -210,13 +200,8 @@ func (d *driver) PutContext(ctx context.Context, p string, contents []byte) erro
 	})
 }
 
-// MakeDir creates a traversal-confined directory without caller cancellation.
-func (d *driver) MakeDir(p string) error {
-	return d.MakeDirContext(context.Background(), p)
-}
-
-// MakeDirContext creates only paths that remain beneath the configured root.
-func (d *driver) MakeDirContext(ctx context.Context, p string) error {
+// MakeDir creates only paths that remain beneath the configured root.
+func (d *driver) MakeDir(ctx context.Context, p string) error {
 	ctx = normalizeContext(ctx)
 	if err := ctx.Err(); err != nil {
 		return err
@@ -243,13 +228,8 @@ func (d *driver) MakeDirContext(ctx context.Context, p string) error {
 	return nil
 }
 
-// Delete removes one local file or empty directory without caller cancellation.
-func (d *driver) Delete(p string) error {
-	return d.DeleteContext(context.Background(), p)
-}
-
-// DeleteContext removes one file or empty directory without following an escaping symlink.
-func (d *driver) DeleteContext(ctx context.Context, p string) error {
+// Delete removes one file or empty directory without following an escaping symlink.
+func (d *driver) Delete(ctx context.Context, p string) error {
 	ctx = normalizeContext(ctx)
 	if err := ctx.Err(); err != nil {
 		return err
@@ -269,13 +249,8 @@ func (d *driver) DeleteContext(ctx context.Context, p string) error {
 	return nil
 }
 
-// Stat inspects one logical local path without caller cancellation.
-func (d *driver) Stat(p string) (storagecore.Entry, error) {
-	return d.StatContext(context.Background(), p)
-}
-
-// StatContext reports paths relative to the configured logical namespace.
-func (d *driver) StatContext(ctx context.Context, p string) (storagecore.Entry, error) {
+// Stat reports paths relative to the configured logical namespace.
+func (d *driver) Stat(ctx context.Context, p string) (storagecore.Entry, error) {
 	ctx = normalizeContext(ctx)
 	if err := ctx.Err(); err != nil {
 		return storagecore.Entry{}, err
@@ -304,13 +279,8 @@ func (d *driver) StatContext(ctx context.Context, p string) (storagecore.Entry, 
 	return storagecore.Entry{Path: logicalPath, Size: size, IsDir: info.IsDir()}, nil
 }
 
-// Exists reports local file presence without treating directories as objects.
-func (d *driver) Exists(p string) (bool, error) {
-	return d.ExistsContext(context.Background(), p)
-}
-
-// ExistsContext reports only files because directory presence is exposed through Stat.
-func (d *driver) ExistsContext(ctx context.Context, p string) (bool, error) {
+// Exists reports only files because directory presence is exposed through Stat.
+func (d *driver) Exists(ctx context.Context, p string) (bool, error) {
 	ctx = normalizeContext(ctx)
 	if err := ctx.Err(); err != nil {
 		return false, err
@@ -334,18 +304,8 @@ func (d *driver) ExistsContext(ctx context.Context, p string) (bool, error) {
 	return !info.IsDir(), nil
 }
 
-// List returns sorted immediate local children without caller cancellation.
-func (d *driver) List(p string) ([]storagecore.Entry, error) {
-	return d.ListContext(context.Background(), p)
-}
-
-// ListPage paginates sorted immediate local children without caller cancellation.
-func (d *driver) ListPage(p string, offset, limit int) (storagecore.ListPageResult, error) {
-	return d.ListPageContext(context.Background(), p, offset, limit)
-}
-
-// ListContext returns immediate children in deterministic path order.
-func (d *driver) ListContext(ctx context.Context, p string) ([]storagecore.Entry, error) {
+// List returns immediate children in deterministic path order.
+func (d *driver) List(ctx context.Context, p string) ([]storagecore.Entry, error) {
 	ctx = normalizeContext(ctx)
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -404,22 +364,17 @@ func (d *driver) ListContext(ctx context.Context, p string) ([]storagecore.Entry
 	return result, nil
 }
 
-// ListPageContext paginates the same deterministic snapshot returned by ListContext.
-func (d *driver) ListPageContext(ctx context.Context, p string, offset, limit int) (storagecore.ListPageResult, error) {
-	entries, err := d.ListContext(ctx, p)
+// ListPage paginates the same deterministic snapshot returned by ListContext.
+func (d *driver) ListPage(ctx context.Context, p string, offset, limit int) (storagecore.ListPageResult, error) {
+	entries, err := d.List(ctx, p)
 	if err != nil {
 		return storagecore.ListPageResult{}, err
 	}
 	return storagecore.PaginateEntries(entries, offset, limit), nil
 }
 
-// Walk traverses a confined local subtree without caller cancellation.
-func (d *driver) Walk(p string, fn func(storagecore.Entry) error) error {
-	return d.WalkContext(context.Background(), p, fn)
-}
-
-// WalkContext traverses depth-first in lexical sibling order through os.Root.
-func (d *driver) WalkContext(ctx context.Context, p string, fn func(storagecore.Entry) error) error {
+// Walk traverses depth-first in lexical sibling order through os.Root.
+func (d *driver) Walk(ctx context.Context, p string, fn func(storagecore.Entry) error) error {
 	ctx = normalizeContext(ctx)
 	if err := ctx.Err(); err != nil {
 		return err
@@ -476,13 +431,8 @@ func (d *driver) WalkContext(ctx context.Context, p string, fn func(storagecore.
 	})
 }
 
-// Copy atomically duplicates one local file without caller cancellation.
-func (d *driver) Copy(src, dst string) error {
-	return d.CopyContext(context.Background(), src, dst)
-}
-
-// CopyContext installs a fully written destination atomically so failures preserve prior data.
-func (d *driver) CopyContext(ctx context.Context, src, dst string) error {
+// Copy installs a fully written destination atomically so failures preserve prior data.
+func (d *driver) Copy(ctx context.Context, src, dst string) error {
 	ctx = normalizeContext(ctx)
 	if err := ctx.Err(); err != nil {
 		return err
@@ -527,13 +477,8 @@ func (d *driver) CopyContext(ctx context.Context, src, dst string) error {
 	return wrapLocalError(closeErr)
 }
 
-// Move renames a confined local path without caller cancellation.
-func (d *driver) Move(src, dst string) error {
-	return d.MoveContext(context.Background(), src, dst)
-}
-
-// MoveContext uses rooted atomic replacement so each platform retains os.Root's guarantees.
-func (d *driver) MoveContext(ctx context.Context, src, dst string) error {
+// Move uses rooted atomic replacement so each platform retains os.Root's guarantees.
+func (d *driver) Move(ctx context.Context, src, dst string) error {
 	ctx = normalizeContext(ctx)
 	if err := ctx.Err(); err != nil {
 		return err
@@ -569,13 +514,8 @@ func (d *driver) MoveContext(ctx context.Context, src, dst string) error {
 	return nil
 }
 
-// URL reports local public-link generation as unsupported.
-func (d *driver) URL(p string) (string, error) {
-	return d.URLContext(context.Background(), p)
-}
-
-// URLContext rejects URL generation after honoring caller cancellation.
-func (d *driver) URLContext(ctx context.Context, _ string) (string, error) {
+// URL rejects URL generation after honoring caller cancellation.
+func (d *driver) URL(ctx context.Context, _ string) (string, error) {
 	ctx = normalizeContext(ctx)
 	if err := ctx.Err(); err != nil {
 		return "", err

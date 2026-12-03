@@ -4,6 +4,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"github.com/goforj/storage"
 	"github.com/goforj/storage/driver/localstorage"
@@ -14,12 +15,12 @@ func main() {
 	// Get reads the object at path.
 
 	// Example: read an object
-	disk, _ := storage.Build(localstorage.Config{
+	disk, _ := storage.Build(context.Background(), localstorage.Config{
 		Root: "/tmp/storage-get",
 	})
-	_ = disk.Put("docs/readme.txt", []byte("hello"))
+	_ = disk.Put(context.Background(), "docs/readme.txt", []byte("hello"))
 
-	data, _ := disk.Get("docs/readme.txt")
+	data, _ := disk.Get(context.Background(), "docs/readme.txt")
 	fmt.Println(string(data))
 	// Output: hello
 }

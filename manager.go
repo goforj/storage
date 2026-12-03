@@ -13,7 +13,7 @@ import (
 //
 // Example: keep a manager for later disk lookups
 //
-//	mgr, _ := storage.New(storage.Config{
+//	mgr, _ := storage.New(context.Background(), storage.Config{
 //		Default: "local",
 //		Disks: map[storage.DiskName]storage.DriverConfig{
 //			"local": localstorage.Config{Root: "/tmp/storage-manager"},
@@ -33,7 +33,7 @@ type Manager struct {
 //
 // Example: build a manager with named disks
 //
-//	mgr, _ := storage.New(storage.Config{
+//	mgr, _ := storage.New(context.Background(), storage.Config{
 //		Default: "local",
 //		Disks: map[storage.DiskName]storage.DriverConfig{
 //			"local":  localstorage.Config{Root: "/tmp/storage-local"},
@@ -41,7 +41,11 @@ type Manager struct {
 //		},
 //	})
 //	_ = mgr
-func New(cfg Config) (*Manager, error) {
+func New(ctx context.Context, cfg Config) (*Manager, error) {
+	ctx = normalizeContext(ctx)
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if cfg.Default == "" {
 		return nil, fmt.Errorf("storage: default disk is required")
 	}
@@ -81,7 +85,7 @@ func New(cfg Config) (*Manager, error) {
 
 	disks := make(map[DiskName]Storage, len(cfg.Disks))
 	for _, plan := range plans {
-		d, err := plan.factory(context.Background(), plan.config)
+		d, err := plan.factory(ctx, plan.config)
 		if err != nil {
 			initErr := fmt.Errorf("storage: initialize disk %q: %w", plan.name, err)
 			return nil, joinManagerCleanup(initErr, closeDisks(disks, namesBefore(names, plan.name)))
@@ -105,7 +109,7 @@ func New(cfg Config) (*Manager, error) {
 //
 // Example: close a manager after use
 //
-//	manager, err := storage.New(storage.Config{
+//	manager, err := storage.New(context.Background(), storage.Config{
 //		Default: "scratch",
 //		Disks: map[storage.DiskName]storage.DriverConfig{
 //			"scratch": memorystorage.Config{},
@@ -163,7 +167,7 @@ func joinManagerCleanup(initErr, cleanupErr error) error {
 //
 // Example: get the default disk
 //
-//	mgr, _ := storage.New(storage.Config{
+//	mgr, _ := storage.New(context.Background(), storage.Config{
 //		Default: "local",
 //		Disks: map[storage.DiskName]storage.DriverConfig{
 //			"local": localstorage.Config{Root: "/tmp/storage-default"},
@@ -186,7 +190,7 @@ func (m *Manager) Default() Storage {
 //
 // Example: get a named disk
 //
-//	mgr, _ := storage.New(storage.Config{
+//	mgr, _ := storage.New(context.Background(), storage.Config{
 //		Default: "local",
 //		Disks: map[storage.DiskName]storage.DriverConfig{
 //			"local":   localstorage.Config{Root: "/tmp/storage-default"},

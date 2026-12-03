@@ -82,12 +82,12 @@ func (d *driver) Close() error { return nil }
 //
 // Example: dropbox storage
 //
-//	fs, _ := dropboxstorage.New(dropboxstorage.Config{
+//	fs, _ := dropboxstorage.New(context.Background(), dropboxstorage.Config{
 //		Token: "token",
 //	})
 //	_ = fs
-func New(cfg Config) (storagecore.Storage, error) {
-	return newFromDiskConfig(context.Background(), cfg.ResolvedConfig())
+func New(ctx context.Context, cfg Config) (storagecore.Storage, error) {
+	return newFromDiskConfig(ctx, cfg.ResolvedConfig())
 }
 
 // newFromDiskConfig validates the logical namespace before constructing the Dropbox SDK client.
@@ -110,13 +110,8 @@ func newFromDiskConfig(ctx context.Context, cfg storagecore.ResolvedConfig) (sto
 	return &driver{client: dbx, prefix: prefix}, nil
 }
 
-// Get downloads one Dropbox file without caller cancellation.
-func (d *driver) Get(p string) ([]byte, error) {
-	return d.GetContext(context.Background(), p)
-}
-
-// GetContext reads a file while observing cancellation and always closes the download body.
-func (d *driver) GetContext(ctx context.Context, p string) ([]byte, error) {
+// Get reads a file while observing cancellation and always closes the download body.
+func (d *driver) Get(ctx context.Context, p string) ([]byte, error) {
 	ctx = normalizeContext(ctx)
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -160,18 +155,8 @@ func (d *driver) GetContext(ctx context.Context, p string) ([]byte, error) {
 	return data.Bytes(), nil
 }
 
-// Put replaces one Dropbox file without caller cancellation.
-func (d *driver) Put(p string, contents []byte) error {
-	return d.PutContext(context.Background(), p, contents)
-}
-
-// MakeDir creates a Dropbox folder chain without caller cancellation.
-func (d *driver) MakeDir(p string) error {
-	return d.MakeDirContext(context.Background(), p)
-}
-
-// PutContext replaces a file after recursively ensuring its parent folders exist.
-func (d *driver) PutContext(ctx context.Context, p string, contents []byte) error {
+// Put replaces a file after recursively ensuring its parent folders exist.
+func (d *driver) Put(ctx context.Context, p string, contents []byte) error {
 	ctx = normalizeContext(ctx)
 	if err := ctx.Err(); err != nil {
 		return err
@@ -202,8 +187,8 @@ func (d *driver) PutContext(ctx context.Context, p string, contents []byte) erro
 	return ctx.Err()
 }
 
-// MakeDirContext recursively creates a directory and treats the logical root as already present.
-func (d *driver) MakeDirContext(ctx context.Context, p string) error {
+// MakeDir recursively creates a directory and treats the logical root as already present.
+func (d *driver) MakeDir(ctx context.Context, p string) error {
 	ctx = normalizeContext(ctx)
 	if err := ctx.Err(); err != nil {
 		return err
@@ -222,13 +207,8 @@ func (d *driver) MakeDirContext(ctx context.Context, p string) error {
 	return d.ensureDirectory(ctx, full)
 }
 
-// Delete removes one Dropbox file without caller cancellation.
-func (d *driver) Delete(p string) error {
-	return d.DeleteContext(context.Background(), p)
-}
-
-// DeleteContext removes files and rejects folders because Dropbox exposes only recursive deletion.
-func (d *driver) DeleteContext(ctx context.Context, p string) error {
+// Delete removes files and rejects folders because Dropbox exposes only recursive deletion.
+func (d *driver) Delete(ctx context.Context, p string) error {
 	ctx = normalizeContext(ctx)
 	if err := ctx.Err(); err != nil {
 		return err
@@ -267,13 +247,8 @@ func (d *driver) DeleteContext(ctx context.Context, p string) error {
 	return ctx.Err()
 }
 
-// Stat inspects one Dropbox path without caller cancellation.
-func (d *driver) Stat(p string) (storagecore.Entry, error) {
-	return d.StatContext(context.Background(), p)
-}
-
-// StatContext reports a display-cased path relative to the configured logical namespace.
-func (d *driver) StatContext(ctx context.Context, p string) (storagecore.Entry, error) {
+// Stat reports a display-cased path relative to the configured logical namespace.
+func (d *driver) Stat(ctx context.Context, p string) (storagecore.Entry, error) {
 	ctx = normalizeContext(ctx)
 	if err := ctx.Err(); err != nil {
 		return storagecore.Entry{}, err
@@ -309,13 +284,8 @@ func (d *driver) StatContext(ctx context.Context, p string) (storagecore.Entry, 
 	}
 }
 
-// Exists reports Dropbox file presence without treating folders as objects.
-func (d *driver) Exists(p string) (bool, error) {
-	return d.ExistsContext(context.Background(), p)
-}
-
-// ExistsContext reports only files because directory presence is exposed through Stat.
-func (d *driver) ExistsContext(ctx context.Context, p string) (bool, error) {
+// Exists reports only files because directory presence is exposed through Stat.
+func (d *driver) Exists(ctx context.Context, p string) (bool, error) {
 	ctx = normalizeContext(ctx)
 	if err := ctx.Err(); err != nil {
 		return false, err
@@ -348,18 +318,8 @@ func (d *driver) ExistsContext(ctx context.Context, p string) (bool, error) {
 	return isFile, nil
 }
 
-// List returns sorted immediate Dropbox children without caller cancellation.
-func (d *driver) List(p string) ([]storagecore.Entry, error) {
-	return d.ListContext(context.Background(), p)
-}
-
-// ListPage paginates sorted immediate Dropbox children without caller cancellation.
-func (d *driver) ListPage(p string, offset, limit int) (storagecore.ListPageResult, error) {
-	return d.ListPageContext(context.Background(), p, offset, limit)
-}
-
-// ListContext returns immediate Dropbox children in deterministic display-path order.
-func (d *driver) ListContext(ctx context.Context, p string) ([]storagecore.Entry, error) {
+// List returns immediate Dropbox children in deterministic display-path order.
+func (d *driver) List(ctx context.Context, p string) ([]storagecore.Entry, error) {
 	ctx = normalizeContext(ctx)
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -389,9 +349,9 @@ func (d *driver) ListContext(ctx context.Context, p string) ([]storagecore.Entry
 	return entries, nil
 }
 
-// ListPageContext paginates the driver's deterministic logical listing.
-func (d *driver) ListPageContext(ctx context.Context, p string, offset, limit int) (storagecore.ListPageResult, error) {
-	entries, err := d.ListContext(ctx, p)
+// ListPage paginates the driver's deterministic logical listing.
+func (d *driver) ListPage(ctx context.Context, p string, offset, limit int) (storagecore.ListPageResult, error) {
+	entries, err := d.List(ctx, p)
 	if err != nil {
 		return storagecore.ListPageResult{}, err
 	}
@@ -449,13 +409,8 @@ func (d *driver) listContinue(ctx context.Context, arg *files.ListFolderContinue
 	}
 }
 
-// Walk traverses Dropbox metadata without caller cancellation.
-func (d *driver) Walk(p string, fn func(storagecore.Entry) error) error {
-	return d.WalkContext(context.Background(), p, fn)
-}
-
-// WalkContext traverses Dropbox metadata in deterministic display-path order.
-func (d *driver) WalkContext(ctx context.Context, p string, fn func(storagecore.Entry) error) error {
+// Walk traverses Dropbox metadata in deterministic display-path order.
+func (d *driver) Walk(ctx context.Context, p string, fn func(storagecore.Entry) error) error {
 	ctx = normalizeContext(ctx)
 	if err := ctx.Err(); err != nil {
 		return err
@@ -472,7 +427,7 @@ func (d *driver) WalkContext(ctx context.Context, p string, fn func(storagecore.
 		return err
 	}
 	if normalized != "" {
-		entry, err := d.StatContext(ctx, p)
+		entry, err := d.Stat(ctx, p)
 		if err != nil {
 			return err
 		}
@@ -491,13 +446,8 @@ func (d *driver) WalkContext(ctx context.Context, p string, fn func(storagecore.
 	return nil
 }
 
-// Copy duplicates one Dropbox file without caller cancellation.
-func (d *driver) Copy(src, dst string) error {
-	return d.CopyContext(context.Background(), src, dst)
-}
-
-// CopyContext validates the source and treats identical normalized paths as a no-op.
-func (d *driver) CopyContext(ctx context.Context, src, dst string) error {
+// Copy validates the source and treats identical normalized paths as a no-op.
+func (d *driver) Copy(ctx context.Context, src, dst string) error {
 	ctx = normalizeContext(ctx)
 	if err := ctx.Err(); err != nil {
 		return err
@@ -513,23 +463,18 @@ func (d *driver) CopyContext(ctx context.Context, src, dst string) error {
 	if normalizedSrc == "" || normalizedDst == "" {
 		return fmt.Errorf("%w: copy requires non-root paths", storagecore.ErrForbidden)
 	}
-	data, err := d.GetContext(ctx, src)
+	data, err := d.Get(ctx, src)
 	if err != nil {
 		return err
 	}
 	if normalizedSrc == normalizedDst {
 		return nil
 	}
-	return d.PutContext(ctx, dst, data)
+	return d.Put(ctx, dst, data)
 }
 
-// Move relocates one Dropbox path without caller cancellation.
-func (d *driver) Move(src, dst string) error {
-	return d.MoveContext(context.Background(), src, dst)
-}
-
-// MoveContext creates destination parents before moving a non-root Dropbox path.
-func (d *driver) MoveContext(ctx context.Context, src, dst string) error {
+// Move creates destination parents before moving a non-root Dropbox path.
+func (d *driver) Move(ctx context.Context, src, dst string) error {
 	ctx = normalizeContext(ctx)
 	if err := ctx.Err(); err != nil {
 		return err
@@ -545,7 +490,7 @@ func (d *driver) MoveContext(ctx context.Context, src, dst string) error {
 	if normalizedSrc == "" || normalizedDst == "" {
 		return fmt.Errorf("%w: move requires non-root paths", storagecore.ErrForbidden)
 	}
-	if _, err := d.StatContext(ctx, src); err != nil {
+	if _, err := d.Stat(ctx, src); err != nil {
 		return err
 	}
 	if normalizedSrc == normalizedDst {
@@ -575,13 +520,8 @@ func (d *driver) MoveContext(ctx context.Context, src, dst string) error {
 	return ctx.Err()
 }
 
-// URL requests a temporary Dropbox link without caller cancellation.
-func (d *driver) URL(p string) (string, error) {
-	return d.URLContext(context.Background(), p)
-}
-
-// URLContext returns Dropbox's temporary link for a file.
-func (d *driver) URLContext(ctx context.Context, p string) (string, error) {
+// URL returns Dropbox's temporary link for a file.
+func (d *driver) URL(ctx context.Context, p string) (string, error) {
 	ctx = normalizeContext(ctx)
 	if err := ctx.Err(); err != nil {
 		return "", err

@@ -103,7 +103,7 @@ var (
 //
 // Example: rclone storage
 //
-//	fs, _ := rclonestorage.New(rclonestorage.Config{
+//	fs, _ := rclonestorage.New(context.Background(), rclonestorage.Config{
 //		Remote: "local:",
 //		Prefix: "sandbox",
 //	})
@@ -111,7 +111,7 @@ var (
 //
 // Example: rclone storage with inline config
 //
-//	fs, _ := rclonestorage.New(rclonestorage.Config{
+//	fs, _ := rclonestorage.New(context.Background(), rclonestorage.Config{
 //		Remote: "localdisk:/tmp/storage",
 //		RcloneConfigData: `
 //
@@ -121,8 +121,8 @@ var (
 //
 //	})
 //	_ = fs
-func New(cfg Config) (storagecore.Storage, error) {
-	return newFromDiskConfig(context.Background(), cfg.ResolvedConfig())
+func New(ctx context.Context, cfg Config) (storagecore.Storage, error) {
+	return newFromDiskConfig(ctx, cfg.ResolvedConfig())
 }
 
 // newFromDiskConfig serializes process-global rclone initialization before creating the remote filesystem.
@@ -157,13 +157,8 @@ func newFromDiskConfig(ctx context.Context, cfg storagecore.ResolvedConfig) (sto
 	}, nil
 }
 
-// Get retrieves an object using a background context.
-func (d *driver) Get(p string) ([]byte, error) {
-	return d.GetContext(context.Background(), p)
-}
-
-// GetContext reads one rclone object and preserves both transfer and close failures.
-func (d *driver) GetContext(ctx context.Context, p string) ([]byte, error) {
+// Get reads one rclone object and preserves both transfer and close failures.
+func (d *driver) Get(ctx context.Context, p string) ([]byte, error) {
 	ctx = normalizeContext(ctx)
 	if err := d.closedError(); err != nil {
 		return nil, err
@@ -198,18 +193,8 @@ func (d *driver) GetContext(ctx context.Context, p string) ([]byte, error) {
 	return data.Bytes(), nil
 }
 
-// Put stores an object using a background context.
-func (d *driver) Put(p string, contents []byte) error {
-	return d.PutContext(context.Background(), p, contents)
-}
-
-// MakeDir creates a directory using a background context.
-func (d *driver) MakeDir(p string) error {
-	return d.MakeDirContext(context.Background(), p)
-}
-
-// PutContext creates the destination parent and uploads an object with current modification time.
-func (d *driver) PutContext(ctx context.Context, p string, contents []byte) error {
+// Put creates the destination parent and uploads an object with current modification time.
+func (d *driver) Put(ctx context.Context, p string, contents []byte) error {
 	ctx = normalizeContext(ctx)
 	if err := d.closedError(); err != nil {
 		return err
@@ -244,8 +229,8 @@ func (d *driver) makeObjectParent(ctx context.Context, remote string) error {
 	return nil
 }
 
-// MakeDirContext delegates recursive directory creation and treats the logical root as existing.
-func (d *driver) MakeDirContext(ctx context.Context, p string) error {
+// MakeDir delegates recursive directory creation and treats the logical root as existing.
+func (d *driver) MakeDir(ctx context.Context, p string) error {
 	ctx = normalizeContext(ctx)
 	if err := d.closedError(); err != nil {
 		return err
@@ -266,13 +251,8 @@ func (d *driver) MakeDirContext(ctx context.Context, p string) error {
 	return nil
 }
 
-// Delete removes one object or empty directory using a background context.
-func (d *driver) Delete(p string) error {
-	return d.DeleteContext(context.Background(), p)
-}
-
-// DeleteContext stats the path before selecting rclone object or empty-directory removal.
-func (d *driver) DeleteContext(ctx context.Context, p string) error {
+// Delete stats the path before selecting rclone object or empty-directory removal.
+func (d *driver) Delete(ctx context.Context, p string) error {
 	ctx = normalizeContext(ctx)
 	if err := d.closedError(); err != nil {
 		return err
@@ -287,7 +267,7 @@ func (d *driver) DeleteContext(ctx context.Context, p string) error {
 	if d.stripPrefix(remote) == "" {
 		return fmt.Errorf("%w: cannot delete storage root", storagecore.ErrForbidden)
 	}
-	entry, err := d.StatContext(ctx, p)
+	entry, err := d.Stat(ctx, p)
 	if err != nil {
 		return err
 	}
@@ -307,13 +287,8 @@ func (d *driver) DeleteContext(ctx context.Context, p string) error {
 	return nil
 }
 
-// Stat inspects a logical rclone path using a background context.
-func (d *driver) Stat(p string) (storagecore.Entry, error) {
-	return d.StatContext(context.Background(), p)
-}
-
-// StatContext reconciles object lookup, directory listing, and parent entries across rclone backends.
-func (d *driver) StatContext(ctx context.Context, p string) (storagecore.Entry, error) {
+// Stat reconciles object lookup, directory listing, and parent entries across rclone backends.
+func (d *driver) Stat(ctx context.Context, p string) (storagecore.Entry, error) {
 	ctx = normalizeContext(ctx)
 	if err := d.closedError(); err != nil {
 		return storagecore.Entry{}, err
@@ -364,13 +339,8 @@ func (d *driver) StatContext(ctx context.Context, p string) (storagecore.Entry, 
 	return storagecore.Entry{}, fmt.Errorf("%w: object not found", storagecore.ErrNotFound)
 }
 
-// Exists reports object presence using a background context.
-func (d *driver) Exists(p string) (bool, error) {
-	return d.ExistsContext(context.Background(), p)
-}
-
-// ExistsContext probes concrete objects without reporting directories as files.
-func (d *driver) ExistsContext(ctx context.Context, p string) (bool, error) {
+// Exists probes concrete objects without reporting directories as files.
+func (d *driver) Exists(ctx context.Context, p string) (bool, error) {
 	ctx = normalizeContext(ctx)
 	if err := d.closedError(); err != nil {
 		return false, err
@@ -395,18 +365,8 @@ func (d *driver) ExistsContext(ctx context.Context, p string) (bool, error) {
 	return true, nil
 }
 
-// List returns immediate rclone children using a background context.
-func (d *driver) List(p string) ([]storagecore.Entry, error) {
-	return d.ListContext(context.Background(), p)
-}
-
-// ListPage paginates immediate rclone children using a background context.
-func (d *driver) ListPage(p string, offset, limit int) (storagecore.ListPageResult, error) {
-	return d.ListPageContext(context.Background(), p, offset, limit)
-}
-
-// ListContext converts rclone entries to sorted logical paths and zeroes directory sizes.
-func (d *driver) ListContext(ctx context.Context, p string) ([]storagecore.Entry, error) {
+// List converts rclone entries to sorted logical paths and zeroes directory sizes.
+func (d *driver) List(ctx context.Context, p string) ([]storagecore.Entry, error) {
 	ctx = normalizeContext(ctx)
 	if err := d.closedError(); err != nil {
 		return nil, err
@@ -458,22 +418,17 @@ func (d *driver) ListContext(ctx context.Context, p string) ([]storagecore.Entry
 	return result, nil
 }
 
-// ListPageContext paginates the deterministic snapshot returned by ListContext.
-func (d *driver) ListPageContext(ctx context.Context, p string, offset, limit int) (storagecore.ListPageResult, error) {
-	entries, err := d.ListContext(ctx, p)
+// ListPage paginates the deterministic snapshot returned by ListContext.
+func (d *driver) ListPage(ctx context.Context, p string, offset, limit int) (storagecore.ListPageResult, error) {
+	entries, err := d.List(ctx, p)
 	if err != nil {
 		return storagecore.ListPageResult{}, err
 	}
 	return storagecore.PaginateEntries(entries, offset, limit), nil
 }
 
-// Walk traverses a logical rclone subtree using a background context.
-func (d *driver) Walk(p string, fn func(storagecore.Entry) error) error {
-	return d.WalkContext(context.Background(), p, fn)
-}
-
-// WalkContext snapshots recursive rclone entries before invoking sorted user callbacks.
-func (d *driver) WalkContext(ctx context.Context, p string, fn func(storagecore.Entry) error) error {
+// Walk snapshots recursive rclone entries before invoking sorted user callbacks.
+func (d *driver) Walk(ctx context.Context, p string, fn func(storagecore.Entry) error) error {
 	ctx = normalizeContext(ctx)
 	if err := d.closedError(); err != nil {
 		return err
@@ -488,7 +443,7 @@ func (d *driver) WalkContext(ctx context.Context, p string, fn func(storagecore.
 	if err != nil {
 		return err
 	}
-	rootEntry, err := d.StatContext(ctx, p)
+	rootEntry, err := d.Stat(ctx, p)
 	if err != nil {
 		return err
 	}
@@ -538,13 +493,8 @@ func (d *driver) WalkContext(ctx context.Context, p string, fn func(storagecore.
 	return nil
 }
 
-// Copy duplicates an object using a background context.
-func (d *driver) Copy(src, dst string) error {
-	return d.CopyContext(context.Background(), src, dst)
-}
-
-// CopyContext uses Rclone's transfer engine to copy without loading the whole object into memory.
-func (d *driver) CopyContext(ctx context.Context, src, dst string) error {
+// Copy uses Rclone's transfer engine to copy without loading the whole object into memory.
+func (d *driver) Copy(ctx context.Context, src, dst string) error {
 	ctx = normalizeContext(ctx)
 	if err := d.closedError(); err != nil {
 		return err
@@ -591,13 +541,8 @@ func (d *driver) copyObject(ctx context.Context, source fs.Object, destination s
 	return wrapError(err)
 }
 
-// Move relocates an object or directory tree using a background context.
-func (d *driver) Move(src, dst string) error {
-	return d.MoveContext(context.Background(), src, dst)
-}
-
-// MoveContext delegates trees to storagecore and otherwise copies before deleting.
-func (d *driver) MoveContext(ctx context.Context, src, dst string) error {
+// Move delegates trees to storagecore and otherwise copies before deleting.
+func (d *driver) Move(ctx context.Context, src, dst string) error {
 	ctx = normalizeContext(ctx)
 	if err := d.closedError(); err != nil {
 		return err
@@ -616,7 +561,7 @@ func (d *driver) MoveContext(ctx context.Context, src, dst string) error {
 	if srcPath == "" || dstPath == "" {
 		return fmt.Errorf("%w: logical root cannot be moved", storagecore.ErrForbidden)
 	}
-	srcEntry, err := d.StatContext(ctx, src)
+	srcEntry, err := d.Stat(ctx, src)
 	if err != nil {
 		return err
 	}
@@ -624,21 +569,16 @@ func (d *driver) MoveContext(ctx context.Context, src, dst string) error {
 		return nil
 	}
 	if srcEntry.IsDir {
-		return storagecore.MoveDirContext(ctx, d, src, dst)
+		return storagecore.MoveDir(ctx, d, src, dst)
 	}
-	if err := d.CopyContext(ctx, src, dst); err != nil {
+	if err := d.Copy(ctx, src, dst); err != nil {
 		return err
 	}
-	return d.DeleteContext(ctx, src)
+	return d.Delete(ctx, src)
 }
 
-// URL requests a public object link using a background context.
-func (d *driver) URL(p string) (string, error) {
-	return d.URLContext(context.Background(), p)
-}
-
-// URLContext uses the backend's PublicLink feature and preserves unsupported distinctions.
-func (d *driver) URLContext(ctx context.Context, p string) (string, error) {
+// URL uses the backend's PublicLink feature and preserves unsupported distinctions.
+func (d *driver) URL(ctx context.Context, p string) (string, error) {
 	ctx = normalizeContext(ctx)
 	if err := d.closedError(); err != nil {
 		return "", err

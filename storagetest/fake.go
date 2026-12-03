@@ -1,6 +1,7 @@
 package storagetest
 
 import (
+	"context"
 	"testing"
 
 	"github.com/goforj/storage"
@@ -16,7 +17,7 @@ func Fake(t testing.TB) storage.Storage {
 // FakeWithPrefix returns an in-memory storage backend for tests with a fixed prefix.
 func FakeWithPrefix(t testing.TB, prefix string) storage.Storage {
 	t.Helper()
-	store, err := storage.Build(memorystorage.Config{Prefix: prefix})
+	store, err := storage.Build(context.Background(), memorystorage.Config{Prefix: prefix})
 	if err != nil {
 		t.Fatalf("storagetest.FakeWithPrefix: %v", err)
 	}
@@ -43,7 +44,7 @@ func FakeManager(t testing.TB, defaultDisk storage.DiskName, disks map[storage.D
 		driverConfigs[name] = cfg
 	}
 
-	mgr, err := storage.New(storage.Config{
+	mgr, err := storage.New(context.Background(), storage.Config{
 		Default: defaultDisk,
 		Disks:   driverConfigs,
 	})

@@ -3,6 +3,7 @@
 package rclonestorage
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -46,7 +47,7 @@ func TestRcloneStorageBuildsLocalAndS3Backends(t *testing.T) {
 		UseUnsignedPayload: true, // simplify fake server compat (no seek required)
 	})
 
-	localFS, err := New(Config{
+	localFS, err := New(context.Background(), Config{
 		Remote:           "localdisk:" + remoteRoot,
 		Prefix:           "sandbox",
 		RcloneConfigData: localConf + "\n" + s3Conf,
@@ -54,7 +55,7 @@ func TestRcloneStorageBuildsLocalAndS3Backends(t *testing.T) {
 	if err != nil {
 		t.Fatalf("New local: %v", err)
 	}
-	s3FS, err := New(Config{
+	s3FS, err := New(context.Background(), Config{
 		Remote:           "s3fake:bucket",
 		Prefix:           "sandbox",
 		RcloneConfigData: localConf + "\n" + s3Conf,
@@ -63,10 +64,10 @@ func TestRcloneStorageBuildsLocalAndS3Backends(t *testing.T) {
 		t.Fatalf("New s3: %v", err)
 	}
 
-	if err := localFS.Put("hello.txt", []byte("local")); err != nil {
+	if err := localFS.Put(context.Background(), "hello.txt", []byte("local")); err != nil {
 		t.Fatalf("local Put: %v", err)
 	}
-	if err := s3FS.Put("hello.txt", []byte("s3")); err != nil {
+	if err := s3FS.Put(context.Background(), "hello.txt", []byte("s3")); err != nil {
 		t.Fatalf("s3 Put: %v", err)
 	}
 	for _, test := range []struct {
@@ -78,22 +79,22 @@ func TestRcloneStorageBuildsLocalAndS3Backends(t *testing.T) {
 		{"S3", s3FS, "s3"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			if err := test.disk.Put("nested/copy.txt", []byte("previous contents")); err != nil {
+			if err := test.disk.Put(context.Background(), "nested/copy.txt", []byte("previous contents")); err != nil {
 				t.Fatal(err)
 			}
-			if err := test.disk.Copy("hello.txt", "nested/copy.txt"); err != nil {
+			if err := test.disk.Copy(context.Background(), "hello.txt", "nested/copy.txt"); err != nil {
 				t.Fatal(err)
 			}
-			if got, err := test.disk.Get("nested/copy.txt"); err != nil || string(got) != test.want {
+			if got, err := test.disk.Get(context.Background(), "nested/copy.txt"); err != nil || string(got) != test.want {
 				t.Fatalf("read copy = %q, %v", got, err)
 			}
-			if err := test.disk.Move("nested/copy.txt", "moved.txt"); err != nil {
+			if err := test.disk.Move(context.Background(), "nested/copy.txt", "moved.txt"); err != nil {
 				t.Fatal(err)
 			}
-			if exists, err := test.disk.Exists("nested/copy.txt"); err != nil || exists {
+			if exists, err := test.disk.Exists(context.Background(), "nested/copy.txt"); err != nil || exists {
 				t.Fatalf("move source exists = %v, %v", exists, err)
 			}
-			if got, err := test.disk.Get("moved.txt"); err != nil || string(got) != test.want {
+			if got, err := test.disk.Get(context.Background(), "moved.txt"); err != nil || string(got) != test.want {
 				t.Fatalf("read moved file = %q, %v", got, err)
 			}
 		})

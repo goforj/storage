@@ -4,6 +4,7 @@ package rclonestorage
 
 import (
 	"bytes"
+	"context"
 	"io/fs"
 	"path/filepath"
 	"strings"
@@ -15,7 +16,7 @@ func TestRcloneZstdRoundTrip(t *testing.T) {
 	resetRcloneInit(t)
 	t.Cleanup(func() { resetRcloneInit(t) })
 	root := t.TempDir()
-	store, err := New(Config{
+	store, err := New(context.Background(), Config{
 		Remote:           "compressed:",
 		RcloneConfigData: "[compressed]\ntype = compress\nremote = " + root + "\nmode = zstd\nlevel = 2\n",
 	})
@@ -28,10 +29,10 @@ func TestRcloneZstdRoundTrip(t *testing.T) {
 		}
 	})
 	payload := bytes.Repeat([]byte("GoForj storage compressed round trip.\n"), 8192)
-	if err := store.Put("sample.txt", payload); err != nil {
+	if err := store.Put(context.Background(), "sample.txt", payload); err != nil {
 		t.Fatalf("Put: %v", err)
 	}
-	got, err := store.Get("sample.txt")
+	got, err := store.Get(context.Background(), "sample.txt")
 	if err != nil {
 		t.Fatalf("Get: %v", err)
 	}

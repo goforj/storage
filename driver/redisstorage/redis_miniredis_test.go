@@ -23,88 +23,88 @@ import (
 func TestRedisPublicOperations(t *testing.T) {
 	d := newMiniRedisDriver(t, "sandbox")
 
-	if err := d.MakeDir("empty"); err != nil {
+	if err := d.MakeDir(context.Background(), "empty"); err != nil {
 		t.Fatalf("MakeDir: %v", err)
 	}
-	if err := d.Put("docs/readme.txt", []byte("hello")); err != nil {
+	if err := d.Put(context.Background(), "docs/readme.txt", []byte("hello")); err != nil {
 		t.Fatalf("Put: %v", err)
 	}
-	got, err := d.Get("docs/readme.txt")
+	got, err := d.Get(context.Background(), "docs/readme.txt")
 	if err != nil || string(got) != "hello" {
 		t.Fatalf("Get = %q, %v", got, err)
 	}
-	if _, err := d.Get(""); !errors.Is(err, storagecore.ErrForbidden) {
+	if _, err := d.Get(context.Background(), ""); !errors.Is(err, storagecore.ErrForbidden) {
 		t.Fatalf("Get root error = %v", err)
 	}
 
-	entry, err := d.Stat("docs/readme.txt")
+	entry, err := d.Stat(context.Background(), "docs/readme.txt")
 	if err != nil || entry.IsDir || entry.Size != 5 {
 		t.Fatalf("Stat file = %+v, %v", entry, err)
 	}
-	entry, err = d.Stat("docs")
+	entry, err = d.Stat(context.Background(), "docs")
 	if err != nil || !entry.IsDir {
 		t.Fatalf("Stat directory = %+v, %v", entry, err)
 	}
-	entry, err = d.Stat("")
+	entry, err = d.Stat(context.Background(), "")
 	if err != nil || !entry.IsDir || entry.Path != "" {
 		t.Fatalf("Stat root = %+v, %v", entry, err)
 	}
-	if _, err := d.Stat("missing"); !errors.Is(err, storagecore.ErrNotFound) {
+	if _, err := d.Stat(context.Background(), "missing"); !errors.Is(err, storagecore.ErrNotFound) {
 		t.Fatalf("Stat missing error = %v", err)
 	}
-	if exists, err := d.Exists("docs/readme.txt"); err != nil || !exists {
+	if exists, err := d.Exists(context.Background(), "docs/readme.txt"); err != nil || !exists {
 		t.Fatalf("Exists file = %v, %v", exists, err)
 	}
-	if exists, err := d.Exists(""); err != nil || exists {
+	if exists, err := d.Exists(context.Background(), ""); err != nil || exists {
 		t.Fatalf("Exists root = %v, %v", exists, err)
 	}
 
-	entries, err := d.List("")
+	entries, err := d.List(context.Background(), "")
 	if err != nil || len(entries) != 2 {
 		t.Fatalf("List root = %+v, %v", entries, err)
 	}
-	page, err := d.ListPage("", 0, 1)
+	page, err := d.ListPage(context.Background(), "", 0, 1)
 	if err != nil || len(page.Entries) != 1 || !page.HasMore {
 		t.Fatalf("ListPage = %+v, %v", page, err)
 	}
-	if _, err := d.List("docs/readme.txt"); !errors.Is(err, storagecore.ErrNotFound) {
+	if _, err := d.List(context.Background(), "docs/readme.txt"); !errors.Is(err, storagecore.ErrNotFound) {
 		t.Fatalf("List file error = %v", err)
 	}
-	if _, err := d.List("missing"); !errors.Is(err, storagecore.ErrNotFound) {
+	if _, err := d.List(context.Background(), "missing"); !errors.Is(err, storagecore.ErrNotFound) {
 		t.Fatalf("List missing error = %v", err)
 	}
 
 	var walked []string
-	if err := d.Walk("docs", func(entry storagecore.Entry) error {
+	if err := d.Walk(context.Background(), "docs", func(entry storagecore.Entry) error {
 		walked = append(walked, entry.Path)
 		return nil
 	}); err != nil || !slices.Equal(walked, []string{"docs/readme.txt"}) {
 		t.Fatalf("Walk = %v, %v", walked, err)
 	}
 	callbackErr := errors.New("stop")
-	if err := d.Walk("", func(storagecore.Entry) error { return callbackErr }); !errors.Is(err, callbackErr) {
+	if err := d.Walk(context.Background(), "", func(storagecore.Entry) error { return callbackErr }); !errors.Is(err, callbackErr) {
 		t.Fatalf("Walk callback error = %v", err)
 	}
-	if err := d.Walk("", nil); !errors.Is(err, storagecore.ErrForbidden) {
+	if err := d.Walk(context.Background(), "", nil); !errors.Is(err, storagecore.ErrForbidden) {
 		t.Fatalf("Walk nil callback error = %v", err)
 	}
-	if err := d.Walk("missing", func(storagecore.Entry) error { return nil }); !errors.Is(err, storagecore.ErrNotFound) {
+	if err := d.Walk(context.Background(), "missing", func(storagecore.Entry) error { return nil }); !errors.Is(err, storagecore.ErrNotFound) {
 		t.Fatalf("Walk missing error = %v", err)
 	}
 
-	if err := d.Copy("docs/readme.txt", "copies/readme.txt"); err != nil {
+	if err := d.Copy(context.Background(), "docs/readme.txt", "copies/readme.txt"); err != nil {
 		t.Fatalf("Copy: %v", err)
 	}
-	if err := d.Copy("missing", "copies/missing"); !errors.Is(err, storagecore.ErrNotFound) {
+	if err := d.Copy(context.Background(), "missing", "copies/missing"); !errors.Is(err, storagecore.ErrNotFound) {
 		t.Fatalf("Copy missing error = %v", err)
 	}
-	if err := d.Move("copies/readme.txt", "archive/readme.txt"); err != nil {
+	if err := d.Move(context.Background(), "copies/readme.txt", "archive/readme.txt"); err != nil {
 		t.Fatalf("Move file: %v", err)
 	}
-	if err := d.Move("docs", "manual"); err != nil {
+	if err := d.Move(context.Background(), "docs", "manual"); err != nil {
 		t.Fatalf("Move directory: %v", err)
 	}
-	if _, err := d.URL("manual/readme.txt"); !errors.Is(err, storagecore.ErrUnsupported) {
+	if _, err := d.URL(context.Background(), "manual/readme.txt"); !errors.Is(err, storagecore.ErrUnsupported) {
 		t.Fatalf("URL error = %v", err)
 	}
 	if modTime, err := d.ModTime(context.Background(), "manual/readme.txt"); err != nil || modTime.IsZero() {
@@ -114,13 +114,13 @@ func TestRedisPublicOperations(t *testing.T) {
 		t.Fatalf("ModTime missing error = %v", err)
 	}
 
-	if err := d.Delete("manual/readme.txt"); err != nil {
+	if err := d.Delete(context.Background(), "manual/readme.txt"); err != nil {
 		t.Fatalf("Delete file: %v", err)
 	}
-	if err := d.Delete("manual"); err != nil {
+	if err := d.Delete(context.Background(), "manual"); err != nil {
 		t.Fatalf("Delete directory: %v", err)
 	}
-	if err := d.Delete("missing"); !errors.Is(err, storagecore.ErrNotFound) {
+	if err := d.Delete(context.Background(), "missing"); !errors.Is(err, storagecore.ErrNotFound) {
 		t.Fatalf("Delete missing error = %v", err)
 	}
 }
@@ -133,18 +133,18 @@ func TestRedisBackendFailures(t *testing.T) {
 	server.Close()
 
 	calls := []func() error{
-		func() error { _, err := d.Get("file"); return err },
-		func() error { return d.Put("file", []byte("data")) },
-		func() error { return d.MakeDir("dir") },
-		func() error { return d.Delete("file") },
-		func() error { _, err := d.Stat("file"); return err },
-		func() error { _, err := d.Exists("file"); return err },
-		func() error { _, err := d.List(""); return err },
-		func() error { _, err := d.ListPage("", 0, 1); return err },
-		func() error { return d.Walk("", func(storagecore.Entry) error { return nil }) },
-		func() error { return d.Copy("file", "copy") },
-		func() error { return d.Move("file", "moved") },
-		func() error { _, err := d.URL("file"); return err },
+		func() error { _, err := d.Get(context.Background(), "file"); return err },
+		func() error { return d.Put(context.Background(), "file", []byte("data")) },
+		func() error { return d.MakeDir(context.Background(), "dir") },
+		func() error { return d.Delete(context.Background(), "file") },
+		func() error { _, err := d.Stat(context.Background(), "file"); return err },
+		func() error { _, err := d.Exists(context.Background(), "file"); return err },
+		func() error { _, err := d.List(context.Background(), ""); return err },
+		func() error { _, err := d.ListPage(context.Background(), "", 0, 1); return err },
+		func() error { return d.Walk(context.Background(), "", func(storagecore.Entry) error { return nil }) },
+		func() error { return d.Copy(context.Background(), "file", "copy") },
+		func() error { return d.Move(context.Background(), "file", "moved") },
+		func() error { _, err := d.URL(context.Background(), "file"); return err },
 		func() error { _, err := d.ModTime(context.Background(), "file"); return err },
 	}
 	for index, call := range calls {
@@ -241,10 +241,10 @@ func TestRedisInternalFailureEdges(t *testing.T) {
 func TestRedisTransactionalIndexHelpers(t *testing.T) {
 	d := newMiniRedisDriver(t, "")
 	ctx := context.Background()
-	if err := d.MakeDir("empty"); err != nil {
+	if err := d.MakeDir(ctx, "empty"); err != nil {
 		t.Fatalf("MakeDir empty: %v", err)
 	}
-	if err := d.Put("parent/file", []byte("data")); err != nil {
+	if err := d.Put(ctx, "parent/file", []byte("data")); err != nil {
 		t.Fatalf("Put nested file: %v", err)
 	}
 
@@ -321,37 +321,39 @@ func TestRedisPublicCorruptTypes(t *testing.T) {
 	}{
 		{name: "get", seed: func(ctx context.Context, d *driver) error {
 			return d.client.Set(ctx, d.objectKey("file"), "bad", 0).Err()
-		}, call: func(d *driver) error { _, err := d.Get("file"); return err }},
+		}, call: func(d *driver) error { _, err := d.Get(context.Background(), "file"); return err }},
 		{name: "put", seed: func(ctx context.Context, d *driver) error {
 			return d.client.Set(ctx, d.objectKey("file"), "bad", 0).Err()
-		}, call: func(d *driver) error { return d.Put("file", nil) }},
+		}, call: func(d *driver) error { return d.Put(context.Background(), "file", nil) }},
 		{name: "mkdir", seed: func(ctx context.Context, d *driver) error {
 			return d.client.Set(ctx, d.objectKey("dir"), "bad", 0).Err()
-		}, call: func(d *driver) error { return d.MakeDir("dir") }},
+		}, call: func(d *driver) error { return d.MakeDir(context.Background(), "dir") }},
 		{name: "delete", seed: func(ctx context.Context, d *driver) error {
 			return d.client.Set(ctx, d.objectKey("file"), "bad", 0).Err()
-		}, call: func(d *driver) error { return d.Delete("file") }},
+		}, call: func(d *driver) error { return d.Delete(context.Background(), "file") }},
 		{name: "stat", seed: func(ctx context.Context, d *driver) error {
 			return d.client.Set(ctx, d.objectKey("file"), "bad", 0).Err()
-		}, call: func(d *driver) error { _, err := d.Stat("file"); return err }},
+		}, call: func(d *driver) error { _, err := d.Stat(context.Background(), "file"); return err }},
 		{name: "exists", seed: func(ctx context.Context, d *driver) error {
 			return d.client.Set(ctx, d.objectKey("file"), "bad", 0).Err()
-		}, call: func(d *driver) error { _, err := d.Exists("file"); return err }},
+		}, call: func(d *driver) error { _, err := d.Exists(context.Background(), "file"); return err }},
 		{name: "list", seed: func(ctx context.Context, d *driver) error {
 			return d.client.Set(ctx, d.dirChildrenKey(""), "bad", 0).Err()
-		}, call: func(d *driver) error { _, err := d.List(""); return err }},
+		}, call: func(d *driver) error { _, err := d.List(context.Background(), ""); return err }},
 		{name: "walk", seed: func(ctx context.Context, d *driver) error {
 			return d.client.Set(ctx, d.dirObjectsKey(""), "bad", 0).Err()
-		}, call: func(d *driver) error { return d.Walk("", func(storagecore.Entry) error { return nil }) }},
+		}, call: func(d *driver) error {
+			return d.Walk(context.Background(), "", func(storagecore.Entry) error { return nil })
+		}},
 		{name: "copy", seed: func(ctx context.Context, d *driver) error {
 			return d.client.Set(ctx, d.objectKey("source"), "bad", 0).Err()
-		}, call: func(d *driver) error { return d.Copy("source", "copy") }},
+		}, call: func(d *driver) error { return d.Copy(context.Background(), "source", "copy") }},
 		{name: "move", seed: func(ctx context.Context, d *driver) error {
 			return d.client.Set(ctx, d.objectKey("source"), "bad", 0).Err()
-		}, call: func(d *driver) error { return d.Move("source", "moved") }},
+		}, call: func(d *driver) error { return d.Move(context.Background(), "source", "moved") }},
 		{name: "url", seed: func(ctx context.Context, d *driver) error {
 			return d.client.Set(ctx, d.objectKey("file"), "bad", 0).Err()
-		}, call: func(d *driver) error { _, err := d.URL("file"); return err }},
+		}, call: func(d *driver) error { _, err := d.URL(context.Background(), "file"); return err }},
 		{name: "modtime", seed: func(ctx context.Context, d *driver) error {
 			return d.client.Set(ctx, d.objectKey("file"), "bad", 0).Err()
 		}, call: func(d *driver) error { _, err := d.ModTime(context.Background(), "file"); return err }},
@@ -374,15 +376,15 @@ func TestRedisPublicCorruptTypes(t *testing.T) {
 func TestRedisIndexedMembersDoNotCollide(t *testing.T) {
 	d := newMiniRedisDriver(t, "")
 
-	if err := d.MakeDir("x"); err != nil {
+	if err := d.MakeDir(context.Background(), "x"); err != nil {
 		t.Fatalf("MakeDir: %v", err)
 	}
-	if err := d.Put("dirmarker:x", []byte("payload")); err != nil {
+	if err := d.Put(context.Background(), "dirmarker:x", []byte("payload")); err != nil {
 		t.Fatalf("Put adversarial object: %v", err)
 	}
 
 	var got []storagecore.Entry
-	if err := d.Walk("", func(entry storagecore.Entry) error {
+	if err := d.Walk(context.Background(), "", func(entry storagecore.Entry) error {
 		got = append(got, entry)
 		return nil
 	}); err != nil {
@@ -392,10 +394,10 @@ func TestRedisIndexedMembersDoNotCollide(t *testing.T) {
 		t.Fatalf("Walk entries = %+v", got)
 	}
 
-	if err := d.Delete("dirmarker:x"); err != nil {
+	if err := d.Delete(context.Background(), "dirmarker:x"); err != nil {
 		t.Fatalf("Delete adversarial object: %v", err)
 	}
-	entry, err := d.Stat("x")
+	entry, err := d.Stat(context.Background(), "x")
 	if err != nil || !entry.IsDir {
 		t.Fatalf("Stat directory after object delete = %+v err=%v", entry, err)
 	}
@@ -415,18 +417,18 @@ func TestRedisReservedObjectNamesCannotRemoveOtherIndexes(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if tc.victimIsDir {
-				if err := d.MakeDir(tc.victim); err != nil {
+				if err := d.MakeDir(context.Background(), tc.victim); err != nil {
 					t.Fatalf("MakeDir victim: %v", err)
 				}
-			} else if err := d.Put(tc.victim, []byte("victim")); err != nil {
+			} else if err := d.Put(context.Background(), tc.victim, []byte("victim")); err != nil {
 				t.Fatalf("Put victim: %v", err)
 			}
-			if err := d.Put(tc.adversary, []byte("adversary")); err != nil {
+			if err := d.Put(context.Background(), tc.adversary, []byte("adversary")); err != nil {
 				t.Fatalf("Put adversary: %v", err)
 			}
 			assertRedisEntryExists(t, d, tc.victim, tc.victimIsDir)
 			assertRedisEntryExists(t, d, tc.adversary, false)
-			if err := d.Delete(tc.adversary); err != nil {
+			if err := d.Delete(context.Background(), tc.adversary); err != nil {
 				t.Fatalf("Delete adversary: %v", err)
 			}
 			assertRedisEntryExists(t, d, tc.victim, tc.victimIsDir)
@@ -437,13 +439,13 @@ func TestRedisReservedObjectNamesCannotRemoveOtherIndexes(t *testing.T) {
 // TestRedisNewObjectSurvivesLegacyDirectoryMarkerRemoval verifies new typed objects are independent of old marker strings.
 func TestRedisNewObjectSurvivesLegacyDirectoryMarkerRemoval(t *testing.T) {
 	d := newMiniRedisDriver(t, "")
-	if err := d.MakeDir("x"); err != nil {
+	if err := d.MakeDir(context.Background(), "x"); err != nil {
 		t.Fatalf("MakeDir: %v", err)
 	}
-	if err := d.Put("dirmarker:x", []byte("payload")); err != nil {
+	if err := d.Put(context.Background(), "dirmarker:x", []byte("payload")); err != nil {
 		t.Fatalf("Put marker-shaped object: %v", err)
 	}
-	if err := d.Delete("x"); err != nil {
+	if err := d.Delete(context.Background(), "x"); err != nil {
 		t.Fatalf("Delete directory: %v", err)
 	}
 	assertRedisEntryExists(t, d, "dirmarker:x", false)
@@ -459,7 +461,7 @@ func TestRedisPreUpgradeReservedNamesRemainDistinct(t *testing.T) {
 		seedLegacyTypedObject(t, d, victim, "typed")
 		assertRedisEntryExists(t, d, rawName, false)
 		assertRedisEntryExists(t, d, victim, false)
-		if err := d.Delete(rawName); err != nil {
+		if err := d.Delete(context.Background(), rawName); err != nil {
 			t.Fatalf("Delete raw reserved name: %v", err)
 		}
 		assertRedisEntryExists(t, d, victim, false)
@@ -481,11 +483,11 @@ func TestRedisPreUpgradeReservedNamesRemainDistinct(t *testing.T) {
 			seedLegacyDirectory(t, d, tc.directory, tc.marker(tc.directory))
 			assertRedisEntryExists(t, d, rawName, false)
 			assertRedisEntryExists(t, d, tc.directory, true)
-			if err := d.Delete(tc.directory); err != nil {
+			if err := d.Delete(context.Background(), tc.directory); err != nil {
 				t.Fatalf("Delete colliding directory: %v", err)
 			}
 			assertRedisEntryExists(t, d, rawName, false)
-			if _, err := d.Stat(tc.directory); !errors.Is(err, storagecore.ErrNotFound) {
+			if _, err := d.Stat(context.Background(), tc.directory); !errors.Is(err, storagecore.ErrNotFound) {
 				t.Fatalf("Stat deleted directory error = %v", err)
 			}
 		})
@@ -502,20 +504,20 @@ func TestRedisReleasedClientCanRecreateDeletedDirectory(t *testing.T) {
 	if err := makeDirWithReleasedSchema(context.Background(), d, key); err != nil {
 		t.Fatalf("released MakeDir before delete: %v", err)
 	}
-	if err := d.Delete("recreated"); err != nil {
+	if err := d.Delete(context.Background(), "recreated"); err != nil {
 		t.Fatalf("Delete: %v", err)
 	}
-	if _, err := d.Stat("recreated"); !errors.Is(err, storagecore.ErrNotFound) {
+	if _, err := d.Stat(context.Background(), "recreated"); !errors.Is(err, storagecore.ErrNotFound) {
 		t.Fatalf("Stat deleted directory error = %v", err)
 	}
 	if err := makeDirWithReleasedSchema(context.Background(), d, key); err != nil {
 		t.Fatalf("released MakeDir after delete: %v", err)
 	}
-	entry, err := d.Stat("recreated")
+	entry, err := d.Stat(context.Background(), "recreated")
 	if err != nil || !entry.IsDir {
 		t.Fatalf("Stat recreated directory = %+v err=%v", entry, err)
 	}
-	entries, err := d.List("")
+	entries, err := d.List(context.Background(), "")
 	if err != nil || len(entries) != 1 || entries[0].Path != "recreated" || !entries[0].IsDir {
 		t.Fatalf("List recreated directory = %+v err=%v", entries, err)
 	}
@@ -540,7 +542,7 @@ func TestRedisFiltersPartialLegacyDelete(t *testing.T) {
 		t.Fatalf("simulate partial delete: %v", err)
 	}
 	var entries []storagecore.Entry
-	if err := d.Walk("", func(entry storagecore.Entry) error {
+	if err := d.Walk(ctx, "", func(entry storagecore.Entry) error {
 		entries = append(entries, entry)
 		return nil
 	}); err != nil {
@@ -549,10 +551,10 @@ func TestRedisFiltersPartialLegacyDelete(t *testing.T) {
 	if len(entries) != 0 {
 		t.Fatalf("Walk emitted stale entries: %+v", entries)
 	}
-	if _, err := d.Stat("ghost"); !errors.Is(err, storagecore.ErrNotFound) {
+	if _, err := d.Stat(ctx, "ghost"); !errors.Is(err, storagecore.ErrNotFound) {
 		t.Fatalf("Stat ghost parent error = %v", err)
 	}
-	if err := d.Delete("ghost"); !errors.Is(err, storagecore.ErrNotFound) {
+	if err := d.Delete(ctx, "ghost"); !errors.Is(err, storagecore.ErrNotFound) {
 		t.Fatalf("Delete ghost parent error = %v", err)
 	}
 	for _, setKey := range setKeys {
@@ -580,11 +582,11 @@ func TestRedisStaleChildObservationCannotRemoveConcurrentPut(t *testing.T) {
 	evaluated, resume := blockNextObjectSize(reader)
 	result := make(chan error, 1)
 	go func() {
-		_, err := reader.List("")
+		_, err := reader.List(ctx, "")
 		result <- err
 	}()
 	waitForObjectSizeEvaluation(t, evaluated)
-	if err := writer.Put("fresh.txt", []byte("payload")); err != nil {
+	if err := writer.Put(ctx, "fresh.txt", []byte("payload")); err != nil {
 		t.Fatalf("concurrent Put: %v", err)
 	}
 	close(resume)
@@ -594,7 +596,7 @@ func TestRedisStaleChildObservationCannotRemoveConcurrentPut(t *testing.T) {
 	if member, err := reader.client.SIsMember(ctx, childrenKey, child).Result(); err != nil || !member {
 		t.Fatalf("fresh child link retained = %v err=%v", member, err)
 	}
-	entries, err := reader.List("")
+	entries, err := reader.List(ctx, "")
 	if err != nil || len(entries) != 1 || entries[0].Path != "fresh.txt" {
 		t.Fatalf("List after concurrent Put = %+v err=%v", entries, err)
 	}
@@ -618,10 +620,10 @@ func TestRedisStaleDescendantObservationCannotRemoveConcurrentPut(t *testing.T) 
 	evaluated, resume := blockNextObjectSize(reader)
 	result := make(chan error, 1)
 	go func() {
-		result <- reader.Walk("", func(storagecore.Entry) error { return nil })
+		result <- reader.Walk(ctx, "", func(storagecore.Entry) error { return nil })
 	}()
 	waitForObjectSizeEvaluation(t, evaluated)
-	if err := writer.Put("fresh.txt", []byte("payload")); err != nil {
+	if err := writer.Put(ctx, "fresh.txt", []byte("payload")); err != nil {
 		t.Fatalf("concurrent Put: %v", err)
 	}
 	close(resume)
@@ -632,7 +634,7 @@ func TestRedisStaleDescendantObservationCannotRemoveConcurrentPut(t *testing.T) 
 		t.Fatalf("fresh descendant link retained = %v err=%v", retained, err)
 	}
 	var entries []storagecore.Entry
-	if err := reader.Walk("", func(entry storagecore.Entry) error {
+	if err := reader.Walk(ctx, "", func(entry storagecore.Entry) error {
 		entries = append(entries, entry)
 		return nil
 	}); err != nil || len(entries) != 1 || entries[0].Path != "fresh.txt" {
@@ -645,7 +647,7 @@ func TestRedisDirectoryDeleteRetriesForReleasedWriter(t *testing.T) {
 	server := miniredis.RunT(t)
 	deleter := newMiniRedisDriverForServer(t, server, "tenant")
 	writer := newMiniRedisDriverForServer(t, server, "tenant")
-	if err := deleter.MakeDir("parent"); err != nil {
+	if err := deleter.MakeDir(context.Background(), "parent"); err != nil {
 		t.Fatalf("MakeDir parent: %v", err)
 	}
 	childKey, err := deleter.key("parent/child.txt")
@@ -656,7 +658,7 @@ func TestRedisDirectoryDeleteRetriesForReleasedWriter(t *testing.T) {
 	evaluated, resume := blockObjectSizeCall(deleter, 2)
 	result := make(chan error, 1)
 	go func() {
-		result <- deleter.Delete("parent")
+		result <- deleter.Delete(context.Background(), "parent")
 	}()
 	waitForObjectSizeEvaluation(t, evaluated)
 	if err := putWithReleasedSchema(context.Background(), writer, childKey, []byte("payload")); err != nil {
@@ -666,7 +668,7 @@ func TestRedisDirectoryDeleteRetriesForReleasedWriter(t *testing.T) {
 	if err := <-result; !errors.Is(err, storagecore.ErrForbidden) {
 		t.Fatalf("Delete after concurrent child Put error = %v", err)
 	}
-	entries, err := deleter.List("parent")
+	entries, err := deleter.List(context.Background(), "parent")
 	if err != nil || len(entries) != 1 || entries[0].Path != "parent/child.txt" {
 		t.Fatalf("List preserved parent = %+v err=%v", entries, err)
 	}
@@ -685,7 +687,7 @@ func TestRedisObjectPutRetriesForReleasedWriter(t *testing.T) {
 	evaluated, resume := blockObjectSizeCall(parentWriter, 2)
 	result := make(chan error, 1)
 	go func() {
-		result <- parentWriter.Put("parent", []byte("parent"))
+		result <- parentWriter.Put(context.Background(), "parent", []byte("parent"))
 	}()
 	waitForObjectSizeEvaluation(t, evaluated)
 	if err := putWithReleasedSchema(context.Background(), childWriter, childKey, []byte("child")); err != nil {
@@ -695,10 +697,10 @@ func TestRedisObjectPutRetriesForReleasedWriter(t *testing.T) {
 	if err := <-result; !errors.Is(err, storagecore.ErrForbidden) {
 		t.Fatalf("parent Put after concurrent child error = %v", err)
 	}
-	if data, err := parentWriter.Get("parent/child.txt"); err != nil || string(data) != "child" {
+	if data, err := parentWriter.Get(context.Background(), "parent/child.txt"); err != nil || string(data) != "child" {
 		t.Fatalf("Get preserved child = %q err=%v", data, err)
 	}
-	entry, err := parentWriter.Stat("parent")
+	entry, err := parentWriter.Stat(context.Background(), "parent")
 	if err != nil || !entry.IsDir {
 		t.Fatalf("Stat implicit parent = %+v err=%v", entry, err)
 	}
@@ -722,14 +724,14 @@ func TestRedisDeleteRejectsChildLinkWithBackingObject(t *testing.T) {
 	if err := d.client.SAdd(ctx, d.dirChildrenKey(parentKey), encodeFileChild(childKey)).Err(); err != nil {
 		t.Fatalf("seed child-only link: %v", err)
 	}
-	entry, err := d.Stat("parent")
+	entry, err := d.Stat(ctx, "parent")
 	if err != nil || !entry.IsDir {
 		t.Fatalf("Stat child-only parent = %+v err=%v", entry, err)
 	}
-	if err := d.Delete("parent"); !errors.Is(err, storagecore.ErrForbidden) {
+	if err := d.Delete(ctx, "parent"); !errors.Is(err, storagecore.ErrForbidden) {
 		t.Fatalf("Delete child-only parent error = %v", err)
 	}
-	entries, err := d.List("parent")
+	entries, err := d.List(ctx, "parent")
 	if err != nil || len(entries) != 1 || entries[0].Path != "parent/child.txt" {
 		t.Fatalf("List child-only parent = %+v err=%v", entries, err)
 	}
@@ -738,7 +740,7 @@ func TestRedisDeleteRejectsChildLinkWithBackingObject(t *testing.T) {
 // TestRedisDeleteRejectsChildLinkWithDirectoryMarker keeps a visible child directory from being orphaned.
 func TestRedisDeleteRejectsChildLinkWithDirectoryMarker(t *testing.T) {
 	d := newMiniRedisDriver(t, "tenant")
-	if err := d.MakeDir("parent"); err != nil {
+	if err := d.MakeDir(context.Background(), "parent"); err != nil {
 		t.Fatalf("MakeDir parent: %v", err)
 	}
 	ctx := context.Background()
@@ -757,11 +759,11 @@ func TestRedisDeleteRejectsChildLinkWithDirectoryMarker(t *testing.T) {
 	if err := d.client.SAdd(ctx, d.versionedDirChildrenKey(parentKey), encodeDirChild(childKey)).Err(); err != nil {
 		t.Fatalf("seed child parent link: %v", err)
 	}
-	entries, err := d.List("parent")
+	entries, err := d.List(ctx, "parent")
 	if err != nil || len(entries) != 1 || entries[0].Path != "parent/child" || !entries[0].IsDir {
 		t.Fatalf("List marker-only child = %+v err=%v", entries, err)
 	}
-	if err := d.Delete("parent"); !errors.Is(err, storagecore.ErrForbidden) {
+	if err := d.Delete(ctx, "parent"); !errors.Is(err, storagecore.ErrForbidden) {
 		t.Fatalf("Delete parent with marker-only child error = %v", err)
 	}
 }
@@ -769,7 +771,7 @@ func TestRedisDeleteRejectsChildLinkWithDirectoryMarker(t *testing.T) {
 // TestRedisDeleteRejectsRecursivelyVisibleChild mirrors List visibility through a partial directory chain.
 func TestRedisDeleteRejectsRecursivelyVisibleChild(t *testing.T) {
 	d := newMiniRedisDriver(t, "tenant")
-	if err := d.MakeDir("parent"); err != nil {
+	if err := d.MakeDir(context.Background(), "parent"); err != nil {
 		t.Fatalf("MakeDir parent: %v", err)
 	}
 	ctx := context.Background()
@@ -794,11 +796,11 @@ func TestRedisDeleteRejectsRecursivelyVisibleChild(t *testing.T) {
 	if err := d.client.HSet(ctx, d.objectKey(grandchildKey), map[string]any{"data": "payload", "modtime": "0"}).Err(); err != nil {
 		t.Fatalf("seed grandchild hash: %v", err)
 	}
-	entries, err := d.List("parent")
+	entries, err := d.List(ctx, "parent")
 	if err != nil || len(entries) != 1 || entries[0].Path != "parent/child" || !entries[0].IsDir {
 		t.Fatalf("List recursively visible child = %+v err=%v", entries, err)
 	}
-	if err := d.Delete("parent"); !errors.Is(err, storagecore.ErrForbidden) {
+	if err := d.Delete(ctx, "parent"); !errors.Is(err, storagecore.ErrForbidden) {
 		t.Fatalf("Delete parent with recursively visible child error = %v", err)
 	}
 }
@@ -809,7 +811,7 @@ func TestRedisPublicVisibilityRejectsRootSelfCycle(t *testing.T) {
 	if err := d.client.SAdd(context.Background(), d.versionedDirChildrenKey(""), encodeDirChild("")).Err(); err != nil {
 		t.Fatalf("seed root self-cycle: %v", err)
 	}
-	entries, err := d.List("")
+	entries, err := d.List(context.Background(), "")
 	if err != nil || len(entries) != 0 {
 		t.Fatalf("List corrupt root = %+v err=%v", entries, err)
 	}
@@ -832,7 +834,7 @@ func TestRedisPublicVisibilityBoundsChildDepth(t *testing.T) {
 	if _, err := pipe.Exec(ctx); err != nil {
 		t.Fatalf("seed deep child chain: %v", err)
 	}
-	entries, err := d.List("")
+	entries, err := d.List(ctx, "")
 	if err != nil || len(entries) != 0 {
 		t.Fatalf("List deep child chain = %+v err=%v", entries, err)
 	}
@@ -846,10 +848,10 @@ func TestRedisSiblingDeletePreservesChildOnlyLink(t *testing.T) {
 		setup func(*driver) error
 	}{
 		{name: "object", path: "a/sibling.txt", setup: func(d *driver) error {
-			return d.Put("a/sibling.txt", []byte("sibling"))
+			return d.Put(context.Background(), "a/sibling.txt", []byte("sibling"))
 		}},
 		{name: "directory", path: "a/sibling", setup: func(d *driver) error {
-			return d.MakeDir("a/sibling")
+			return d.MakeDir(context.Background(), "a/sibling")
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -872,14 +874,14 @@ func TestRedisSiblingDeletePreservesChildOnlyLink(t *testing.T) {
 			if err := tc.setup(d); err != nil {
 				t.Fatalf("setup sibling: %v", err)
 			}
-			if err := d.Delete(tc.path); err != nil {
+			if err := d.Delete(ctx, tc.path); err != nil {
 				t.Fatalf("Delete sibling: %v", err)
 			}
-			entries, err := d.List("a")
+			entries, err := d.List(ctx, "a")
 			if err != nil || len(entries) != 1 || entries[0].Path != "a/child.txt" {
 				t.Fatalf("List after sibling delete = %+v err=%v", entries, err)
 			}
-			if data, err := d.Get("a/child.txt"); err != nil || string(data) != "child" {
+			if data, err := d.Get(ctx, "a/child.txt"); err != nil || string(data) != "child" {
 				t.Fatalf("Get child after sibling delete = %q err=%v", data, err)
 			}
 		})
@@ -900,7 +902,7 @@ func TestRedisLegacyObjectMembersRemainReadable(t *testing.T) {
 	}
 
 	var paths []string
-	if err := d.Walk("", func(entry storagecore.Entry) error {
+	if err := d.Walk(ctx, "", func(entry storagecore.Entry) error {
 		paths = append(paths, entry.Path)
 		return nil
 	}); err != nil {
@@ -910,7 +912,7 @@ func TestRedisLegacyObjectMembersRemainReadable(t *testing.T) {
 		t.Fatalf("Walk paths = %v", paths)
 	}
 
-	if err := d.Delete(key); err != nil {
+	if err := d.Delete(ctx, key); err != nil {
 		t.Fatalf("Delete legacy object: %v", err)
 	}
 	members, err := d.client.SMembers(ctx, d.dirObjectsKey("")).Result()
@@ -935,7 +937,7 @@ func TestRedisLegacyOverwriteWritesV2WithoutDuplicates(t *testing.T) {
 			t.Fatalf("seed legacy index %q: %v", dir, err)
 		}
 	}
-	if err := d.Put(key, []byte("new")); err != nil {
+	if err := d.Put(ctx, key, []byte("new")); err != nil {
 		t.Fatalf("Put overwrite: %v", err)
 	}
 	members, err := d.client.SMembers(ctx, d.dirObjectsKey("")).Result()
@@ -953,7 +955,7 @@ func TestRedisLegacyOverwriteWritesV2WithoutDuplicates(t *testing.T) {
 		t.Fatalf("v2 root members = %v", versioned)
 	}
 	var paths []string
-	if err := d.Walk("", func(entry storagecore.Entry) error {
+	if err := d.Walk(ctx, "", func(entry storagecore.Entry) error {
 		if !entry.IsDir {
 			paths = append(paths, entry.Path)
 		}
@@ -970,17 +972,17 @@ func TestRedisLegacyOverwriteWritesV2WithoutDuplicates(t *testing.T) {
 // shared directory-move implementation without requiring Docker.
 func TestRedisMovesExplicitEmptyDirectories(t *testing.T) {
 	d := newMiniRedisDriver(t, "itest")
-	if err := d.MakeDir("source/nested"); err != nil {
+	if err := d.MakeDir(context.Background(), "source/nested"); err != nil {
 		t.Fatalf("MakeDir: %v", err)
 	}
-	if err := d.Move("source", "destination"); err != nil {
+	if err := d.Move(context.Background(), "source", "destination"); err != nil {
 		t.Fatalf("Move: %v", err)
 	}
-	entry, err := d.Stat("destination/nested")
+	entry, err := d.Stat(context.Background(), "destination/nested")
 	if err != nil || !entry.IsDir {
 		t.Fatalf("Stat destination nested = %+v err=%v", entry, err)
 	}
-	if _, err := d.Stat("source"); !errors.Is(err, storagecore.ErrNotFound) {
+	if _, err := d.Stat(context.Background(), "source"); !errors.Is(err, storagecore.ErrNotFound) {
 		t.Fatalf("Stat source error = %v", err)
 	}
 }
@@ -989,20 +991,20 @@ func TestRedisMovesExplicitEmptyDirectories(t *testing.T) {
 // namespace boundary rather than becoming a user-addressable object.
 func TestRedisRejectsLogicalRootMutations(t *testing.T) {
 	d := newMiniRedisDriver(t, "itest")
-	if err := d.Put("file.txt", []byte("payload")); err != nil {
+	if err := d.Put(context.Background(), "file.txt", []byte("payload")); err != nil {
 		t.Fatalf("Put seed: %v", err)
 	}
 	for name, err := range map[string]error{
-		"put":         d.Put("", []byte("root")),
-		"copy target": d.Copy("file.txt", ""),
-		"move target": d.Move("file.txt", ""),
-		"delete":      d.Delete(""),
+		"put":         d.Put(context.Background(), "", []byte("root")),
+		"copy target": d.Copy(context.Background(), "file.txt", ""),
+		"move target": d.Move(context.Background(), "file.txt", ""),
+		"delete":      d.Delete(context.Background(), ""),
 	} {
 		if !errors.Is(err, storagecore.ErrForbidden) {
 			t.Errorf("%s root error = %v", name, err)
 		}
 	}
-	if data, err := d.Get("file.txt"); err != nil || string(data) != "payload" {
+	if data, err := d.Get(context.Background(), "file.txt"); err != nil || string(data) != "payload" {
 		t.Fatalf("seed after rejected mutations = %q err=%v", data, err)
 	}
 }
@@ -1016,17 +1018,17 @@ func TestRedisObjectSizeHandlesEmptyAndLargePayloads(t *testing.T) {
 		"empty.bin": nil,
 		"large.bin": large,
 	} {
-		if err := d.Put(name, payload); err != nil {
+		if err := d.Put(context.Background(), name, payload); err != nil {
 			t.Fatalf("Put %s: %v", name, err)
 		}
-		entry, err := d.Stat(name)
+		entry, err := d.Stat(context.Background(), name)
 		if err != nil {
 			t.Fatalf("Stat %s: %v", name, err)
 		}
 		if entry.Size != int64(len(payload)) {
 			t.Fatalf("Stat %s size = %d want %d", name, entry.Size, len(payload))
 		}
-		exists, err := d.Exists(name)
+		exists, err := d.Exists(context.Background(), name)
 		if err != nil || !exists {
 			t.Fatalf("Exists %s = %v err=%v", name, exists, err)
 		}
@@ -1047,16 +1049,16 @@ func TestRedisObjectSizeIsAtomic(t *testing.T) {
 			if i%2 != 0 {
 				payload = []byte("payload")
 			}
-			if err := d.Put("flap", payload); err != nil {
+			if err := d.Put(context.Background(), "flap", payload); err != nil {
 				errs <- fmt.Errorf("Put: %w", err)
 			}
-			if err := d.Delete("flap"); err != nil && !errors.Is(err, storagecore.ErrNotFound) {
+			if err := d.Delete(context.Background(), "flap"); err != nil && !errors.Is(err, storagecore.ErrNotFound) {
 				errs <- fmt.Errorf("Delete: %w", err)
 			}
 		}
 	}()
 	for i := 0; i < iterations; i++ {
-		entry, err := d.Stat("flap")
+		entry, err := d.Stat(context.Background(), "flap")
 		if errors.Is(err, storagecore.ErrNotFound) {
 			continue
 		}
@@ -1079,28 +1081,28 @@ func TestRedisObjectSizeIsAtomic(t *testing.T) {
 // verifies a same-path move remains a no-op rather than deleting its source.
 func TestRedisRejectsFileDirectoryCollisions(t *testing.T) {
 	d := newMiniRedisDriver(t, "itest")
-	if err := d.MakeDir("directory"); err != nil {
+	if err := d.MakeDir(context.Background(), "directory"); err != nil {
 		t.Fatalf("MakeDir directory: %v", err)
 	}
-	if err := d.Put("directory", []byte("file")); !errors.Is(err, storagecore.ErrForbidden) {
+	if err := d.Put(context.Background(), "directory", []byte("file")); !errors.Is(err, storagecore.ErrForbidden) {
 		t.Fatalf("Put over directory error = %v", err)
 	}
-	if err := d.Put("file", []byte("payload")); err != nil {
+	if err := d.Put(context.Background(), "file", []byte("payload")); err != nil {
 		t.Fatalf("Put file: %v", err)
 	}
-	if err := d.MakeDir("file"); !errors.Is(err, storagecore.ErrForbidden) {
+	if err := d.MakeDir(context.Background(), "file"); !errors.Is(err, storagecore.ErrForbidden) {
 		t.Fatalf("MakeDir over file error = %v", err)
 	}
-	if err := d.Put("file/child", []byte("payload")); !errors.Is(err, storagecore.ErrForbidden) {
+	if err := d.Put(context.Background(), "file/child", []byte("payload")); !errors.Is(err, storagecore.ErrForbidden) {
 		t.Fatalf("Put below file error = %v", err)
 	}
-	if err := d.Copy("file", "directory"); !errors.Is(err, storagecore.ErrForbidden) {
+	if err := d.Copy(context.Background(), "file", "directory"); !errors.Is(err, storagecore.ErrForbidden) {
 		t.Fatalf("Copy over directory error = %v", err)
 	}
-	if err := d.Move("file", "file"); err != nil {
+	if err := d.Move(context.Background(), "file", "file"); err != nil {
 		t.Fatalf("Move same path: %v", err)
 	}
-	if data, err := d.Get("file"); err != nil || string(data) != "payload" {
+	if data, err := d.Get(context.Background(), "file"); err != nil || string(data) != "payload" {
 		t.Fatalf("Get after same-path move = %q err=%v", data, err)
 	}
 }
@@ -1110,7 +1112,7 @@ func TestRedisRejectsFileDirectoryCollisions(t *testing.T) {
 func TestRedisCollisionChecksAreAtomicAcrossClients(t *testing.T) {
 	server := miniredis.RunT(t)
 	newDriver := func() *driver {
-		store, err := New(Config{Addr: server.Addr(), Prefix: "tenant"})
+		store, err := New(context.Background(), Config{Addr: server.Addr(), Prefix: "tenant"})
 		if err != nil {
 			t.Fatalf("New: %v", err)
 		}
@@ -1134,12 +1136,12 @@ func TestRedisCollisionChecksAreAtomicAcrossClients(t *testing.T) {
 		go func() {
 			ready.Done()
 			<-start
-			results <- objectClient.Put(name, []byte("payload"))
+			results <- objectClient.Put(context.Background(), name, []byte("payload"))
 		}()
 		go func() {
 			ready.Done()
 			<-start
-			results <- directoryClient.MakeDir(name)
+			results <- directoryClient.MakeDir(context.Background(), name)
 		}()
 		ready.Wait()
 		close(start)
@@ -1171,11 +1173,11 @@ func TestRedisParentObjectCollisionIsAtomicAcrossClients(t *testing.T) {
 		results := make(chan error, 2)
 		go func() {
 			<-start
-			results <- parentClient.Put(parent, []byte("parent"))
+			results <- parentClient.Put(context.Background(), parent, []byte("parent"))
 		}()
 		go func() {
 			<-start
-			results <- childClient.Put(parent+"/child", []byte("child"))
+			results <- childClient.Put(context.Background(), parent+"/child", []byte("child"))
 		}()
 		close(start)
 		first, second := <-results, <-results
@@ -1198,27 +1200,27 @@ func TestRedisParentObjectCollisionIsAtomicAcrossClients(t *testing.T) {
 // TestRedisSamePathAliasesAreValidatedNoOps verifies normalization cannot bypass source validation or rewrite metadata.
 func TestRedisSamePathAliasesAreValidatedNoOps(t *testing.T) {
 	d := newMiniRedisDriver(t, "tenant")
-	if err := d.Put("folder/file.txt", []byte("payload")); err != nil {
+	if err := d.Put(context.Background(), "folder/file.txt", []byte("payload")); err != nil {
 		t.Fatalf("Put: %v", err)
 	}
 	before, err := d.ModTime(context.Background(), "folder/file.txt")
 	if err != nil {
 		t.Fatalf("ModTime before: %v", err)
 	}
-	if err := d.Copy("folder/./file.txt", "folder/other/../file.txt"); err != nil {
+	if err := d.Copy(context.Background(), "folder/./file.txt", "folder/other/../file.txt"); err != nil {
 		t.Fatalf("Copy alias: %v", err)
 	}
-	if err := d.Move("folder/./file.txt", "folder/other/../file.txt"); err != nil {
+	if err := d.Move(context.Background(), "folder/./file.txt", "folder/other/../file.txt"); err != nil {
 		t.Fatalf("Move alias: %v", err)
 	}
 	after, err := d.ModTime(context.Background(), "folder/file.txt")
 	if err != nil || !after.Equal(before) {
 		t.Fatalf("ModTime after aliases = %v err=%v want %v", after, err, before)
 	}
-	if err := d.Copy("missing/../absent", "absent"); !errors.Is(err, storagecore.ErrNotFound) {
+	if err := d.Copy(context.Background(), "missing/../absent", "absent"); !errors.Is(err, storagecore.ErrNotFound) {
 		t.Fatalf("Copy missing alias error = %v", err)
 	}
-	if err := d.Move("missing/../absent", "absent"); !errors.Is(err, storagecore.ErrNotFound) {
+	if err := d.Move(context.Background(), "missing/../absent", "absent"); !errors.Is(err, storagecore.ErrNotFound) {
 		t.Fatalf("Move missing alias error = %v", err)
 	}
 }
@@ -1233,17 +1235,17 @@ func TestRedisCloseIsTerminalAcrossOperations(t *testing.T) {
 		t.Fatalf("second Close: %v", err)
 	}
 	operations := map[string]func() error{
-		"get":      func() error { _, err := d.Get("file"); return err },
-		"put":      func() error { return d.Put("file", nil) },
-		"make dir": func() error { return d.MakeDir("dir") },
-		"delete":   func() error { return d.Delete("file") },
-		"stat":     func() error { _, err := d.Stat("file"); return err },
-		"exists":   func() error { _, err := d.Exists("file"); return err },
-		"list":     func() error { _, err := d.List(""); return err },
-		"walk":     func() error { return d.Walk("", func(storagecore.Entry) error { return nil }) },
-		"copy":     func() error { return d.Copy("file", "copy") },
-		"move":     func() error { return d.Move("file", "moved") },
-		"url":      func() error { _, err := d.URL("file"); return err },
+		"get":      func() error { _, err := d.Get(context.Background(), "file"); return err },
+		"put":      func() error { return d.Put(context.Background(), "file", nil) },
+		"make dir": func() error { return d.MakeDir(context.Background(), "dir") },
+		"delete":   func() error { return d.Delete(context.Background(), "file") },
+		"stat":     func() error { _, err := d.Stat(context.Background(), "file"); return err },
+		"exists":   func() error { _, err := d.Exists(context.Background(), "file"); return err },
+		"list":     func() error { _, err := d.List(context.Background(), ""); return err },
+		"walk":     func() error { return d.Walk(context.Background(), "", func(storagecore.Entry) error { return nil }) },
+		"copy":     func() error { return d.Copy(context.Background(), "file", "copy") },
+		"move":     func() error { return d.Move(context.Background(), "file", "moved") },
+		"url":      func() error { _, err := d.URL(context.Background(), "file"); return err },
 		"mod time": func() error { _, err := d.ModTime(context.Background(), "file"); return err },
 	}
 	for name, operation := range operations {
@@ -1261,18 +1263,18 @@ func TestRedisEmptyDirectoryDeleteIsAtomicAcrossClients(t *testing.T) {
 	for i := 0; i < 100; i++ {
 		parent := fmt.Sprintf("parent-%03d", i)
 		child := parent + "/child.txt"
-		if err := first.MakeDir(parent); err != nil {
+		if err := first.MakeDir(context.Background(), parent); err != nil {
 			t.Fatalf("MakeDir %s: %v", parent, err)
 		}
 		start := make(chan struct{})
 		results := make(chan error, 2)
 		go func() {
 			<-start
-			results <- first.Delete(parent)
+			results <- first.Delete(context.Background(), parent)
 		}()
 		go func() {
 			<-start
-			results <- second.Put(child, []byte("payload"))
+			results <- second.Put(context.Background(), child, []byte("payload"))
 		}()
 		close(start)
 		deleteErr, putErr := <-results, <-results
@@ -1285,10 +1287,10 @@ func TestRedisEmptyDirectoryDeleteIsAtomicAcrossClients(t *testing.T) {
 		if deleteErr != nil && !errors.Is(deleteErr, storagecore.ErrForbidden) {
 			t.Fatalf("Delete %s error = %v", parent, deleteErr)
 		}
-		if data, err := first.Get(child); err != nil || string(data) != "payload" {
+		if data, err := first.Get(context.Background(), child); err != nil || string(data) != "payload" {
 			t.Fatalf("Get %s = %q err=%v", child, data, err)
 		}
-		entries, err := first.List(parent)
+		entries, err := first.List(context.Background(), parent)
 		if err != nil || len(entries) != 1 || entries[0].Path != child {
 			t.Fatalf("List %s = %+v err=%v", parent, entries, err)
 		}
@@ -1300,30 +1302,30 @@ func TestRedisConfiguredPrefixHidesExactBackendObject(t *testing.T) {
 	server := miniredis.RunT(t)
 	foreign := newMiniRedisDriverForServer(t, server, "")
 	prefixed := newMiniRedisDriverForServer(t, server, "scratch")
-	if err := foreign.Put("scratch", []byte("foreign")); err != nil {
+	if err := foreign.Put(context.Background(), "scratch", []byte("foreign")); err != nil {
 		t.Fatalf("Put foreign object: %v", err)
 	}
-	if _, err := prefixed.Get(""); !errors.Is(err, storagecore.ErrForbidden) {
+	if _, err := prefixed.Get(context.Background(), ""); !errors.Is(err, storagecore.ErrForbidden) {
 		t.Fatalf("Get root error = %v", err)
 	}
-	entry, err := prefixed.Stat("")
+	entry, err := prefixed.Stat(context.Background(), "")
 	if err != nil || entry.Path != "" || !entry.IsDir {
 		t.Fatalf("Stat root = %+v err=%v", entry, err)
 	}
-	if exists, err := prefixed.Exists(""); err != nil || exists {
+	if exists, err := prefixed.Exists(context.Background(), ""); err != nil || exists {
 		t.Fatalf("Exists root = %v err=%v", exists, err)
 	}
-	if entries, err := prefixed.List(""); err != nil || len(entries) != 0 {
+	if entries, err := prefixed.List(context.Background(), ""); err != nil || len(entries) != 0 {
 		t.Fatalf("List root = %+v err=%v", entries, err)
 	}
 	var walked []storagecore.Entry
-	if err := prefixed.Walk("", func(entry storagecore.Entry) error {
+	if err := prefixed.Walk(context.Background(), "", func(entry storagecore.Entry) error {
 		walked = append(walked, entry)
 		return nil
 	}); err != nil || len(walked) != 0 {
 		t.Fatalf("Walk root = %+v err=%v", walked, err)
 	}
-	if err := prefixed.Copy("", "copy"); !errors.Is(err, storagecore.ErrForbidden) {
+	if err := prefixed.Copy(context.Background(), "", "copy"); !errors.Is(err, storagecore.ErrForbidden) {
 		t.Fatalf("Copy source root error = %v", err)
 	}
 	if _, err := prefixed.ModTime(context.Background(), ""); !errors.Is(err, storagecore.ErrForbidden) {
@@ -1342,7 +1344,7 @@ func newMiniRedisDriver(t *testing.T, prefix string) *driver {
 // newMiniRedisDriverForServer creates a driver sharing one in-process Redis server for concurrency tests.
 func newMiniRedisDriverForServer(t *testing.T, server *miniredis.Miniredis, prefix string) *driver {
 	t.Helper()
-	store, err := New(Config{Addr: server.Addr(), Prefix: prefix})
+	store, err := New(context.Background(), Config{Addr: server.Addr(), Prefix: prefix})
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
@@ -1361,12 +1363,12 @@ func newMiniRedisDriverForServer(t *testing.T, server *miniredis.Miniredis, pref
 // assertRedisEntryExists verifies both direct metadata and root traversal retain an indexed entry.
 func assertRedisEntryExists(t *testing.T, d *driver, name string, wantDir bool) {
 	t.Helper()
-	entry, err := d.Stat(name)
+	entry, err := d.Stat(context.Background(), name)
 	if err != nil || entry.IsDir != wantDir {
 		t.Fatalf("Stat %q = %+v err=%v", name, entry, err)
 	}
 	var matches int
-	if err := d.Walk("", func(entry storagecore.Entry) error {
+	if err := d.Walk(context.Background(), "", func(entry storagecore.Entry) error {
 		if entry.Path == name && entry.IsDir == wantDir {
 			matches++
 		}
@@ -1580,26 +1582,26 @@ func makeDirWithReleasedSchema(ctx context.Context, d *driver, key string) error
 func TestRedisMoveDeletionPreservesRewrites(t *testing.T) {
 	ctx := context.Background()
 	disk := newMiniRedisDriver(t, "sandbox")
-	if _, err := disk.CopyMoveFileContext(ctx, "missing", "copy"); !errors.Is(err, storagecore.ErrNotFound) {
+	if _, err := disk.CopyMoveFile(ctx, "missing", "copy"); !errors.Is(err, storagecore.ErrNotFound) {
 		t.Fatalf("missing copy source = %v", err)
 	}
-	if err := disk.Put("source", []byte("old")); err != nil {
+	if err := disk.Put(ctx, "source", []byte("old")); err != nil {
 		t.Fatal(err)
 	}
-	revision, err := disk.CopyMoveFileContext(ctx, "source", "copy")
+	revision, err := disk.CopyMoveFile(ctx, "source", "copy")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := disk.Put("source", []byte("new")); err != nil {
+	if err := disk.Put(ctx, "source", []byte("new")); err != nil {
 		t.Fatal(err)
 	}
-	if err := disk.DeleteMoveFileContext(ctx, "source", revision); !errors.Is(err, storagecore.ErrConflict) {
+	if err := disk.DeleteMoveFile(ctx, "source", revision); !errors.Is(err, storagecore.ErrConflict) {
 		t.Fatalf("delete changed source = %v", err)
 	}
-	if got, err := disk.Get("source"); string(got) != "new" || err != nil {
+	if got, err := disk.Get(ctx, "source"); string(got) != "new" || err != nil {
 		t.Fatalf("source = %q, %v", got, err)
 	}
-	if got, err := disk.Get("copy"); string(got) != "old" || err != nil {
+	if got, err := disk.Get(ctx, "copy"); string(got) != "old" || err != nil {
 		t.Fatalf("copy = %q, %v", got, err)
 	}
 }
@@ -1610,7 +1612,7 @@ func TestRedisMoveGuardFailures(t *testing.T) {
 	canceled, cancel := context.WithCancel(ctx)
 	cancel()
 	disk := newMiniRedisDriver(t, "sandbox")
-	if err := disk.Put("file", []byte("payload")); err != nil {
+	if err := disk.Put(ctx, "file", []byte("payload")); err != nil {
 		t.Fatal(err)
 	}
 	for _, test := range []struct {
@@ -1618,17 +1620,17 @@ func TestRedisMoveGuardFailures(t *testing.T) {
 		want error
 		call func() error
 	}{
-		{"copy canceled", context.Canceled, func() error { _, err := disk.CopyMoveFileContext(canceled, "file", "dst"); return err }},
-		{"copy invalid source", storagecore.ErrForbidden, func() error { _, err := disk.CopyMoveFileContext(ctx, "../file", "dst"); return err }},
-		{"copy root", storagecore.ErrForbidden, func() error { _, err := disk.CopyMoveFileContext(ctx, "", "dst"); return err }},
-		{"copy write failure", storagecore.ErrForbidden, func() error { _, err := disk.CopyMoveFileContext(ctx, "file", ""); return err }},
-		{"delete file canceled", context.Canceled, func() error { return disk.DeleteMoveFileContext(canceled, "file", "revision") }},
-		{"delete file invalid path", storagecore.ErrForbidden, func() error { return disk.DeleteMoveFileContext(ctx, "../file", "revision") }},
-		{"delete file without revision", storagecore.ErrForbidden, func() error { return disk.DeleteMoveFileContext(ctx, "file", "") }},
-		{"delete missing file", storagecore.ErrNotFound, func() error { return disk.DeleteMoveFileContext(ctx, "missing", "revision") }},
-		{"delete directory invalid path", storagecore.ErrForbidden, func() error { return disk.DeleteMoveDirectoryContext(ctx, "../file") }},
-		{"delete directory root", storagecore.ErrForbidden, func() error { return disk.DeleteMoveDirectoryContext(ctx, "") }},
-		{"delete replaced directory", storagecore.ErrConflict, func() error { return disk.DeleteMoveDirectoryContext(ctx, "file") }},
+		{"copy canceled", context.Canceled, func() error { _, err := disk.CopyMoveFile(canceled, "file", "dst"); return err }},
+		{"copy invalid source", storagecore.ErrForbidden, func() error { _, err := disk.CopyMoveFile(ctx, "../file", "dst"); return err }},
+		{"copy root", storagecore.ErrForbidden, func() error { _, err := disk.CopyMoveFile(ctx, "", "dst"); return err }},
+		{"copy write failure", storagecore.ErrForbidden, func() error { _, err := disk.CopyMoveFile(ctx, "file", ""); return err }},
+		{"delete file canceled", context.Canceled, func() error { return disk.DeleteMoveFile(canceled, "file", "revision") }},
+		{"delete file invalid path", storagecore.ErrForbidden, func() error { return disk.DeleteMoveFile(ctx, "../file", "revision") }},
+		{"delete file without revision", storagecore.ErrForbidden, func() error { return disk.DeleteMoveFile(ctx, "file", "") }},
+		{"delete missing file", storagecore.ErrNotFound, func() error { return disk.DeleteMoveFile(ctx, "missing", "revision") }},
+		{"delete directory invalid path", storagecore.ErrForbidden, func() error { return disk.DeleteMoveDirectory(ctx, "../file") }},
+		{"delete directory root", storagecore.ErrForbidden, func() error { return disk.DeleteMoveDirectory(ctx, "") }},
+		{"delete replaced directory", storagecore.ErrConflict, func() error { return disk.DeleteMoveDirectory(ctx, "file") }},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			if err := test.call(); !errors.Is(err, test.want) {
@@ -1639,13 +1641,13 @@ func TestRedisMoveGuardFailures(t *testing.T) {
 	if err := disk.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := disk.CopyMoveFileContext(ctx, "file", "dst"); err == nil {
+	if _, err := disk.CopyMoveFile(ctx, "file", "dst"); err == nil {
 		t.Fatal("closed disk allowed a move copy")
 	}
-	if err := disk.DeleteMoveFileContext(ctx, "file", "revision"); err == nil {
+	if err := disk.DeleteMoveFile(ctx, "file", "revision"); err == nil {
 		t.Fatal("closed disk allowed a move deletion")
 	}
-	if err := disk.DeleteMoveDirectoryContext(ctx, "file"); err == nil {
+	if err := disk.DeleteMoveDirectory(ctx, "file"); err == nil {
 		t.Fatal("closed disk allowed directory cleanup")
 	}
 }
