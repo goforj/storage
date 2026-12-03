@@ -21,6 +21,7 @@ import (
 	"google.golang.org/api/googleapi"
 	"google.golang.org/api/iterator"
 	"google.golang.org/api/option"
+	storageapi "google.golang.org/api/storage/v1"
 
 	"github.com/goforj/storage/storagecore"
 )
@@ -44,6 +45,7 @@ type driver struct {
 
 type gcsClient interface {
 	Bucket(name string) gcsBucketHandle
+	ListObjectsPage(ctx context.Context, bucket, prefix, cursor string, limit int) (*storageapi.Objects, error)
 	Close() error
 }
 
@@ -73,6 +75,7 @@ type gcsObjectIterator interface {
 
 type realGCSClient struct {
 	client *storage.Client
+	json   *storageapi.Service
 }
 
 type realGCSBucket struct {
@@ -158,11 +161,13 @@ func newClient(ctx context.Context, cfg storagecore.ResolvedConfig) (gcsClient, 
 		return nil, err
 	}
 	var opts []option.ClientOption
+	var endpoint string
 	if cfg.GCSCredentialsJSON != "" {
 		opts = append(opts, option.WithCredentialsJSON([]byte(cfg.GCSCredentialsJSON)))
 	}
 	if cfg.GCSEndpoint != "" {
-		endpoint, err := normalizeEndpoint(cfg.GCSEndpoint)
+		var err error
+		endpoint, err = normalizeEndpoint(cfg.GCSEndpoint)
 		if err != nil {
 			return nil, err
 		}
@@ -171,11 +176,19 @@ func newClient(ctx context.Context, cfg storagecore.ResolvedConfig) (gcsClient, 
 			opts = append(opts, option.WithoutAuthentication())
 		}
 	}
+	cursorOpts, err := cursorClientOptions(endpoint, opts)
+	if err != nil {
+		return nil, err
+	}
+	jsonClient, err := storageapi.NewService(ctx, cursorOpts...)
+	if err != nil {
+		return nil, err
+	}
 	client, err := storage.NewClient(ctx, opts...)
 	if err != nil {
 		return nil, err
 	}
-	return realGCSClient{client: client}, nil
+	return realGCSClient{client: client, json: jsonClient}, nil
 }
 
 // Get reads one object and preserves both transfer and reader-close failures.

@@ -227,7 +227,7 @@ Pass a context to constructors and operations. Replace `storage.BuildContext(ctx
 
 ## Cursor pagination
 
-Use `storage.CursorStorage` on S3 to list immediate children one backend page at a time. Start with an empty cursor. Pass `NextCursor` back with the same disk and path until it is empty.
+Use `storage.CursorStorage` on S3 or Google Cloud Storage (GCS) to list immediate children one backend page at a time. Start with an empty cursor. Pass `NextCursor` back with the same disk and path until it is empty.
 
 ```go
 pager, ok := disk.(storage.CursorStorage)
@@ -250,7 +250,7 @@ for cursor := ""; ; {
 }
 ```
 
-S3 accepts limits from 1 to 1,000. A directory marker can consume a slot without adding an entry, so use the cursor to detect the last page. A file and directory with the same path can appear separately. Each page reflects the live listing.
+S3 and GCS accept limits from 1 to 1,000. The provider can return a short or empty page with a continuation token. Use the cursor to detect the last page. A file and directory with the same path can appear separately. Each page reflects the live listing.
 
 ## API reference
 
@@ -427,7 +427,7 @@ fmt.Println(total)
 
 ListPage returns one page of immediate children under path.
 
-The limit bounds the returned entries. Most drivers fetch the full current listing on each call. Use [cursor pagination](#cursor-pagination) for immediate children on S3, or WalkObjects on S3 and Azure Blob for a flat object listing.
+The limit bounds the returned entries. Most drivers fetch the full current listing on each call. Use [cursor pagination](#cursor-pagination) for immediate children on S3 and GCS, or WalkObjects on S3 and Azure Blob for a flat object listing.
 
 ```go
 disk, err := storage.Build(context.Background(), memorystorage.Config{})
