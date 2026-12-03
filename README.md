@@ -954,9 +954,7 @@ fmt.Println(err == nil)
 
 ### <a id="storage-withcontext"></a>Storage.WithContext
 
-WithContext returns a derived storage handle bound to ctx for subsequent operations.
-Closing a derived handle also closes the shared driver if it supports
-Close. Let the owner close the disk after all users finish.
+WithContext returns a derived storage handle bound to ctx for subsequent operations. Closing a derived handle also closes the shared driver if it supports Close. Let the owner close the disk after all users finish.
 
 ```go
 disk, _ := storage.Build(localstorage.Config{
