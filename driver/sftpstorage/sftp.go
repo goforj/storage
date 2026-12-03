@@ -66,6 +66,10 @@ type realSFTPClient struct {
 // Config defines an SFTP-backed storage disk.
 //
 // Set KnownHostsPath to verify the server's host key. Use InsecureIgnoreHostKey only in controlled tests.
+//
+// Each disk pools up to eight connections and allows two SSH handshakes at a time. Buffered reads retry once after a dropped connection while the context is active.
+//
+// If you cancel a write, let cleanup finish before closing the disk. A .storage-tmp- file may remain if cleanup cannot reach the server.
 // @group Driver Config
 //
 // Example: define sftp storage config

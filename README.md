@@ -145,33 +145,7 @@ All drivers read and write byte slices. S3 and Azure Blob also support [streamin
 
 All drivers provide `Stat`, `Exists`, `List`, `ListPage`, and `Walk` for logical paths. See the [integration fixtures](integration/README.md#fixtures) for how each driver is tested.
 
-<details>
-<summary>Transfer and listing caveats</summary>
-
-- **FTP uploads** write directly by default. An interruption can leave a
-  partial file. Enable `ftpstorage.Config.StagedWrites` to upload to a
-  temporary file and publish by rename. Replacing a file requires rename
-  permission and server support.
-- **FTP copies** always stage the upload and use two concurrent sessions.
-  A rejected rename leaves the existing destination in place.
-- **SFTP** pools up to eight connections per disk and limits concurrent SSH
-  handshakes to two. Buffered reads retry once after a dropped connection if
-  the context is still active. When practical, cancel writes and let cleanup
-  finish before closing the disk. If cleanup cannot reach the server, a
-  `.storage-tmp-` file may remain.
-- **Listing** with `ListPage` usually fetches the full current listing for
-  each call. On S3, use `WalkObjectsContext` to process one provider page at
-  a time.
-- **Directory moves** that copy and delete require exclusive access to the
-  destination namespace. Pause source writes for Rclone moves too. Rclone
-  checks source content and deletes in separate steps. If it detects a
-  change, it returns `ErrConflict` and keeps the changed source. An error
-  during deletion can leave a complete destination and some source entries.
-- **S3 copies** use a single `CopyObject` request. Limits vary by provider.
-  Amazon S3 allows up to 5 GB per object in one request.
-  [Amazon S3 CopyObject API](https://docs.aws.amazon.com/AmazonS3/latest/API/API_CopyObject.html)
-
-</details>
+See [FTP writes](#ftpstorage-config), [SFTP connections](#sftpstorage-config), and [S3 transfers](driver/s3storage/doc.go) for driver-specific behavior. For shared operations, see [directory moves](#storage-move) and [listing pages](#pagedstorage-listpage).
 
 ## Go compatibility
 
@@ -202,33 +176,13 @@ If you previously used a driver's `NewContext(ctx, cfg)`, switch to [`storage.Bu
 
 </details>
 
-### Buffered local writes
+<a id="buffered-local-writes"></a>
 
-Set `localstorage.Config.BufferedWrites` for scratch files, caches, or other
-data you can recreate. `Put` and `Copy` still replace files atomically. The
-default syncs file data before replacement. Buffered mode lets the OS flush
-it later, so a crash can lose a write that already returned successfully.
+For scratch files or caches, see [buffered local writes](#localstorage-config).
 
 ### Streaming objects
 
-Get the S3 or Azure Blob streaming API with [`storage.Objects(disk)`](#objects). Pass a context
-to each call.
-
-- **Download** with `OpenObjectContext`. Close the returned reader.
-- **Upload** with `PutObjectContext`. Pass a reader and its exact byte count.
-- **List** with `WalkObjectsContext`. It visits objects one page at a time.
-
-<details>
-<summary>S3 streaming details</summary>
-
-- **Keys** are relative to the disk prefix and preserve dot segments and repeated slashes.
-- **Reads** can be pinned to an object version or ETag.
-- **Uploads** accept optional metadata. The caller owns the reader. Use a seekable reader so the SDK can retry.
-- **Checksums** are supported for non-seekable uploads over HTTPS. Over plain HTTP, non-empty uploads with non-seekable readers require `s3storage.Config.UnsignedPayload`, which also skips optional SDK checksum precomputation.
-- **Cancellation** stops subsequent reads, including SDK prehashing. A reader blocked in `Read` must honor cancellation or be unblocked by its owner.
-- **Driver support** is listed in the [driver matrix](#driver-matrix). Unsupported drivers return `storage.ErrUnsupported`. For a direct driver handle, call `storagecore.Objects(disk)`.
-
-</details>
+Use [`storage.Objects(disk)`](#objects) to stream uploads and downloads or list objects page by page on S3 and Azure Blob. See [S3 streaming behavior](driver/s3storage/doc.go) for key handling, retries, and checksums.
 
 <a id="azure-blob-and-smb"></a>
 <a id="google-drive-onedrive-and-webdav"></a>
@@ -643,6 +597,9 @@ fmt.Println("Pagination available:", ok)
 
 ListPage returns one page of immediate children under path.
 
+Most drivers fetch the full current listing on each call. On S3, use
+WalkObjectsContext to process one provider page at a time.
+
 ```go
 disk, _ := storage.Build(memorystorage.Config{})
 _ = disk.Put("docs/a.txt", []byte("a"))
@@ -799,6 +756,14 @@ disk, _ := storage.Build(localstorage.Config{
 ### <a id="storage-move"></a>Storage.Move
 
 Move moves the object or directory tree at src to dst.
+
+For directory moves implemented as copy and delete, reserve the destination
+for the move. If source deletion fails, the complete destination and some
+source entries can both remain.
+
+Pause writes to the source during Rclone moves. Rclone checks the source
+before deleting it in a separate step. If it detects a change, it returns
+ErrConflict and keeps the changed source.
 
 _Example: move an object_
 
@@ -1062,6 +1027,13 @@ cfg := dropboxstorage.Config{
 
 Config defines an FTP-backed storage disk.
 
+Uploads write directly by default. An interruption can leave a partial file.
+Enable StagedWrites to upload to a temporary file and publish it by rename.
+Replacing a file this way requires rename permission and server support.
+
+Copy always stages the upload and uses two concurrent sessions. If the
+server rejects the rename, the existing destination stays in place.
+
 _Example: define ftp storage config_
 
 ```go
@@ -1128,6 +1100,8 @@ cfg := googledrivestorage.Config{
 ### <a id="localstorage-config"></a>localstorage.Config
 
 Config defines local storage rooted at a filesystem path.
+
+Enable BufferedWrites for scratch files, caches, or other data you can recreate. Put and Copy still replace files atomically. By default they sync file data before replacement. Buffered writes let the OS flush later, so a crash can lose a write that already returned successfully.
 
 _Example: define local storage config_
 
@@ -1267,6 +1241,10 @@ cfg := s3storage.Config{
 Config defines an SFTP-backed storage disk.
 
 Set KnownHostsPath to verify the server's host key. Use InsecureIgnoreHostKey only in controlled tests.
+
+Each disk pools up to eight connections and allows two SSH handshakes at a time. Buffered reads retry once after a dropped connection while the context is active.
+
+If you cancel a write, let cleanup finish before closing the disk. A .storage-tmp- file may remain if cleanup cannot reach the server.
 
 _Example: define sftp storage config_
 
@@ -1652,6 +1630,11 @@ fmt.Println(p)
 
 Objects returns a driver's streaming object capability. Each streaming call
 takes its own context. Unsupported drivers return ErrUnsupported.
+
+Download with OpenObjectContext and close the returned reader. Upload with
+PutObjectContext and pass the reader's exact byte count. WalkObjectsContext
+visits objects one provider page at a time. For a direct driver handle, call
+storagecore.Objects.
 
 ```go
 // Run the RustFS backup demo first to create the bucket.

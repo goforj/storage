@@ -72,6 +72,13 @@ type realFTPConn struct {
 }
 
 // Config defines an FTP-backed storage disk.
+//
+// Uploads write directly by default. An interruption can leave a partial file.
+// Enable StagedWrites to upload to a temporary file and publish it by rename.
+// Replacing a file this way requires rename permission and server support.
+//
+// Copy always stages the upload and uses two concurrent sessions. If the
+// server rejects the rename, the existing destination stays in place.
 // @group Driver Config
 //
 // Example: define ftp storage config

@@ -4,6 +4,11 @@ import "github.com/goforj/storage/storagecore"
 
 // Objects returns a driver's streaming object capability. Each streaming call
 // takes its own context. Unsupported drivers return ErrUnsupported.
+//
+// Download with OpenObjectContext and close the returned reader. Upload with
+// PutObjectContext and pass the reader's exact byte count. WalkObjectsContext
+// visits objects one provider page at a time. For a direct driver handle, call
+// storagecore.Objects.
 // @group Streaming
 //
 // Example: stream an upload into the RustFS bucket from the backup demo

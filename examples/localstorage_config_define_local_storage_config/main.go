@@ -8,6 +8,8 @@ import "github.com/goforj/storage/driver/localstorage"
 // main keeps this generated storage example executable so documentation drift fails during compilation.
 func main() {
 	// Config defines local storage rooted at a filesystem path.
+	//
+	// Enable BufferedWrites for scratch files, caches, or other data you can recreate. Put and Copy still replace files atomically. By default they sync file data before replacement. Buffered writes let the OS flush later, so a crash can lose a write that already returned successfully.
 
 	// Example: define local storage config
 	cfg := localstorage.Config{

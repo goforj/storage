@@ -12,6 +12,14 @@ import (
 // main keeps this generated storage example executable so documentation drift fails during compilation.
 func main() {
 	// Move moves the object or directory tree at src to dst.
+	//
+	// For directory moves implemented as copy and delete, reserve the destination
+	// for the move. If source deletion fails, the complete destination and some
+	// source entries can both remain.
+	//
+	// Pause writes to the source during Rclone moves. Rclone checks the source
+	// before deleting it in a separate step. If it detects a change, it returns
+	// ErrConflict and keeps the changed source.
 
 	// Example: move a directory tree
 	disk, _ := storage.Build(localstorage.Config{

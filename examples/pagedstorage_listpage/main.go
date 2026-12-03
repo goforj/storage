@@ -12,6 +12,9 @@ import (
 // main keeps this generated storage example executable so documentation drift fails during compilation.
 func main() {
 	// ListPage returns one page of immediate children under path.
+	//
+	// Most drivers fetch the full current listing on each call. On S3, use
+	// WalkObjectsContext to process one provider page at a time.
 
 	// Example: list the first child of a directory
 	disk, _ := storage.Build(memorystorage.Config{})

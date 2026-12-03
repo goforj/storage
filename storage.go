@@ -193,6 +193,14 @@ type Storage interface {
 
 	// Move moves the object or directory tree at src to dst.
 	//
+	// For directory moves implemented as copy and delete, reserve the destination
+	// for the move. If source deletion fails, the complete destination and some
+	// source entries can both remain.
+	//
+	// Pause writes to the source during Rclone moves. Rclone checks the source
+	// before deleting it in a separate step. If it detects a change, it returns
+	// ErrConflict and keeps the changed source.
+	//
 	// Example: move an object
 	//
 	//	disk, _ := storage.Build(localstorage.Config{
@@ -273,6 +281,9 @@ type ListPageResult = storagecore.ListPageResult
 //	// Output: Pagination available: true
 type PagedStorage interface {
 	// ListPage returns one page of immediate children under path.
+	//
+	// Most drivers fetch the full current listing on each call. On S3, use
+	// WalkObjectsContext to process one provider page at a time.
 	//
 	// Example: list the first child of a directory
 	//

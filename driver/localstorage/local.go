@@ -33,6 +33,8 @@ type driver struct {
 }
 
 // Config defines local storage rooted at a filesystem path.
+//
+// Enable BufferedWrites for scratch files, caches, or other data you can recreate. Put and Copy still replace files atomically. By default they sync file data before replacement. Buffered writes let the OS flush later, so a crash can lose a write that already returned successfully.
 // @group Driver Config
 //
 // Example: define local storage config
