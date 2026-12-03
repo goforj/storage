@@ -214,13 +214,12 @@ type Storage interface {
 type ListPageResult = storagecore.ListPageResult
 
 // PagedStorage exposes paginated one-level listing when a backend can support it.
-// Use Storage for the common path and type-assert to PagedStorage when you need
-// backend-driven pagination.
+// ListPage uses offsets. Use CursorStorage for backend-driven pagination.
 // @group GoDoc
 type PagedStorage interface {
 	// ListPage returns one page of immediate children under path.
 	//
-	// The limit bounds the returned entries. Most drivers fetch the full current listing on each call. Use WalkObjects on S3 and Azure Blob to process one provider page at a time.
+	// The limit bounds the returned entries. Most drivers fetch the full current listing on each call. Use [cursor pagination](#cursor-pagination) for immediate children on S3, or WalkObjects on S3 and Azure Blob for a flat object listing.
 	// @group Directories
 	//
 	// Example: list one child at a time
@@ -258,6 +257,14 @@ type PagedStorage interface {
 	//	}
 	ListPage(ctx context.Context, p string, offset, limit int) (ListPageResult, error)
 }
+
+// CursorPage holds the entries and continuation cursor for one backend page.
+// @group GoDoc
+type CursorPage = storagecore.CursorPage
+
+// CursorStorage exposes provider-backed pages for immediate children.
+// @group GoDoc
+type CursorStorage = storagecore.CursorStorage
 
 // Entry represents an item returned by List.
 //

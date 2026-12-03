@@ -38,6 +38,21 @@ type PagedStorage interface {
 	ListPage(ctx context.Context, p string, offset, limit int) (ListPageResult, error)
 }
 
+// CursorPage holds immediate children from one backend page. An empty NextCursor
+// marks the end, even when a backend returns an empty page earlier.
+type CursorPage struct {
+	Entries    []Entry
+	NextCursor string
+}
+
+// CursorStorage exposes one-level listing with a backend continuation cursor.
+type CursorStorage interface {
+	// ListCursorPage starts with an empty cursor. Pass each NextCursor back for
+	// the same disk and path. Limit is a positive upper bound on entries and
+	// may be constrained by the driver. Ordering across pages follows the backend.
+	ListCursorPage(ctx context.Context, path, cursor string, limit int) (CursorPage, error)
+}
+
 // normalizeContext keeps context methods nil-safe without changing the public compatibility surface.
 func normalizeContext(ctx context.Context) context.Context {
 	if ctx == nil {

@@ -15,7 +15,7 @@ import (
 func main() {
 	// ListPage returns one page of immediate children under path.
 	//
-	// The limit bounds the returned entries. Most drivers fetch the full current listing on each call. Use WalkObjects on S3 and Azure Blob to process one provider page at a time.
+	// The limit bounds the returned entries. Most drivers fetch the full current listing on each call. Use [cursor pagination](#cursor-pagination) for immediate children on S3, or WalkObjects on S3 and Azure Blob for a flat object listing.
 
 	// Example: list one child at a time
 	disk, err := storage.Build(context.Background(), memorystorage.Config{})

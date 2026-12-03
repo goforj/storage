@@ -219,6 +219,33 @@ Use `storagetest.FakeManager` when the code under test selects a disk by name.
 
 Pass a context to constructors and operations. Replace `storage.BuildContext(ctx, cfg)` with `storage.Build(ctx, cfg)` and `disk.WithContext(ctx).Get(path)` with `disk.Get(ctx, path)`. Close standalone disks with `disk.Close()` and manager-owned disks with `manager.Close()`. See the [v0.13.0 upgrade notes](https://github.com/goforj/storage/releases/tag/v0.13.0) for custom drivers and streaming.
 
+## Cursor pagination
+
+Use `storage.CursorStorage` on S3 to list immediate children one backend page at a time. Start with an empty cursor. Pass `NextCursor` back with the same disk and path until it is empty.
+
+```go
+pager, ok := disk.(storage.CursorStorage)
+if !ok {
+	return storage.ErrUnsupported
+}
+
+for cursor := ""; ; {
+	page, err := pager.ListCursorPage(ctx, "reports", cursor, 50)
+	if err != nil {
+		return err
+	}
+	for _, entry := range page.Entries {
+		fmt.Println(entry.Path)
+	}
+	if page.NextCursor == "" {
+		break
+	}
+	cursor = page.NextCursor
+}
+```
+
+S3 accepts limits from 1 to 1,000. A directory marker can consume a slot without adding an entry, so use the cursor to detect the last page. A file and directory with the same path can appear separately. Each page reflects the live listing.
+
 ## API reference
 
 See the [package documentation](https://pkg.go.dev/github.com/goforj/storage) for the full API.
@@ -394,7 +421,7 @@ fmt.Println(total)
 
 ListPage returns one page of immediate children under path.
 
-The limit bounds the returned entries. Most drivers fetch the full current listing on each call. Use WalkObjects on S3 and Azure Blob to process one provider page at a time.
+The limit bounds the returned entries. Most drivers fetch the full current listing on each call. Use [cursor pagination](#cursor-pagination) for immediate children on S3, or WalkObjects on S3 and Azure Blob for a flat object listing.
 
 ```go
 disk, err := storage.Build(context.Background(), memorystorage.Config{})
