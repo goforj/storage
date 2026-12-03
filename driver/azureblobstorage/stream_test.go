@@ -295,6 +295,25 @@ func TestPutObjectRejectsStalledReaders(t *testing.T) {
 	}
 }
 
+// TestReadUploadBlockCancellation checks both sides of the source read so canceled uploads stop taking input.
+func TestReadUploadBlockCancellation(t *testing.T) {
+	t.Run("before reading", func(t *testing.T) {
+		ctx, cancel := context.WithCancel(t.Context())
+		cancel()
+		reader := fullErrorReader{errors.New("source should stay unread")}
+		if n, err := readUploadBlock(ctx, reader, make([]byte, 4)); n != 0 || !errors.Is(err, context.Canceled) {
+			t.Fatalf("read returned %d bytes and %v, want cancellation before the read", n, err)
+		}
+	})
+	t.Run("while reading", func(t *testing.T) {
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		if n, err := readUploadBlock(ctx, cancelOnRead{cancel}, make([]byte, 4)); n != 1 || !errors.Is(err, context.Canceled) {
+			t.Fatalf("read returned %d bytes and %v, want cancellation after the first byte", n, err)
+		}
+	})
+}
+
 // TestBlockBodyDetachesBuffer verifies that a late transport read cannot reach reused memory.
 func TestBlockBodyDetachesBuffer(t *testing.T) {
 	block := []byte("first")
