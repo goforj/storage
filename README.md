@@ -21,8 +21,12 @@
 <!-- goforj:navigation:start -->
 <p align="center">
   <a href="#quickstart">Quick Start</a> ·
+  <a href="#install">Install</a> ·
   <a href="#driver-matrix">Drivers</a> ·
-  <a href="#api-index">API</a>
+  <a href="#testing-with-fakes">Testing</a> ·
+  <a href="#benchmarks">Benchmarks</a> ·
+  <a href="#api-index">API</a> ·
+  <a href="#development">Development</a>
 </p>
 <!-- goforj:navigation:end -->
 
