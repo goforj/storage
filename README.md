@@ -144,7 +144,7 @@ See [FTP writes](#ftpstorage-config), [SFTP connections](#sftpstorage-config), a
 Use `storagetest.Fake(t)` to write and read files in memory during a test.
 
 ```go
-package reports
+package notes
 
 import (
 	"testing"
@@ -152,19 +152,19 @@ import (
 	"github.com/goforj/storage/storagetest"
 )
 
-// TestDailyReport checks that the fake disk returns the report as written.
-func TestDailyReport(t *testing.T) {
+// TestWriteNote checks that the fake disk returns the text as written.
+func TestWriteNote(t *testing.T) {
 	disk := storagetest.Fake(t)
-	if err := disk.Put("reports/daily.csv", []byte("total\n42\n")); err != nil {
+	if err := disk.Put("notes/hello.txt", []byte("hello from storage")); err != nil {
 		t.Fatal(err)
 	}
 
-	got, err := disk.Get("reports/daily.csv")
+	got, err := disk.Get("notes/hello.txt")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(got) != "total\n42\n" {
-		t.Fatalf("unexpected report contents: %q", got)
+	if string(got) != "hello from storage" {
+		t.Fatalf("unexpected note contents: %s", got)
 	}
 }
 ```
