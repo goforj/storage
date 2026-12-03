@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/iotest"
 
 	"cloud.google.com/go/storage"
 	"google.golang.org/api/googleapi"
@@ -244,6 +245,7 @@ type fakeGCSObject struct {
 	closeCalls int
 	abortCalls int
 	writeBuf   bytes.Buffer
+	chunkSize  int
 	deleteErr  error
 	attrs      *storage.ObjectAttrs
 	attrsErr   error
@@ -261,7 +263,8 @@ func (f *fakeGCSObject) NewReader(context.Context) (io.ReadCloser, error) {
 }
 
 // NewWriter returns a writer that records commit and abort behavior on its object.
-func (f *fakeGCSObject) NewWriter(context.Context) gcsWriter {
+func (f *fakeGCSObject) NewWriter(_ context.Context, chunkSize int) gcsWriter {
+	f.chunkSize = chunkSize
 	return &fakeGCSWriter{parent: f}
 }
 
@@ -1121,5 +1124,19 @@ func TestGCSMoveReportsProviderReadFailures(t *testing.T) {
 	bucket.objectsErr = &googleapi.Error{Code: 403}
 	if err := disk.DeleteMoveDirectory(ctx, "source"); !errors.Is(err, storagecore.ErrForbidden) {
 		t.Fatalf("directory cleanup with failed list = %v", err)
+	}
+}
+
+// TestWriteStreamEnablesResumableUpload checks the chunk size and abort behavior of a stream write.
+func TestWriteStreamEnablesResumableUpload(t *testing.T) {
+	obj := &fakeGCSObject{}
+	d := &driver{client: fakeGCSClient{bucket: &fakeGCSBucket{object: obj}}}
+	if err := d.WriteStream(t.Context(), "report", nil); !errors.Is(err, storagecore.ErrForbidden) {
+		t.Fatalf("nil reader: %v", err)
+	}
+	failed := errors.New("source read failed")
+	err := d.WriteStream(t.Context(), "report", io.MultiReader(strings.NewReader("prefix"), iotest.ErrReader(failed)))
+	if !errors.Is(err, failed) || obj.chunkSize != 4<<20 || obj.closeCalls != 0 || obj.abortCalls != 1 || !errors.Is(obj.abortWith, failed) {
+		t.Fatalf("stream error %v, chunk size %d, closes %d, aborts %d", err, obj.chunkSize, obj.closeCalls, obj.abortCalls)
 	}
 }

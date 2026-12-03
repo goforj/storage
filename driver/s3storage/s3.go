@@ -322,14 +322,7 @@ func (d *driver) Delete(ctx context.Context, p string) error {
 	if entry.IsDir {
 		return d.DeleteMoveDirectory(ctx, p)
 	}
-	_, err = d.client.DeleteObject(ctx, &s3.DeleteObjectInput{
-		Bucket: aws.String(d.bucket),
-		Key:    aws.String(key),
-	})
-	if err != nil {
-		return wrapError(err)
-	}
-	return nil
+	return d.deleteFileKey(ctx, key)
 }
 
 // DeleteMoveDirectory removes only an empty directory marker, even if a file appears at its logical path.
@@ -567,8 +560,17 @@ func (d *driver) Walk(ctx context.Context, p string, fn func(storagecore.Entry) 
 		prefix += "/"
 	}
 
+	return d.walkDirectory(ctx, requestedPath, prefix, false, fn)
+}
+
+// walkDirectory lists descendants and preserves both entry kinds for typed directory moves.
+func (d *driver) walkDirectory(ctx context.Context, requestedPath, prefix string, separateKinds bool, fn func(storagecore.Entry) error) error {
 	entryByPath := map[string]storagecore.Entry{}
-	found := normalized == ""
+	directoryEntries := entryByPath
+	if separateKinds {
+		directoryEntries = map[string]storagecore.Entry{}
+	}
+	found := requestedPath == ""
 	var token *string
 	for {
 		out, err := d.client.ListObjectsV2(ctx, &s3.ListObjectsV2Input{
@@ -584,6 +586,9 @@ func (d *driver) Walk(ctx context.Context, p string, fn func(storagecore.Entry) 
 				return err
 			}
 			key := aws.ToString(obj.Key)
+			if separateKinds && !strings.HasPrefix(key, prefix) {
+				return fmt.Errorf("%w: S3 listing returned an object outside %q", storagecore.ErrUnsupported, requestedPath)
+			}
 			if key != "" {
 				found = true
 			}
@@ -593,10 +598,10 @@ func (d *driver) Walk(ctx context.Context, p string, fn func(storagecore.Entry) 
 			if strings.HasSuffix(key, "/") {
 				dir := strings.TrimSuffix(d.stripPrefix(key), "/")
 				if dir != "" && dir != requestedPath && (requestedPath == "" || strings.HasPrefix(dir, requestedPath+"/")) {
-					addDirectoryEntry(entryByPath, dir)
+					addDirectoryEntry(directoryEntries, dir)
 					for _, parent := range recursiveParentDirs(dir + "/marker") {
 						if parent != requestedPath && (requestedPath == "" || strings.HasPrefix(parent, requestedPath+"/")) {
-							addDirectoryEntry(entryByPath, parent)
+							addDirectoryEntry(directoryEntries, parent)
 						}
 					}
 				}
@@ -610,13 +615,16 @@ func (d *driver) Walk(ctx context.Context, p string, fn func(storagecore.Entry) 
 				if dir == requestedPath || (requestedPath != "" && !strings.HasPrefix(dir, requestedPath+"/")) {
 					continue
 				}
-				addDirectoryEntry(entryByPath, dir)
+				addDirectoryEntry(directoryEntries, dir)
 			}
 			entryByPath[rel] = storagecore.Entry{
 				Path:  rel,
 				Size:  aws.ToInt64(obj.Size),
 				IsDir: false,
 			}
+		}
+		if separateKinds && aws.ToBool(out.IsTruncated) && (aws.ToString(out.NextContinuationToken) == "" || aws.ToString(out.NextContinuationToken) == aws.ToString(token)) {
+			return fmt.Errorf("storage: S3 directory listing did not advance")
 		}
 		if aws.ToBool(out.IsTruncated) && out.NextContinuationToken != nil {
 			token = out.NextContinuationToken
@@ -630,6 +638,11 @@ func (d *driver) Walk(ctx context.Context, p string, fn func(storagecore.Entry) 
 	entries := make([]storagecore.Entry, 0, len(entryByPath))
 	for _, entry := range entryByPath {
 		entries = append(entries, entry)
+	}
+	if separateKinds {
+		for _, entry := range directoryEntries {
+			entries = append(entries, entry)
+		}
 	}
 	slices.SortFunc(entries, func(a, b storagecore.Entry) int {
 		return strings.Compare(a.Path, b.Path)

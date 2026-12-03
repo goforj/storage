@@ -191,6 +191,10 @@ func (r *exactReader) Read(p []byte) (int, error) {
 		return 0, err
 	}
 	n, err := r.reader.Read(p)
+	if err != nil && !errors.Is(err, io.EOF) {
+		// The SDK can discard an error returned alongside a full block.
+		return 0, err
+	}
 	if errors.Is(err, io.EOF) && r.reader.N != 0 {
 		return n, io.ErrUnexpectedEOF
 	}

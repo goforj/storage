@@ -60,11 +60,15 @@ func TestStorageContract_AllDrivers(t *testing.T) {
 			verifyWalk(t, store)
 			switch fx.name {
 			case "local", "s3", "gcs", "azureblob":
-				verifyStreamReads(t, store, fx.name == "local" || fx.name == "s3")
+				verifyStreamReads(t, store, true)
+			}
+			if fx.name == "gcs" || fx.name == "azureblob" {
+				verifyCloudStreamWrites(t, store)
 			}
 			if fx.name == "s3" {
 				verifyCursorListing(t, store)
 				verifyS3Transfers(t, store)
+				verifyS3EntryMutations(t, store)
 			}
 		})
 	}
@@ -91,6 +95,110 @@ func verifyStreamReads(t *testing.T, disk storage.Storage, canWriteStream bool) 
 	if got, err := storage.GetWithLimit(ctx, disk, path, 1); got != nil || !errors.Is(err, storage.ErrTooLarge) {
 		t.Fatalf("GetWithLimit overflow = %q, %v", got, err)
 	}
+}
+
+// verifyCloudStreamWrites checks cross-disk copying and preservation of an object after a bad source read.
+func verifyCloudStreamWrites(t *testing.T, disk storage.Storage) {
+	t.Helper()
+	ctx := t.Context()
+	const path = "cloud-stream/report.csv"
+	local, err := storage.Build(ctx, localstorage.Config{Root: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = local.Close() })
+
+	source := strings.NewReader(strings.Repeat("total,42\n", 600_000))
+	want := sha256.New()
+	if err := storage.WriteStream(ctx, local, path, io.TeeReader(source, want)); err != nil {
+		t.Fatal(err)
+	}
+	if err := disk.Put(ctx, path, []byte("old data")); err != nil {
+		t.Fatal(err)
+	}
+	reader, err := storage.ReadStream(ctx, local, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	readErr := errors.New("source failed after first chunk")
+	uploadErr := storage.WriteStream(ctx, disk, path, io.MultiReader(reader, iotest.ErrReader(readErr)))
+	if err := reader.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if !errors.Is(uploadErr, readErr) {
+		t.Fatalf("upload error = %v, want source error", uploadErr)
+	}
+	storagetest.AssertContents(t, disk, path, []byte("old data"))
+
+	if err := storage.CopyFile(ctx, local, path, disk, path); err != nil {
+		t.Fatal(err)
+	}
+	gotReader, err := storage.ReadStream(ctx, disk, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := sha256.New()
+	_, err = io.Copy(got, gotReader)
+	if err := errors.Join(err, gotReader.Close()); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(got.Sum(nil), want.Sum(nil)) {
+		t.Fatal("cloud copy did not preserve the source bytes")
+	}
+}
+
+// verifyS3EntryMutations checks exact-kind file and folder mutations against RustFS.
+func verifyS3EntryMutations(t *testing.T, disk storage.Storage) {
+	t.Helper()
+	ctx := t.Context()
+	put := func(path, body string) {
+		t.Helper()
+		if err := disk.Put(ctx, path, []byte(body)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	put("typed/shared", "file")
+	put("typed/shared/child", "folder child")
+	if err := storage.MoveEntry(ctx, disk, storage.Entry{Path: "typed/shared", IsDir: true}, "typed/renamed"); err != nil {
+		t.Fatal(err)
+	}
+	storagetest.AssertContents(t, disk, "typed/shared", []byte("file"))
+	storagetest.AssertContents(t, disk, "typed/renamed/child", []byte("folder child"))
+	storagetest.AssertMissing(t, disk, "typed/shared/child")
+	put("typed/renamed", "independent file")
+	if err := storage.MoveEntry(ctx, disk, storage.Entry{Path: "typed/renamed"}, "typed/renamed-file"); err != nil {
+		t.Fatal(err)
+	}
+	storagetest.AssertContents(t, disk, "typed/renamed-file", []byte("independent file"))
+	storagetest.AssertContents(t, disk, "typed/renamed/child", []byte("folder child"))
+
+	if err := disk.MakeDir(ctx, "typed/shared"); err != nil {
+		t.Fatal(err)
+	}
+	if err := storage.DeleteEntry(ctx, disk, storage.Entry{Path: "typed/shared", IsDir: true}); err != nil {
+		t.Fatal(err)
+	}
+	storagetest.AssertContents(t, disk, "typed/shared", []byte("file"))
+	if err := storage.MoveEntry(ctx, disk, storage.Entry{Path: "typed/shared", IsDir: true}, "typed/unused"); !errors.Is(err, storage.ErrNotFound) {
+		t.Fatalf("marker still present or unexpected error: %v", err)
+	}
+
+	put("typed/renamed", "replacement file")
+	if err := storage.DeleteEntry(ctx, disk, storage.Entry{Path: "typed/renamed"}); err != nil {
+		t.Fatal(err)
+	}
+	storagetest.AssertMissing(t, disk, "typed/renamed")
+	storagetest.AssertContents(t, disk, "typed/renamed/child", []byte("folder child"))
+
+	put("typed/collision/leaf", "nested file")
+	put("typed/collision/leaf/child", "nested folder")
+	if err := storage.MoveEntry(ctx, disk, storage.Entry{Path: "typed/collision", IsDir: true}, "typed/nested"); err != nil {
+		t.Fatal(err)
+	}
+	storagetest.AssertContents(t, disk, "typed/nested/leaf", []byte("nested file"))
+	storagetest.AssertContents(t, disk, "typed/nested/leaf/child", []byte("nested folder"))
+	storagetest.AssertMissing(t, disk, "typed/collision/leaf")
+	storagetest.AssertMissing(t, disk, "typed/collision/leaf/child")
 }
 
 // verifyS3Transfers exercises a multipart copy and signed GET and PUT against RustFS.
