@@ -219,7 +219,7 @@ type ListPageResult = storagecore.ListPageResult
 type PagedStorage interface {
 	// ListPage returns one page of immediate children under path.
 	//
-	// The limit bounds the returned entries. Most drivers fetch the full current listing on each call. Use [cursor pagination](#cursor-pagination) for immediate children on S3, or WalkObjects on S3 and Azure Blob for a flat object listing.
+	// The limit bounds the returned entries. Most drivers fetch the full current listing on each call. Use [cursor pagination](#cursor-pagination) for immediate children on S3 and GCS, or WalkObjects on S3 and Azure Blob for a flat object listing.
 	// @group Directories
 	//
 	// Example: list one child at a time

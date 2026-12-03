@@ -12,6 +12,7 @@ import (
 	"cloud.google.com/go/storage"
 	"google.golang.org/api/googleapi"
 	"google.golang.org/api/iterator"
+	storageapi "google.golang.org/api/storage/v1"
 
 	"github.com/goforj/storage/storagecore"
 )
@@ -168,6 +169,11 @@ func TestGCSInvalidPathsAndThinWrappers(t *testing.T) {
 
 // Bucket returns the fake bucket shared by driver tests.
 func (f fakeGCSClient) Bucket(string) gcsBucketHandle { return f.bucket }
+
+// ListObjectsPage rejects cursor calls in fixtures that exercise the buffered APIs.
+func (f fakeGCSClient) ListObjectsPage(context.Context, string, string, string, int) (*storageapi.Objects, error) {
+	return nil, storagecore.ErrUnsupported
+}
 
 // Close makes fake client cleanup succeed.
 func (f fakeGCSClient) Close() error { return nil }
