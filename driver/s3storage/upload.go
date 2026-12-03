@@ -14,8 +14,9 @@ import (
 )
 
 const (
-	streamPartSize = 16 << 20
-	streamMaxParts = 10_000
+	streamProbeSize = 64 << 10
+	streamPartSize  = 16 << 20
+	streamMaxParts  = 10_000
 )
 
 type multipartAPI interface {
@@ -39,15 +40,14 @@ func (d *driver) WriteStream(ctx context.Context, p string, src io.Reader) error
 		return err
 	}
 	src = objectContextReader{ctx: ctx, reader: src}
-	buf := make([]byte, streamPartSize)
-	n, eof, err := readUploadPart(src, buf)
+	part, eof, err := firstUploadPart(src)
 	if err != nil {
 		return err
 	}
 	if eof {
 		_, err := d.client.PutObject(ctx, &s3.PutObjectInput{
 			Bucket: aws.String(d.bucket), Key: aws.String(key),
-			Body: bytes.NewReader(buf[:n]), ContentLength: aws.Int64(int64(n)),
+			Body: bytes.NewReader(part), ContentLength: aws.Int64(int64(len(part))),
 		})
 		return wrapError(err)
 	}
@@ -55,13 +55,28 @@ func (d *driver) WriteStream(ctx context.Context, p string, src io.Reader) error
 	if !ok {
 		return storagecore.ErrUnsupported
 	}
-	return uploadParts(ctx, client, d.bucket, key, src, buf[:n])
+	return uploadParts(ctx, client, d.bucket, key, src, part)
+}
+
+// firstUploadPart uses a small buffer for ordinary files and allocates a multipart buffer only as needed.
+func firstUploadPart(src io.Reader) ([]byte, bool, error) {
+	probe := make([]byte, streamProbeSize)
+	n, eof, err := readUploadPart(src, probe)
+	if err != nil || eof {
+		return probe[:n], eof, err
+	}
+	part := make([]byte, streamPartSize)
+	copy(part, probe)
+	remaining, eof, err := readUploadPart(src, part[n:])
+	return part[:n+remaining], eof, err
 }
 
 // uploadParts commits only after the source reaches EOF and aborts unfinished uploads on failure.
 func uploadParts(ctx context.Context, client multipartAPI, bucket, key string, src io.Reader, buf []byte) (err error) {
 	bucketName, objectKey := aws.String(bucket), aws.String(key)
-	start, err := client.CreateMultipartUpload(ctx, &s3.CreateMultipartUploadInput{Bucket: bucketName, Key: objectKey})
+	start, err := client.CreateMultipartUpload(ctx, &s3.CreateMultipartUploadInput{
+		Bucket: bucketName, Key: objectKey, ChecksumAlgorithm: types.ChecksumAlgorithmCrc32,
+	})
 	if err != nil {
 		return wrapError(err)
 	}
@@ -93,6 +108,7 @@ func uploadParts(ctx context.Context, client multipartAPI, bucket, key string, s
 		part, uploadErr := client.UploadPart(ctx, &s3.UploadPartInput{
 			Bucket: bucketName, Key: objectKey, UploadId: uploadID, PartNumber: partNumber,
 			Body: bytes.NewReader(buf[:n]), ContentLength: aws.Int64(int64(n)),
+			ChecksumAlgorithm: types.ChecksumAlgorithmCrc32,
 		})
 		if uploadErr != nil {
 			return wrapError(uploadErr)
@@ -100,7 +116,9 @@ func uploadParts(ctx context.Context, client multipartAPI, bucket, key string, s
 		if part == nil || aws.ToString(part.ETag) == "" {
 			return fmt.Errorf("storage: S3 did not return an ETag for part %d", *partNumber)
 		}
-		parts = append(parts, types.CompletedPart{ETag: part.ETag, PartNumber: partNumber})
+		parts = append(parts, types.CompletedPart{
+			ETag: part.ETag, PartNumber: partNumber, ChecksumCRC32: part.ChecksumCRC32,
+		})
 		if eof {
 			break
 		}

@@ -151,7 +151,7 @@ If a backend would benefit from a first-class driver, [open an issue](https://gi
 
 ## Transfer files
 
-Use `storage.WriteStream` to write from an `io.Reader` to a local or S3 disk. The caller closes the reader. S3 accepts streams of unknown length through multipart upload. Each upload uses one 16 MiB buffer and supports up to 10,000 parts. The previous object stays available while the new upload is in progress.
+Use `storage.WriteStream` to write from an `io.Reader` to a local or S3 disk. The caller closes the reader. S3 accepts streams of unknown length through multipart upload. S3 buffers small files in 64 KiB and uses 16 MiB parts for larger transfers, up to 10,000 parts. The previous object stays available while the new upload is in progress.
 
 The [CSV import example](examples/import_csv/main.go) streams an HTTP response into S3. To run it, start the RustFS service from the [backup example](examples/backup/README.md). Run `go run ./import_csv <export-url>` from `examples` with a working HTTP export URL. The command writes the response to `exports/orders.csv`.
 

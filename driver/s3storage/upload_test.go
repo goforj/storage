@@ -4,12 +4,14 @@ import (
 	"context"
 	"errors"
 	"io"
+	"slices"
 	"strings"
 	"testing"
 	"testing/iotest"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
+	"github.com/aws/aws-sdk-go-v2/service/s3/types"
 	"github.com/goforj/storage/storagecore"
 )
 
@@ -23,7 +25,10 @@ type multipartFixture struct {
 }
 
 // CreateMultipartUpload returns the configured upload ID or initiation error.
-func (f *multipartFixture) CreateMultipartUpload(context.Context, *s3.CreateMultipartUploadInput, ...func(*s3.Options)) (*s3.CreateMultipartUploadOutput, error) {
+func (f *multipartFixture) CreateMultipartUpload(_ context.Context, input *s3.CreateMultipartUploadInput, _ ...func(*s3.Options)) (*s3.CreateMultipartUploadOutput, error) {
+	if input.ChecksumAlgorithm != types.ChecksumAlgorithmCrc32 {
+		return nil, errors.New("unexpected upload checksum algorithm")
+	}
 	out := &s3.CreateMultipartUploadOutput{}
 	if !f.omitID {
 		out.UploadId = aws.String("upload-1")
@@ -35,10 +40,13 @@ func (f *multipartFixture) CreateMultipartUpload(context.Context, *s3.CreateMult
 func (f *multipartFixture) UploadPart(_ context.Context, input *s3.UploadPartInput, _ ...func(*s3.Options)) (*s3.UploadPartOutput, error) {
 	n, err := io.Copy(io.Discard, input.Body)
 	f.partLengths = append(f.partLengths, n)
+	if input.ChecksumAlgorithm != types.ChecksumAlgorithmCrc32 {
+		return nil, errors.New("unexpected part checksum algorithm")
+	}
 	if err != nil || n != aws.ToInt64(input.ContentLength) {
 		return nil, errors.New("incorrect upload part body length")
 	}
-	out := &s3.UploadPartOutput{}
+	out := &s3.UploadPartOutput{ChecksumCRC32: aws.String("part-checksum")}
 	if !f.omitETag {
 		out.ETag = aws.String("etag")
 	}
@@ -49,7 +57,7 @@ func (f *multipartFixture) UploadPart(_ context.Context, input *s3.UploadPartInp
 func (f *multipartFixture) CompleteMultipartUpload(_ context.Context, input *s3.CompleteMultipartUploadInput, _ ...func(*s3.Options)) (*s3.CompleteMultipartUploadOutput, error) {
 	f.completed = true
 	for i, part := range input.MultipartUpload.Parts {
-		if aws.ToInt32(part.PartNumber) != int32(i+1) || aws.ToString(part.ETag) != "etag" {
+		if aws.ToInt32(part.PartNumber) != int32(i+1) || aws.ToString(part.ETag) != "etag" || aws.ToString(part.ChecksumCRC32) != "part-checksum" {
 			return nil, errors.New("incorrect completed part")
 		}
 	}
@@ -163,5 +171,23 @@ func TestMultipartBoundaries(t *testing.T) {
 	}
 	if _, _, err := readUploadPart(emptyReader{}, make([]byte, 1)); !errors.Is(err, io.ErrNoProgress) {
 		t.Fatalf("stalled reader: %v", err)
+	}
+}
+
+// TestFirstUploadPart checks buffer size, content, and EOF around both size boundaries.
+func TestFirstUploadPart(t *testing.T) {
+	for _, size := range []int{0, streamProbeSize - 1, streamProbeSize + 1, streamPartSize} {
+		src := io.LimitReader(repeatedByte{}, int64(size))
+		part, eof, err := firstUploadPart(src)
+		wantCapacity := streamProbeSize
+		if size >= streamProbeSize {
+			wantCapacity = streamPartSize
+		}
+		if err != nil || len(part) != size || cap(part) != wantCapacity || eof != (size < streamPartSize) {
+			t.Fatalf("size %d: part length %d, capacity %d, EOF %t, error %v", size, len(part), cap(part), eof, err)
+		}
+		if slices.ContainsFunc(part, func(b byte) bool { return b != 'x' }) {
+			t.Fatal("first part did not preserve source bytes")
+		}
 	}
 }

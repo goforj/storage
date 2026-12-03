@@ -12,7 +12,7 @@ func AssertExists(t testing.TB, disk storage.Storage, path string) {
 	t.Helper()
 	exists, err := disk.Exists(t.Context(), path)
 	if err != nil {
-		t.Errorf("stat %q: %v", path, err)
+		t.Errorf("check existence of %q: %v", path, err)
 	} else if !exists {
 		t.Errorf("expected %q to exist", path)
 	}
@@ -23,7 +23,7 @@ func AssertMissing(t testing.TB, disk storage.Storage, path string) {
 	t.Helper()
 	exists, err := disk.Exists(t.Context(), path)
 	if err != nil {
-		t.Errorf("stat %q: %v", path, err)
+		t.Errorf("check existence of %q: %v", path, err)
 	} else if exists {
 		t.Errorf("expected %q to be absent", path)
 	}
@@ -36,6 +36,19 @@ func AssertContents(t testing.TB, disk storage.Storage, path string, want []byte
 	if err != nil {
 		t.Errorf("read %q: %v", path, err)
 	} else if !bytes.Equal(got, want) {
-		t.Errorf("contents of %q = %.120q, want %.120q", path, got, want)
+		offset := mismatchOffset(got, want)
+		t.Errorf("contents of %q differ at byte %d: got %.16q (%d bytes total), want %.16q (%d bytes total)",
+			path, offset, got[offset:], len(got), want[offset:], len(want))
 	}
+}
+
+// mismatchOffset returns the first differing byte or the end of the shorter input.
+func mismatchOffset(got, want []byte) int {
+	end := min(len(got), len(want))
+	for i := range end {
+		if got[i] != want[i] {
+			return i
+		}
+	}
+	return end
 }
