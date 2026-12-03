@@ -2,7 +2,6 @@ package azureblobstorage
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -88,15 +87,13 @@ func (d *driver) PutObject(ctx context.Context, key string, body io.Reader, opts
 		values[name] = &v
 	}
 	reader := &exactReader{ctx: ctx, reader: io.LimitedReader{R: body, N: opts.Size}}
-	result, err := d.container.NewBlockBlobClient(name).UploadStream(ctx, reader, &blockblob.UploadStreamOptions{
-		BlockSize: blockSize, Concurrency: 2, Metadata: values,
-		HTTPHeaders: &blob.HTTPHeaders{
-			BlobContentType: optional(m.ContentType), BlobContentEncoding: optional(m.ContentEncoding),
-			BlobContentDisposition: optional(m.ContentDisposition), BlobCacheControl: optional(m.CacheControl),
-		},
-	})
+	headers := &blob.HTTPHeaders{
+		BlobContentType: optional(m.ContentType), BlobContentEncoding: optional(m.ContentEncoding),
+		BlobContentDisposition: optional(m.ContentDisposition), BlobCacheControl: optional(m.CacheControl),
+	}
+	result, err := uploadBlocks(ctx, d.container.NewBlockBlobClient(name), reader, blockSize, values, headers)
 	if err != nil {
-		return storagecore.ObjectInfo{}, wrapError(err)
+		return storagecore.ObjectInfo{}, err
 	}
 	return storagecore.ObjectInfo{
 		Key: key, Size: opts.Size, ETag: string(value(result.ETag)), Version: value(result.VersionID),
@@ -184,21 +181,26 @@ func (r *exactReader) Read(p []byte) (int, error) {
 	}
 	if r.reader.N == 0 {
 		var extra [1]byte
-		n, err := io.ReadFull(r.reader.R, extra[:])
+		n, err := r.reader.R.Read(extra[:])
+		if canceled := r.ctx.Err(); canceled != nil {
+			return 0, canceled
+		}
 		if n != 0 {
 			return 0, fmt.Errorf("%w: Azure Blob stream exceeds its declared size", storagecore.ErrForbidden)
 		}
 		return 0, err
 	}
 	n, err := r.reader.Read(p)
-	if err != nil && !errors.Is(err, io.EOF) {
-		// The SDK can discard an error returned alongside a full block.
+	if canceled := r.ctx.Err(); canceled != nil {
+		return 0, canceled
+	}
+	if err != nil && err != io.EOF {
 		return 0, err
 	}
-	if errors.Is(err, io.EOF) && r.reader.N != 0 {
+	if err == io.EOF && r.reader.N != 0 {
 		return n, io.ErrUnexpectedEOF
 	}
-	if errors.Is(err, io.EOF) && n > 0 {
+	if err == io.EOF && n > 0 {
 		return n, nil
 	}
 	return n, err

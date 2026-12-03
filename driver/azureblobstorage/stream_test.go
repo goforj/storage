@@ -42,7 +42,6 @@ func TestBoundedUploadReader(t *testing.T) {
 		{"shorter", strings.NewReader("data"), 5, "data", nil},
 		{"excess", strings.NewReader("extra"), 4, "extr", storagecore.ErrForbidden},
 		{"source error at boundary", fullErrorReader{failed}, 4, "", failed},
-		{"no progress", stuckUploadReader{}, 4, "", io.ErrNoProgress},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			reader := &boundedUploadReader{ctx: t.Context(), reader: io.LimitedReader{R: tc.reader, N: tc.limit}}
@@ -210,6 +209,60 @@ func TestWriteStreamSingleRequest(t *testing.T) {
 	}
 	if len(bodies) != 0 {
 		t.Fatal("sent a request after a source failure")
+	}
+}
+
+// TestPutObjectStopsReadingAfterStageFailure checks that a rejected block leaves the rest of a sized stream unread.
+func TestPutObjectStopsReadingAfterStageFailure(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if _, err := io.Copy(io.Discard, r.Body); err != nil {
+			t.Errorf("reading block: %v", err)
+		}
+		if r.URL.Query().Get("comp") != "block" {
+			t.Errorf("unexpected request: %v", r.URL)
+		}
+		w.WriteHeader(http.StatusForbidden)
+	}))
+	t.Cleanup(server.Close)
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	disk, err := New(ctx, Config{
+		Container: "backups", ConnectionString: "BlobEndpoint=" + server.URL + ";SharedAccessSignature=example",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer disk.Close()
+	const size = 8 * streamBlockSize
+	reader := &uploadTestReader{remaining: size}
+	if _, err := disk.(*driver).PutObject(ctx, "object", reader, storagecore.PutObjectOptions{Size: size}); !errors.Is(err, storagecore.ErrForbidden) {
+		t.Fatalf("upload returned %v, want ErrForbidden", err)
+	}
+	if reader.remaining != size-streamBlockSize {
+		t.Fatalf("read %d bytes before returning the provider error", size-reader.remaining)
+	}
+}
+
+// TestPutObjectRejectsStalledReaders checks the inputs before and at the declared size boundary.
+func TestPutObjectRejectsStalledReaders(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		t.Errorf("unexpected upload request: %v", r.URL)
+		w.WriteHeader(http.StatusBadRequest)
+	}))
+	t.Cleanup(server.Close)
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	disk, err := New(ctx, Config{
+		Container: "backups", ConnectionString: "BlobEndpoint=" + server.URL + ";SharedAccessSignature=example",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer disk.Close()
+	for _, size := range []int64{0, 1} {
+		if _, err := disk.(*driver).PutObject(ctx, "object", stuckUploadReader{}, storagecore.PutObjectOptions{Size: size}); !errors.Is(err, io.ErrNoProgress) {
+			t.Errorf("size %d returned %v, want ErrNoProgress", size, err)
+		}
 	}
 }
 
