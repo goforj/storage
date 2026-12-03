@@ -4,6 +4,7 @@
 package main
 
 import (
+	"context"
 	"github.com/goforj/storage/driver/dropboxstorage"
 	"log"
 	"os"
@@ -14,7 +15,7 @@ func main() {
 	// New prepares a Dropbox disk using an access token.
 
 	// Example: dropbox storage
-	disk, err := dropboxstorage.New(dropboxstorage.Config{
+	disk, err := dropboxstorage.New(context.Background(), dropboxstorage.Config{
 		Token: os.Getenv("DROPBOX_ACCESS_TOKEN"),
 	})
 	if err != nil {

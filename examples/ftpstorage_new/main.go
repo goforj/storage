@@ -4,6 +4,7 @@
 package main
 
 import (
+	"context"
 	"github.com/goforj/storage/driver/ftpstorage"
 	"log"
 	"os"
@@ -16,7 +17,7 @@ func main() {
 	// Enable `StagedWrites` to publish uploads by rename. This requires server support and rename permission. Interrupted direct uploads can leave a partial file.
 
 	// Example: ftp storage
-	disk, err := ftpstorage.New(ftpstorage.Config{
+	disk, err := ftpstorage.New(context.Background(), ftpstorage.Config{
 		Host:     "files.example.com",
 		User:     "backups",
 		Password: os.Getenv("FTP_PASSWORD"),

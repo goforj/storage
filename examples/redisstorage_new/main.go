@@ -4,6 +4,7 @@
 package main
 
 import (
+	"context"
 	"github.com/goforj/storage/driver/redisstorage"
 	"log"
 )
@@ -15,7 +16,7 @@ func main() {
 	// When upgrading from v0.4.6 or earlier, stop all clients sharing a database and prefix, upgrade them together, then restart them. Older clients cannot read the new index.
 
 	// Example: redis storage
-	disk, err := redisstorage.New(redisstorage.Config{
+	disk, err := redisstorage.New(context.Background(), redisstorage.Config{
 		Addr:   "127.0.0.1:6379",
 		Prefix: "scratch",
 	})

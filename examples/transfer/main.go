@@ -127,7 +127,7 @@ func runDriver(ctx context.Context, name string, total, objectSize int64, root, 
 	if err != nil {
 		return err
 	}
-	disk, err := storage.BuildContext(ctx, cfg)
+	disk, err := storage.Build(ctx, cfg)
 	if err != nil {
 		return err
 	}
@@ -161,7 +161,7 @@ func configuration(ctx context.Context, name, root, token string) (storage.Drive
 			Bucket: bucket, Region: "us-east-1", Endpoint: "http://" + loopback + ":19090",
 			AccessKeyID: demoUser, SecretAccessKey: demoPassword, UsePathStyle: true,
 		}
-		return cfg, s3storage.PrepareBucketContext(ctx, cfg)
+		return cfg, s3storage.PrepareBucket(ctx, cfg)
 	case "azureblob":
 		// Match the disposable Azurite account in compose.yaml.
 		fixtureKey := base64.StdEncoding.EncodeToString([]byte("storage-transfer-fixture"))
@@ -242,19 +242,18 @@ func transfer(ctx context.Context, disk storage.Storage, objects storagecore.Obj
 	defer func() {
 		cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
 		defer cancel()
-		deleteErr := disk.WithContext(cleanup).Delete(key)
+		deleteErr := disk.Delete(cleanup, key)
 		if deleteErr != nil && !errors.Is(deleteErr, storage.ErrNotFound) {
 			err = errors.Join(err, fmt.Errorf("delete %s: %w", key, deleteErr))
 		}
 	}()
 
 	expected := sha256.Sum256(payload)
-	disk = disk.WithContext(ctx)
 	start := time.Now()
 	if objects == nil {
-		err = disk.Put(key, payload)
+		err = disk.Put(ctx, key, payload)
 	} else {
-		_, err = objects.PutObjectContext(ctx, key, bytes.NewReader(payload), storagecore.PutObjectOptions{Size: int64(len(payload))})
+		_, err = objects.PutObject(ctx, key, bytes.NewReader(payload), storagecore.PutObjectOptions{Size: int64(len(payload))})
 	}
 	put = time.Since(start)
 	if err != nil {
@@ -276,13 +275,13 @@ func transfer(ctx context.Context, disk storage.Storage, objects storagecore.Obj
 // readChecksum checks the downloaded bytes while keeping S3 streaming reads bounded.
 func readChecksum(ctx context.Context, disk storage.Storage, objects storagecore.ObjectStorage, key string) (int64, [sha256.Size]byte, error) {
 	if objects == nil {
-		data, err := disk.Get(key)
+		data, err := disk.Get(ctx, key)
 		if err != nil {
 			return 0, [sha256.Size]byte{}, err
 		}
 		return int64(len(data)), sha256.Sum256(data), nil
 	}
-	reader, err := objects.OpenObjectContext(ctx, key, storagecore.OpenObjectOptions{})
+	reader, err := objects.OpenObject(ctx, key, storagecore.OpenObjectOptions{})
 	if err != nil {
 		return 0, [sha256.Size]byte{}, err
 	}

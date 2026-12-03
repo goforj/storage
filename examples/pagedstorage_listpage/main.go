@@ -4,6 +4,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"github.com/goforj/storage"
 	"github.com/goforj/storage/driver/memorystorage"
@@ -15,17 +16,17 @@ func main() {
 	// ListPage returns one page of immediate children under path.
 	//
 	// Most drivers fetch the full current listing on each call. On S3, use
-	// WalkObjectsContext to process one provider page at a time.
+	// WalkObjects to process one provider page at a time.
 
 	// Example: list one child at a time
-	disk, err := storage.Build(memorystorage.Config{})
+	disk, err := storage.Build(context.Background(), memorystorage.Config{})
 	if err != nil {
 		log.Fatal(err)
 	}
-	if err := disk.Put("docs/a.txt", []byte("a")); err != nil {
+	if err := disk.Put(context.Background(), "docs/a.txt", []byte("a")); err != nil {
 		log.Fatal(err)
 	}
-	if err := disk.Put("docs/b.txt", []byte("b")); err != nil {
+	if err := disk.Put(context.Background(), "docs/b.txt", []byte("b")); err != nil {
 		log.Fatal(err)
 	}
 	paged, ok := disk.(storage.PagedStorage)
@@ -34,7 +35,7 @@ func main() {
 	}
 
 	for offset := 0; ; {
-		page, err := paged.ListPage("docs", offset, 1)
+		page, err := paged.ListPage(context.Background(), "docs", offset, 1)
 		if err != nil {
 			log.Fatal(err)
 		}

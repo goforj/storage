@@ -4,6 +4,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"github.com/goforj/storage"
 	"github.com/goforj/storage/driver/memorystorage"
@@ -22,18 +23,18 @@ func main() {
 	// ErrConflict and keeps the changed source.
 
 	// Example: move an object
-	disk, err := storage.Build(memorystorage.Config{})
+	disk, err := storage.Build(context.Background(), memorystorage.Config{})
 	if err != nil {
 		log.Fatal(err)
 	}
-	if err := disk.Put("docs/readme.txt", []byte("hello")); err != nil {
+	if err := disk.Put(context.Background(), "docs/readme.txt", []byte("hello")); err != nil {
 		log.Fatal(err)
 	}
 
-	if err := disk.Move("docs/readme.txt", "archive/readme.txt"); err != nil {
+	if err := disk.Move(context.Background(), "docs/readme.txt", "archive/readme.txt"); err != nil {
 		log.Fatal(err)
 	}
-	data, err := disk.Get("archive/readme.txt")
+	data, err := disk.Get(context.Background(), "archive/readme.txt")
 	if err != nil {
 		log.Fatal(err)
 	}

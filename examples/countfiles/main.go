@@ -4,6 +4,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"github.com/goforj/storage"
 	"github.com/goforj/storage/driver/memorystorage"
@@ -14,20 +15,25 @@ import (
 func main() {
 	// CountFiles returns the recursive count of non-directory entries under path.
 	//
-	// Use `CountFilesContext` when a request needs cancellation or a deadline.
+	// CountFiles uses Walk under the hood, so it works across drivers that support
+	// recursive traversal.
 
-	// Example: count files on a disk
-	disk, err := storage.Build(memorystorage.Config{})
+	// Example: count files in nested folders
+	ctx := context.Background()
+	disk, err := storage.Build(ctx, memorystorage.Config{})
 	if err != nil {
 		log.Fatal(err)
 	}
-	if err := disk.Put("docs/readme.txt", []byte("hello")); err != nil {
+	defer disk.Close()
+
+	if err := disk.Put(ctx, "docs/readme.txt", []byte("hello")); err != nil {
 		log.Fatal(err)
 	}
-	if err := disk.Put("docs/archive/guide.txt", []byte("guide")); err != nil {
+	if err := disk.Put(ctx, "docs/archive/guide.txt", []byte("guide")); err != nil {
 		log.Fatal(err)
 	}
-	total, err := storage.CountFiles(disk, "docs")
+
+	total, err := storage.CountFiles(ctx, disk, "docs")
 	if err != nil {
 		log.Fatal(err)
 	}

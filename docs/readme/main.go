@@ -434,7 +434,6 @@ func renderAPI(funcs []*FuncDoc) string {
 		"Directories":         9,
 		"Construction":        8,
 		"Manager":             7,
-		"Context":             6,
 		"Streaming":           5,
 		"Paths":               4,
 		"Driver Constructors": 2,

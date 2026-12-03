@@ -23,7 +23,7 @@ func TestRedisStorageBuildAndIO(t *testing.T) {
 		}
 	})
 
-	store, err := New(Config{
+	store, err := New(ctx, Config{
 		Addr:   addr,
 		Prefix: "itest",
 	})
@@ -36,10 +36,10 @@ func TestRedisStorageBuildAndIO(t *testing.T) {
 		}
 	})
 
-	if err := store.Put("hello.txt", []byte("redis")); err != nil {
+	if err := store.Put(ctx, "hello.txt", []byte("redis")); err != nil {
 		t.Fatalf("Put: %v", err)
 	}
-	got, err := store.Get("hello.txt")
+	got, err := store.Get(ctx, "hello.txt")
 	if err != nil {
 		t.Fatalf("Get: %v", err)
 	}
@@ -53,7 +53,7 @@ func TestRedisIndexesReflectHierarchy(t *testing.T) {
 	d := newIntegrationDriver(t)
 	ctx := context.Background()
 
-	if err := d.Put("nested/leaf/file.txt", []byte("ok")); err != nil {
+	if err := d.Put(ctx, "nested/leaf/file.txt", []byte("ok")); err != nil {
 		t.Fatalf("Put: %v", err)
 	}
 
@@ -73,10 +73,10 @@ func TestRedisDeletePrunesEmptyDirectories(t *testing.T) {
 	d := newIntegrationDriver(t)
 	ctx := context.Background()
 
-	if err := d.Put("nested/leaf/file.txt", []byte("ok")); err != nil {
+	if err := d.Put(ctx, "nested/leaf/file.txt", []byte("ok")); err != nil {
 		t.Fatalf("Put: %v", err)
 	}
-	if err := d.Delete("nested/leaf/file.txt"); err != nil {
+	if err := d.Delete(ctx, "nested/leaf/file.txt"); err != nil {
 		t.Fatalf("Delete: %v", err)
 	}
 
@@ -95,10 +95,10 @@ func TestRedisMoveReindexesDirectories(t *testing.T) {
 	d := newIntegrationDriver(t)
 	ctx := context.Background()
 
-	if err := d.Put("from/leaf/file.txt", []byte("ok")); err != nil {
+	if err := d.Put(ctx, "from/leaf/file.txt", []byte("ok")); err != nil {
 		t.Fatalf("Put: %v", err)
 	}
-	if err := d.Move("from/leaf/file.txt", "to/branch/file.txt"); err != nil {
+	if err := d.Move(ctx, "from/leaf/file.txt", "to/branch/file.txt"); err != nil {
 		t.Fatalf("Move: %v", err)
 	}
 
@@ -121,25 +121,25 @@ func TestRedisListAndWalkUseIndexedHierarchy(t *testing.T) {
 		"three/file-c.txt",
 	}
 	for _, file := range files {
-		if err := d.Put(file, []byte(file)); err != nil {
+		if err := d.Put(context.Background(), file, []byte(file)); err != nil {
 			t.Fatalf("Put %q: %v", file, err)
 		}
 	}
 
-	rootEntries, err := d.List("")
+	rootEntries, err := d.List(context.Background(), "")
 	if err != nil {
 		t.Fatalf("List root: %v", err)
 	}
 	assertPaths(t, rootEntries, []string{"one", "three"})
 
-	oneEntries, err := d.List("one")
+	oneEntries, err := d.List(context.Background(), "one")
 	if err != nil {
 		t.Fatalf("List one: %v", err)
 	}
 	assertPaths(t, oneEntries, []string{"one/file-a.txt", "one/two"})
 
 	var walked []string
-	if err := d.Walk("", func(entry storagecore.Entry) error {
+	if err := d.Walk(context.Background(), "", func(entry storagecore.Entry) error {
 		walked = append(walked, entry.Path)
 		return nil
 	}); err != nil {
@@ -163,7 +163,7 @@ func newIntegrationDriver(t *testing.T) *driver {
 		}
 	})
 
-	store, err := New(Config{
+	store, err := New(ctx, Config{
 		Addr:   addr,
 		Prefix: "itest",
 	})

@@ -69,7 +69,7 @@ func TestExampleOutput(t *testing.T) {
 		{"storage_put", "docs/readme.txt 5\n"},
 		{"storage_url", "URL unsupported: true\n"},
 		{"storage_walk", "docs/archive\ndocs/archive/guide.txt\n"},
-		{"storage_withcontext", "true\n"},
+		{"storage_get", "true\n"},
 	} {
 		t.Run(example.name, func(t *testing.T) {
 			cmd := exec.Command("go", "run", ".")

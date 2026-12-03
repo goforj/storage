@@ -4,6 +4,7 @@
 package main
 
 import (
+	"context"
 	"github.com/goforj/storage/driver/rclonestorage"
 	"log"
 )
@@ -13,7 +14,7 @@ func main() {
 	// New opens an Rclone remote. All disks in a process share one Rclone configuration. Define the backups remote before opening this disk.
 
 	// Example: rclone storage
-	disk, err := rclonestorage.New(rclonestorage.Config{
+	disk, err := rclonestorage.New(context.Background(), rclonestorage.Config{
 		Remote: "backups:archive",
 	})
 	if err != nil {

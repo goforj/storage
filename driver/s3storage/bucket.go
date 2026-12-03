@@ -18,7 +18,7 @@ type bucketAPI interface {
 	CreateBucket(context.Context, *s3.CreateBucketInput, ...func(*s3.Options)) (*s3.CreateBucketOutput, error)
 }
 
-// PrepareBucketContext creates a missing bucket using the same configuration and credentials as the driver.
+// PrepareBucket creates a missing bucket using the same configuration and credentials as the driver.
 // Existing buckets are unchanged. Permission failures never trigger a creation attempt.
 // @group Driver Constructors
 //
@@ -36,12 +36,12 @@ type bucketAPI interface {
 //		AccessKeyID:     "storage-demo",
 //		SecretAccessKey: "storage-demo-password",
 //	}
-//	if err := s3storage.PrepareBucketContext(ctx, cfg); err != nil {
+//	if err := s3storage.PrepareBucket(ctx, cfg); err != nil {
 //		log.Fatalf("prepare S3 bucket: %v", err)
 //	}
 //	fmt.Println("bucket ready")
 //	// Output: bucket ready
-func PrepareBucketContext(ctx context.Context, cfg Config) error {
+func PrepareBucket(ctx context.Context, cfg Config) error {
 	ctx = normalizeContext(ctx)
 	store, err := newFromDiskConfig(ctx, cfg.ResolvedConfig())
 	if err != nil {

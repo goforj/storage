@@ -4,6 +4,7 @@
 package main
 
 import (
+	"context"
 	"github.com/goforj/storage/driver/webdavstorage"
 	"log"
 	"os"
@@ -16,7 +17,7 @@ func main() {
 	// Copy and move require an unused destination. File deletion requires a strong ETag and support for `If-Match`.
 
 	// Example: initialize WebDAV
-	disk, err := webdavstorage.New(webdavstorage.Config{
+	disk, err := webdavstorage.New(context.Background(), webdavstorage.Config{
 		Endpoint: "https://files.example.com/remote.php/dav/files/backups/",
 		User:     "backups",
 		Password: os.Getenv("WEBDAV_PASSWORD"),

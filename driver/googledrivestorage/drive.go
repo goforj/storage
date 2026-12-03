@@ -54,7 +54,7 @@ func init() { storagecore.RegisterDriver((Config{}).DriverName(), open) }
 //
 // Example: initialize Google Drive
 //
-//	disk, err := googledrivestorage.New(googledrivestorage.Config{
+//	disk, err := googledrivestorage.New(context.Background(), googledrivestorage.Config{
 //		FolderID: "backup-folder-id",
 //		TokenSource: func(context.Context) (string, error) {
 //			return os.Getenv("GOOGLE_DRIVE_ACCESS_TOKEN"), nil
@@ -64,12 +64,15 @@ func init() { storagecore.RegisterDriver((Config{}).DriverName(), open) }
 //		log.Fatal(err)
 //	}
 //	defer disk.Close()
-func New(cfg Config) (storagecore.Storage, error) {
-	return open(context.Background(), cfg.ResolvedConfig())
+func New(ctx context.Context, cfg Config) (storagecore.Storage, error) {
+	return open(ctx, cfg.ResolvedConfig())
 }
 
 // open scopes requests to the selected folder or the drive root.
 func open(ctx context.Context, cfg storagecore.ResolvedConfig) (storagecore.Storage, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}

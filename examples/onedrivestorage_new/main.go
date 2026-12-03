@@ -17,7 +17,7 @@ func main() {
 	// Use the document library's drive ID for SharePoint. An empty `DriveID` selects the signed-in user's OneDrive. Uploads and copies are limited to 250 MB.
 
 	// Example: initialize OneDrive
-	disk, err := onedrivestorage.New(onedrivestorage.Config{
+	disk, err := onedrivestorage.New(context.Background(), onedrivestorage.Config{
 		DriveID: "document-library-id",
 		TokenSource: func(context.Context) (string, error) {
 			return os.Getenv("ONEDRIVE_ACCESS_TOKEN"), nil

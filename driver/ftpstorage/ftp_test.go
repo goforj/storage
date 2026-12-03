@@ -13,8 +13,6 @@ import (
 	"time"
 
 	"github.com/goftp/server"
-
-	"github.com/goforj/storage/storagecore"
 )
 
 type memFactory struct {
@@ -157,7 +155,7 @@ func TestFTPWithEmbeddedServer(t *testing.T) {
 	// small delay to ensure server is listening
 	time.Sleep(200 * time.Millisecond)
 
-	disk, err := New(Config{
+	disk, err := New(context.Background(), Config{
 		Host:     "127.0.0.1",
 		Port:     opts.Port,
 		User:     "anonymous",
@@ -170,12 +168,12 @@ func TestFTPWithEmbeddedServer(t *testing.T) {
 	t.Cleanup(func() { _ = disk.Close() })
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	fs := disk.(storagecore.ContextStorage)
+	fs := disk
 
-	if err := fs.PutContext(ctx, "hello.txt", []byte("world")); err != nil {
+	if err := fs.Put(ctx, "hello.txt", []byte("world")); err != nil {
 		t.Fatalf("Put: %v", err)
 	}
-	got, err := fs.GetContext(ctx, "hello.txt")
+	got, err := fs.Get(ctx, "hello.txt")
 	if err != nil {
 		t.Fatalf("Get: %v", err)
 	}
@@ -184,13 +182,13 @@ func TestFTPWithEmbeddedServer(t *testing.T) {
 	}
 
 	payload := bytes.Repeat([]byte("streamed content\n"), 8192)
-	if err := fs.PutContext(ctx, "source.txt", payload); err != nil {
+	if err := fs.Put(ctx, "source.txt", payload); err != nil {
 		t.Fatal(err)
 	}
-	if err := fs.CopyContext(ctx, "source.txt", "hello.txt"); err != nil {
+	if err := fs.Copy(ctx, "source.txt", "hello.txt"); err != nil {
 		t.Fatal(err)
 	}
-	copied, err := fs.GetContext(ctx, "hello.txt")
+	copied, err := fs.Get(ctx, "hello.txt")
 	if err != nil || !bytes.Equal(copied, payload) {
 		t.Fatalf("copied %d bytes, error = %v", len(copied), err)
 	}

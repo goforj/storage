@@ -4,6 +4,7 @@
 package main
 
 import (
+	"context"
 	"github.com/goforj/storage/driver/gcsstorage"
 	"log"
 )
@@ -13,7 +14,7 @@ func main() {
 	// New opens a GCS disk for an existing bucket. This example uses Google Application Default Credentials.
 
 	// Example: gcs storage
-	disk, err := gcsstorage.New(gcsstorage.Config{
+	disk, err := gcsstorage.New(context.Background(), gcsstorage.Config{
 		Bucket: "uploads",
 	})
 	if err != nil {

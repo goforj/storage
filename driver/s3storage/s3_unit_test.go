@@ -50,29 +50,29 @@ type fakeS3 struct {
 func TestS3InvalidPathsAndThinWrappers(t *testing.T) {
 	d := &driver{}
 	calls := []func() error{
-		func() error { _, err := d.GetContext(nil, "../bad"); return err },
-		func() error { return d.PutContext(nil, "../bad", nil) },
-		func() error { return d.MakeDirContext(nil, "../bad") },
-		func() error { return d.DeleteContext(nil, "../bad") },
-		func() error { _, err := d.StatContext(nil, "../bad"); return err },
-		func() error { _, err := d.ExistsContext(nil, "../bad"); return err },
-		func() error { _, err := d.ListContext(nil, "../bad"); return err },
-		func() error { return d.WalkContext(nil, "../bad", func(storagecore.Entry) error { return nil }) },
-		func() error { return d.CopyContext(nil, "../bad", "dst") },
-		func() error { return d.CopyContext(nil, "src", "../bad") },
-		func() error { return d.MoveContext(nil, "../bad", "dst") },
-		func() error { return d.MoveContext(nil, "src", "../bad") },
-		func() error { _, err := d.URLContext(nil, "../bad"); return err },
+		func() error { _, err := d.Get(nil, "../bad"); return err },
+		func() error { return d.Put(nil, "../bad", nil) },
+		func() error { return d.MakeDir(nil, "../bad") },
+		func() error { return d.Delete(nil, "../bad") },
+		func() error { _, err := d.Stat(nil, "../bad"); return err },
+		func() error { _, err := d.Exists(nil, "../bad"); return err },
+		func() error { _, err := d.List(nil, "../bad"); return err },
+		func() error { return d.Walk(nil, "../bad", func(storagecore.Entry) error { return nil }) },
+		func() error { return d.Copy(nil, "../bad", "dst") },
+		func() error { return d.Copy(nil, "src", "../bad") },
+		func() error { return d.Move(nil, "../bad", "dst") },
+		func() error { return d.Move(nil, "src", "../bad") },
+		func() error { _, err := d.URL(nil, "../bad"); return err },
 	}
 	for index, call := range calls {
 		if err := call(); !errors.Is(err, storagecore.ErrForbidden) {
 			t.Fatalf("invalid-path call %d error = %v", index, err)
 		}
 	}
-	if err := d.MakeDir("../bad"); !errors.Is(err, storagecore.ErrForbidden) {
+	if err := d.MakeDir(context.Background(), "../bad"); !errors.Is(err, storagecore.ErrForbidden) {
 		t.Fatalf("MakeDir invalid path error = %v", err)
 	}
-	if _, err := d.ListPage("../bad", 0, 1); !errors.Is(err, storagecore.ErrForbidden) {
+	if _, err := d.ListPage(context.Background(), "../bad", 0, 1); !errors.Is(err, storagecore.ErrForbidden) {
 		t.Fatalf("ListPage error = %v", err)
 	}
 }
@@ -200,17 +200,17 @@ func TestS3StorageOperations(t *testing.T) {
 		prefix:  "pre",
 	}
 
-	if _, err := d.Get("file.txt"); err != nil {
+	if _, err := d.Get(context.Background(), "file.txt"); err != nil {
 		t.Fatalf("Get err: %v", err)
 	}
-	if err := d.Put("file.txt", []byte("x")); err != nil {
+	if err := d.Put(context.Background(), "file.txt", []byte("x")); err != nil {
 		t.Fatalf("Put err: %v", err)
 	}
-	exists, err := d.Exists("file.txt")
+	exists, err := d.Exists(context.Background(), "file.txt")
 	if err != nil || !exists {
 		t.Fatalf("Exists err: %v exists %v", err, exists)
 	}
-	if _, err := d.URL("file.txt"); err != nil {
+	if _, err := d.URL(context.Background(), "file.txt"); err != nil {
 		t.Fatalf("URL err: %v", err)
 	}
 
@@ -218,7 +218,7 @@ func TestS3StorageOperations(t *testing.T) {
 		CommonPrefixes: []types.CommonPrefix{{Prefix: aws.String("pre/dir/")}},
 		Contents:       []types.Object{{Key: aws.String("pre/dir/file.txt"), Size: aws.Int64(5)}},
 	}
-	entries, err := d.List("")
+	entries, err := d.List(context.Background(), "")
 	if err != nil || len(entries) != 2 {
 		t.Fatalf("List err %v entries %v", err, entries)
 	}
@@ -234,14 +234,14 @@ func TestS3Constructors(t *testing.T) {
 	}
 
 	t.Run("missing bucket", func(t *testing.T) {
-		_, err := New(Config{Region: "us-east-1"})
+		_, err := New(context.Background(), Config{Region: "us-east-1"})
 		if err == nil {
 			t.Fatal("New returned nil error")
 		}
 	})
 
 	t.Run("missing region", func(t *testing.T) {
-		_, err := New(Config{Bucket: "bucket"})
+		_, err := New(context.Background(), Config{Bucket: "bucket"})
 		if err == nil {
 			t.Fatal("New returned nil error")
 		}
@@ -265,7 +265,7 @@ func TestS3Constructors(t *testing.T) {
 	})
 
 	t.Run("invalid prefix", func(t *testing.T) {
-		_, err := New(Config{Bucket: "bucket", Region: "us-east-1", Prefix: "../bad"})
+		_, err := New(context.Background(), Config{Bucket: "bucket", Region: "us-east-1", Prefix: "../bad"})
 		if !errors.Is(err, storagecore.ErrForbidden) {
 			t.Fatalf("New invalid prefix error = %v", err)
 		}
@@ -276,7 +276,7 @@ func TestS3Constructors(t *testing.T) {
 			{Bucket: "bucket", Region: "us-east-1", AccessKeyID: "access"},
 			{Bucket: "bucket", Region: "us-east-1", SecretAccessKey: "secret"},
 		} {
-			if _, err := New(cfg); err == nil {
+			if _, err := New(context.Background(), cfg); err == nil {
 				t.Fatalf("New(%+v) returned nil error", cfg)
 			}
 		}
@@ -284,7 +284,7 @@ func TestS3Constructors(t *testing.T) {
 
 	t.Run("invalid endpoint", func(t *testing.T) {
 		for _, endpoint := range []string{"localhost:9000", "ftp://localhost", "http://user@localhost", "http://localhost?query=yes", "http://localhost#fragment"} {
-			if _, err := New(Config{Bucket: "bucket", Region: "us-east-1", Endpoint: endpoint}); err == nil {
+			if _, err := New(context.Background(), Config{Bucket: "bucket", Region: "us-east-1", Endpoint: endpoint}); err == nil {
 				t.Fatalf("New endpoint %q returned nil error", endpoint)
 			}
 		}
@@ -347,32 +347,32 @@ func TestS3ContextCancellation(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 
-	if _, err := d.GetContext(ctx, "file.txt"); !errors.Is(err, context.Canceled) {
-		t.Fatalf("GetContext error = %v", err)
+	if _, err := d.Get(ctx, "file.txt"); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Get error = %v", err)
 	}
-	if err := d.PutContext(ctx, "file.txt", []byte("hello")); !errors.Is(err, context.Canceled) {
-		t.Fatalf("PutContext error = %v", err)
+	if err := d.Put(ctx, "file.txt", []byte("hello")); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Put error = %v", err)
 	}
-	if err := d.DeleteContext(ctx, "file.txt"); !errors.Is(err, context.Canceled) {
-		t.Fatalf("DeleteContext error = %v", err)
+	if err := d.Delete(ctx, "file.txt"); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Delete error = %v", err)
 	}
-	if _, err := d.ExistsContext(ctx, "file.txt"); !errors.Is(err, context.Canceled) {
-		t.Fatalf("ExistsContext error = %v", err)
+	if _, err := d.Exists(ctx, "file.txt"); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Exists error = %v", err)
 	}
-	if _, err := d.ListContext(ctx, ""); !errors.Is(err, context.Canceled) {
-		t.Fatalf("ListContext error = %v", err)
+	if _, err := d.List(ctx, ""); !errors.Is(err, context.Canceled) {
+		t.Fatalf("List error = %v", err)
 	}
-	if err := d.WalkContext(ctx, "", func(storagecore.Entry) error { return nil }); !errors.Is(err, context.Canceled) {
-		t.Fatalf("WalkContext error = %v", err)
+	if err := d.Walk(ctx, "", func(storagecore.Entry) error { return nil }); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Walk error = %v", err)
 	}
-	if err := d.CopyContext(ctx, "file.txt", "copy.txt"); !errors.Is(err, context.Canceled) {
-		t.Fatalf("CopyContext error = %v", err)
+	if err := d.Copy(ctx, "file.txt", "copy.txt"); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Copy error = %v", err)
 	}
-	if err := d.MoveContext(ctx, "file.txt", "move.txt"); !errors.Is(err, context.Canceled) {
-		t.Fatalf("MoveContext error = %v", err)
+	if err := d.Move(ctx, "file.txt", "move.txt"); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Move error = %v", err)
 	}
-	if _, err := d.URLContext(ctx, "file.txt"); !errors.Is(err, context.Canceled) {
-		t.Fatalf("URLContext error = %v", err)
+	if _, err := d.URL(ctx, "file.txt"); !errors.Is(err, context.Canceled) {
+		t.Fatalf("URL error = %v", err)
 	}
 }
 
@@ -431,7 +431,7 @@ func TestS3WalkAndURLBranches(t *testing.T) {
 		}
 
 		var got []storagecore.Entry
-		if err := d.Walk("file.txt", func(entry storagecore.Entry) error {
+		if err := d.Walk(context.Background(), "file.txt", func(entry storagecore.Entry) error {
 			got = append(got, entry)
 			return nil
 		}); err != nil {
@@ -459,7 +459,7 @@ func TestS3WalkAndURLBranches(t *testing.T) {
 
 		var got []string
 		stop := errors.New("stop")
-		err := d.Walk("", func(entry storagecore.Entry) error {
+		err := d.Walk(context.Background(), "", func(entry storagecore.Entry) error {
 			got = append(got, entry.Path)
 			if entry.Path == "file-b.txt" {
 				return stop
@@ -481,7 +481,7 @@ func TestS3WalkAndURLBranches(t *testing.T) {
 			bucket:  "b",
 			prefix:  "pre",
 		}
-		if _, err := d.URL("file.txt"); err == nil {
+		if _, err := d.URL(context.Background(), "file.txt"); err == nil {
 			t.Fatal("URL returned nil error")
 		}
 	})
@@ -492,7 +492,7 @@ func TestS3WalkAndURLBranches(t *testing.T) {
 			bucket: "b",
 			prefix: "pre",
 		}
-		if err := d.Walk("file.txt", func(storagecore.Entry) error { return nil }); err == nil {
+		if err := d.Walk(context.Background(), "file.txt", func(storagecore.Entry) error { return nil }); err == nil {
 			t.Fatal("Walk returned nil error")
 		}
 	})
@@ -502,10 +502,10 @@ func TestS3WalkAndURLBranches(t *testing.T) {
 func TestS3MoreBranches(t *testing.T) {
 	t.Run("stat and exists not found", func(t *testing.T) {
 		d := &driver{client: &fakeS3{}, bucket: "b", prefix: "pre"}
-		if _, err := d.Stat("missing.txt"); !errors.Is(err, storagecore.ErrNotFound) {
+		if _, err := d.Stat(context.Background(), "missing.txt"); !errors.Is(err, storagecore.ErrNotFound) {
 			t.Fatalf("Stat missing error = %v", err)
 		}
-		ok, err := d.Exists("missing.txt")
+		ok, err := d.Exists(context.Background(), "missing.txt")
 		if err != nil || ok {
 			t.Fatalf("Exists missing = %v err=%v", ok, err)
 		}
@@ -529,7 +529,7 @@ func TestS3MoreBranches(t *testing.T) {
 			},
 		}
 		d := &driver{client: client, bucket: "b", prefix: "pre"}
-		entries, err := d.List("")
+		entries, err := d.List(context.Background(), "")
 		if err != nil || len(entries) != 3 {
 			t.Fatalf("List pagination entries=%v err=%v", entries, err)
 		}
@@ -543,13 +543,13 @@ func TestS3MoreBranches(t *testing.T) {
 			bucket:  "b",
 			prefix:  "pre",
 		}
-		if err := d.Copy("src.txt", "dst.txt"); err != nil {
+		if err := d.Copy(context.Background(), "src.txt", "dst.txt"); err != nil {
 			t.Fatalf("Copy: %v", err)
 		}
-		if err := d.Move("src.txt", "moved.txt"); err != nil {
+		if err := d.Move(context.Background(), "src.txt", "moved.txt"); err != nil {
 			t.Fatalf("Move: %v", err)
 		}
-		if err := d.Delete("moved.txt"); err != nil {
+		if err := d.Delete(context.Background(), "moved.txt"); err != nil {
 			t.Fatalf("Delete: %v", err)
 		}
 	})
@@ -576,8 +576,8 @@ func TestS3DirectoryMarkersAndSafeDelete(t *testing.T) {
 	t.Run("make directory marker", func(t *testing.T) {
 		client := &fakeS3{}
 		d := &driver{client: client, bucket: "bucket", prefix: "pre"}
-		if err := d.MakeDirContext(context.Background(), "one/two"); err != nil {
-			t.Fatalf("MakeDirContext: %v", err)
+		if err := d.MakeDir(context.Background(), "one/two"); err != nil {
+			t.Fatalf("MakeDir: %v", err)
 		}
 		if len(client.putInputs) != 1 || aws.ToString(client.putInputs[0].Key) != "pre/one/two/" || aws.ToInt64(client.putInputs[0].ContentLength) != 0 {
 			t.Fatalf("PutObject marker = %+v", client.putInputs)
@@ -591,17 +591,17 @@ func TestS3DirectoryMarkersAndSafeDelete(t *testing.T) {
 		}}}
 		d := &driver{client: client, bucket: "bucket", prefix: "pre"}
 		var paths []string
-		if err := d.WalkContext(context.Background(), "", func(entry storagecore.Entry) error {
+		if err := d.Walk(context.Background(), "", func(entry storagecore.Entry) error {
 			if !entry.IsDir {
 				t.Fatalf("marker entry is not a directory: %+v", entry)
 			}
 			paths = append(paths, entry.Path)
 			return nil
 		}); err != nil {
-			t.Fatalf("WalkContext: %v", err)
+			t.Fatalf("Walk: %v", err)
 		}
 		if strings.Join(paths, ",") != "alpha,alpha/child,zeta" {
-			t.Fatalf("WalkContext marker paths = %v", paths)
+			t.Fatalf("Walk marker paths = %v", paths)
 		}
 	})
 
@@ -611,11 +611,11 @@ func TestS3DirectoryMarkersAndSafeDelete(t *testing.T) {
 		}}}
 		d := &driver{client: client, bucket: "bucket", prefix: "pre"}
 		var paths []string
-		if err := d.WalkContext(context.Background(), "move-dir/source", func(entry storagecore.Entry) error {
+		if err := d.Walk(context.Background(), "move-dir/source", func(entry storagecore.Entry) error {
 			paths = append(paths, entry.Path)
 			return nil
 		}); err != nil {
-			t.Fatalf("WalkContext: %v", err)
+			t.Fatalf("Walk: %v", err)
 		}
 		if slices.Contains(paths, "move-dir") || slices.Contains(paths, "move-dir/source") {
 			t.Fatalf("Walk returned its root or an ancestor: %v", paths)
@@ -628,8 +628,8 @@ func TestS3DirectoryMarkersAndSafeDelete(t *testing.T) {
 			listOut:   &s3.ListObjectsV2Output{Contents: []types.Object{{Key: aws.String("pre/folder/")}}},
 		}
 		d := &driver{client: client, bucket: "bucket", prefix: "pre"}
-		if err := d.DeleteContext(context.Background(), "folder"); err != nil {
-			t.Fatalf("DeleteContext: %v", err)
+		if err := d.Delete(context.Background(), "folder"); err != nil {
+			t.Fatalf("Delete: %v", err)
 		}
 		if len(client.deleteInputs) != 1 || aws.ToString(client.deleteInputs[0].Key) != "pre/folder/" {
 			t.Fatalf("DeleteObject = %+v", client.deleteInputs)
@@ -645,8 +645,8 @@ func TestS3DirectoryMarkersAndSafeDelete(t *testing.T) {
 			}},
 		}
 		d := &driver{client: client, bucket: "bucket", prefix: "pre"}
-		if err := d.DeleteContext(context.Background(), "folder"); !errors.Is(err, storagecore.ErrForbidden) {
-			t.Fatalf("DeleteContext nonempty error = %v", err)
+		if err := d.Delete(context.Background(), "folder"); !errors.Is(err, storagecore.ErrForbidden) {
+			t.Fatalf("Delete nonempty error = %v", err)
 		}
 		if len(client.deleteInputs) != 0 {
 			t.Fatal("DeleteObject called for nonempty directory")
@@ -662,8 +662,8 @@ func TestS3DirectoryMarkersAndSafeDelete(t *testing.T) {
 			},
 		}
 		d := &driver{client: client, bucket: "bucket", prefix: "pre"}
-		if err := d.DeleteContext(context.Background(), "folder"); !errors.Is(err, storagecore.ErrForbidden) {
-			t.Fatalf("DeleteContext truncated probe error = %v", err)
+		if err := d.Delete(context.Background(), "folder"); !errors.Is(err, storagecore.ErrForbidden) {
+			t.Fatalf("Delete truncated probe error = %v", err)
 		}
 		if len(client.deleteInputs) != 0 {
 			t.Fatal("DeleteObject called after truncated directory probe")
@@ -677,30 +677,30 @@ func TestS3LogicalRootGuards(t *testing.T) {
 		t.Run("prefix "+prefix, func(t *testing.T) {
 			client := &fakeS3{}
 			d := &driver{client: client, bucket: "bucket", prefix: prefix}
-			if err := d.PutContext(context.Background(), "", []byte("x")); !errors.Is(err, storagecore.ErrForbidden) {
-				t.Fatalf("PutContext root error = %v", err)
+			if err := d.Put(context.Background(), "", []byte("x")); !errors.Is(err, storagecore.ErrForbidden) {
+				t.Fatalf("Put root error = %v", err)
 			}
-			if err := d.MakeDirContext(context.Background(), ""); err != nil {
-				t.Fatalf("MakeDirContext root: %v", err)
+			if err := d.MakeDir(context.Background(), ""); err != nil {
+				t.Fatalf("MakeDir root: %v", err)
 			}
-			if err := d.DeleteContext(context.Background(), ""); !errors.Is(err, storagecore.ErrForbidden) {
-				t.Fatalf("DeleteContext root error = %v", err)
+			if err := d.Delete(context.Background(), ""); !errors.Is(err, storagecore.ErrForbidden) {
+				t.Fatalf("Delete root error = %v", err)
 			}
-			if err := d.CopyContext(context.Background(), "", "copy.txt"); !errors.Is(err, storagecore.ErrForbidden) {
-				t.Fatalf("CopyContext source root error = %v", err)
+			if err := d.Copy(context.Background(), "", "copy.txt"); !errors.Is(err, storagecore.ErrForbidden) {
+				t.Fatalf("Copy source root error = %v", err)
 			}
-			if err := d.CopyContext(context.Background(), "source.txt", ""); !errors.Is(err, storagecore.ErrForbidden) {
-				t.Fatalf("CopyContext destination root error = %v", err)
+			if err := d.Copy(context.Background(), "source.txt", ""); !errors.Is(err, storagecore.ErrForbidden) {
+				t.Fatalf("Copy destination root error = %v", err)
 			}
-			if err := d.MoveContext(context.Background(), "", "move.txt"); !errors.Is(err, storagecore.ErrForbidden) {
-				t.Fatalf("MoveContext source root error = %v", err)
+			if err := d.Move(context.Background(), "", "move.txt"); !errors.Is(err, storagecore.ErrForbidden) {
+				t.Fatalf("Move source root error = %v", err)
 			}
-			if err := d.MoveContext(context.Background(), "source.txt", ""); !errors.Is(err, storagecore.ErrForbidden) {
-				t.Fatalf("MoveContext destination root error = %v", err)
+			if err := d.Move(context.Background(), "source.txt", ""); !errors.Is(err, storagecore.ErrForbidden) {
+				t.Fatalf("Move destination root error = %v", err)
 			}
-			entry, err := d.StatContext(context.Background(), "")
+			entry, err := d.Stat(context.Background(), "")
 			if err != nil || !entry.IsDir || entry.Path != "" {
-				t.Fatalf("StatContext root = %+v, %v", entry, err)
+				t.Fatalf("Stat root = %+v, %v", entry, err)
 			}
 			if len(client.putInputs) != 0 || len(client.deleteInputs) != 0 || len(client.getInputs) != 0 || len(client.headInputs) != 0 {
 				t.Fatalf("S3 object API called for logical root: put=%d delete=%d get=%d head=%d", len(client.putInputs), len(client.deleteInputs), len(client.getInputs), len(client.headInputs))
@@ -714,17 +714,17 @@ func TestS3WalkEmptyPrefixedRoot(t *testing.T) {
 	client := &fakeS3{}
 	d := &driver{client: client, bucket: "bucket", prefix: "pre"}
 	called := false
-	if err := d.WalkContext(context.Background(), "", func(storagecore.Entry) error {
+	if err := d.Walk(context.Background(), "", func(storagecore.Entry) error {
 		called = true
 		return nil
 	}); err != nil {
-		t.Fatalf("WalkContext empty prefixed root: %v", err)
+		t.Fatalf("Walk empty prefixed root: %v", err)
 	}
 	if called {
-		t.Fatal("WalkContext called callback for empty root")
+		t.Fatal("Walk called callback for empty root")
 	}
 	if len(client.headInputs) != 0 || len(client.listInputs) != 1 || aws.ToString(client.listInputs[0].Prefix) != "pre/" {
-		t.Fatalf("WalkContext calls: head=%d list=%+v", len(client.headInputs), client.listInputs)
+		t.Fatalf("Walk calls: head=%d list=%+v", len(client.headInputs), client.listInputs)
 	}
 }
 
@@ -738,23 +738,23 @@ func TestS3FileDirectoryCollisionsPreferFiles(t *testing.T) {
 		},
 	}}
 	d := &driver{client: client, bucket: "bucket", prefix: "pre"}
-	entries, err := d.ListContext(context.Background(), "")
+	entries, err := d.List(context.Background(), "")
 	if err != nil {
-		t.Fatalf("ListContext: %v", err)
+		t.Fatalf("List: %v", err)
 	}
 	if len(entries) != 2 || entries[0].Path != "item" || entries[0].IsDir || entries[1].Path != "item/child.txt" {
-		t.Fatalf("ListContext collision entries = %+v", entries)
+		t.Fatalf("List collision entries = %+v", entries)
 	}
 
 	var walked []storagecore.Entry
-	if err := d.WalkContext(context.Background(), "", func(entry storagecore.Entry) error {
+	if err := d.Walk(context.Background(), "", func(entry storagecore.Entry) error {
 		walked = append(walked, entry)
 		return nil
 	}); err != nil {
-		t.Fatalf("WalkContext: %v", err)
+		t.Fatalf("Walk: %v", err)
 	}
 	if len(walked) != 2 || walked[0].Path != "item" || walked[0].IsDir || walked[1].Path != "item/child.txt" {
-		t.Fatalf("WalkContext collision entries = %+v", walked)
+		t.Fatalf("Walk collision entries = %+v", walked)
 	}
 }
 
@@ -771,11 +771,11 @@ func TestS3CopyAndMoveSamePathAreNoOps(t *testing.T) {
 				headByKey: map[string]*s3.HeadObjectOutput{key: {ContentLength: aws.Int64(8)}},
 			}
 			d := &driver{client: client, bucket: "bucket", prefix: prefix}
-			if err := d.CopyContext(context.Background(), "folder/../file.txt", "file.txt"); err != nil {
-				t.Fatalf("CopyContext same path: %v", err)
+			if err := d.Copy(context.Background(), "folder/../file.txt", "file.txt"); err != nil {
+				t.Fatalf("Copy same path: %v", err)
 			}
-			if err := d.MoveContext(context.Background(), "file.txt", "file.txt"); err != nil {
-				t.Fatalf("MoveContext same path: %v", err)
+			if err := d.Move(context.Background(), "file.txt", "file.txt"); err != nil {
+				t.Fatalf("Move same path: %v", err)
 			}
 			if len(client.getInputs) != 0 || len(client.headInputs) != 2 {
 				t.Fatalf("source validation calls: get=%d head=%d", len(client.getInputs), len(client.headInputs))
@@ -787,12 +787,12 @@ func TestS3CopyAndMoveSamePathAreNoOps(t *testing.T) {
 	}
 
 	missing := &driver{client: &fakeS3{headErr: &types.NoSuchKey{}}, bucket: "bucket"}
-	if err := missing.CopyContext(context.Background(), "missing.txt", "missing.txt"); !errors.Is(err, storagecore.ErrNotFound) {
-		t.Fatalf("CopyContext missing same path error = %v", err)
+	if err := missing.Copy(context.Background(), "missing.txt", "missing.txt"); !errors.Is(err, storagecore.ErrNotFound) {
+		t.Fatalf("Copy missing same path error = %v", err)
 	}
 	missing.client = &fakeS3{}
-	if err := missing.MoveContext(context.Background(), "missing.txt", "missing.txt"); !errors.Is(err, storagecore.ErrNotFound) {
-		t.Fatalf("MoveContext missing same path error = %v", err)
+	if err := missing.Move(context.Background(), "missing.txt", "missing.txt"); !errors.Is(err, storagecore.ErrNotFound) {
+		t.Fatalf("Move missing same path error = %v", err)
 	}
 }
 
@@ -854,11 +854,11 @@ func TestS3GetContextClosesResponseBody(t *testing.T) {
 	closeErr := errors.New("close failed")
 	body := &trackedReadCloser{reader: strings.NewReader("contents"), closeErr: closeErr}
 	d := &driver{client: &fakeS3{getReader: body}, bucket: "bucket"}
-	if _, err := d.GetContext(context.Background(), "file.txt"); !errors.Is(err, closeErr) {
-		t.Fatalf("GetContext close error = %v", err)
+	if _, err := d.Get(context.Background(), "file.txt"); !errors.Is(err, closeErr) {
+		t.Fatalf("Get close error = %v", err)
 	}
 	if !body.closed {
-		t.Fatal("GetContext did not close response body")
+		t.Fatal("Get did not close response body")
 	}
 }
 
@@ -867,11 +867,11 @@ func TestS3GetContextReadFailureStillCloses(t *testing.T) {
 	readErr := errors.New("read failed")
 	body := &trackedReadCloser{reader: failingReader{err: readErr}}
 	d := &driver{client: &fakeS3{getReader: body}, bucket: "bucket"}
-	if _, err := d.GetContext(context.Background(), "file.txt"); !errors.Is(err, readErr) {
-		t.Fatalf("GetContext read error = %v", err)
+	if _, err := d.Get(context.Background(), "file.txt"); !errors.Is(err, readErr) {
+		t.Fatalf("Get read error = %v", err)
 	}
 	if !body.closed {
-		t.Fatal("GetContext did not close failed response body")
+		t.Fatal("Get did not close failed response body")
 	}
 }
 
@@ -885,22 +885,24 @@ func TestS3ClientFailurePropagation(t *testing.T) {
 		driver *driver
 		call   func(*driver) error
 	}{
-		{name: "get", driver: &driver{client: &fakeS3{getErr: boom}}, call: func(d *driver) error { _, err := d.Get("file"); return err }},
-		{name: "put", driver: &driver{client: &fakeS3{putErr: boom}}, call: func(d *driver) error { return d.Put("file", nil) }},
-		{name: "make directory", driver: &driver{client: &fakeS3{putErr: boom}}, call: func(d *driver) error { return d.MakeDir("dir") }},
-		{name: "delete object", driver: &driver{client: &fakeS3{headOK: true, delErr: boom}}, call: func(d *driver) error { return d.Delete("file") }},
-		{name: "delete directory list", driver: &driver{client: &fakeS3{headByKey: map[string]*s3.HeadObjectOutput{"dir/": {}}, listErr: boom}}, call: func(d *driver) error { return d.Delete("dir") }},
-		{name: "stat object", driver: &driver{client: &fakeS3{headErr: boom}}, call: func(d *driver) error { _, err := d.Stat("file"); return err }},
-		{name: "stat directory marker", driver: &driver{client: &fakeS3{headErrByKey: map[string]error{"dir": &types.NotFound{}, "dir/": boom}}}, call: func(d *driver) error { _, err := d.Stat("dir"); return err }},
-		{name: "stat implicit directory", driver: &driver{client: &fakeS3{listErr: boom}}, call: func(d *driver) error { _, err := d.Stat("dir"); return err }},
-		{name: "exists", driver: &driver{client: &fakeS3{headErr: boom}}, call: func(d *driver) error { _, err := d.Exists("file"); return err }},
-		{name: "list", driver: &driver{client: &fakeS3{listErr: boom}}, call: func(d *driver) error { _, err := d.List(""); return err }},
-		{name: "list page", driver: &driver{client: &fakeS3{listErr: boom}}, call: func(d *driver) error { _, err := d.ListPage("", 0, 1); return err }},
-		{name: "walk list", driver: &driver{client: &fakeS3{listErr: boom}}, call: func(d *driver) error { return d.Walk("", func(storagecore.Entry) error { return nil }) }},
-		{name: "copy head", driver: &driver{client: &fakeS3{headErr: boom}}, call: func(d *driver) error { return d.Copy("src", "dst") }},
-		{name: "copy write", driver: &driver{client: &fakeS3{headOK: true, copyErr: boom}}, call: func(d *driver) error { return d.Copy("src", "dst") }},
-		{name: "move stat", driver: &driver{client: &fakeS3{headErr: boom}}, call: func(d *driver) error { return d.Move("src", "dst") }},
-		{name: "move delete", driver: &driver{client: &fakeS3{headOK: true, getBody: "x", delErr: boom}}, call: func(d *driver) error { return d.Move("src", "dst") }},
+		{name: "get", driver: &driver{client: &fakeS3{getErr: boom}}, call: func(d *driver) error { _, err := d.Get(context.Background(), "file"); return err }},
+		{name: "put", driver: &driver{client: &fakeS3{putErr: boom}}, call: func(d *driver) error { return d.Put(context.Background(), "file", nil) }},
+		{name: "make directory", driver: &driver{client: &fakeS3{putErr: boom}}, call: func(d *driver) error { return d.MakeDir(context.Background(), "dir") }},
+		{name: "delete object", driver: &driver{client: &fakeS3{headOK: true, delErr: boom}}, call: func(d *driver) error { return d.Delete(context.Background(), "file") }},
+		{name: "delete directory list", driver: &driver{client: &fakeS3{headByKey: map[string]*s3.HeadObjectOutput{"dir/": {}}, listErr: boom}}, call: func(d *driver) error { return d.Delete(context.Background(), "dir") }},
+		{name: "stat object", driver: &driver{client: &fakeS3{headErr: boom}}, call: func(d *driver) error { _, err := d.Stat(context.Background(), "file"); return err }},
+		{name: "stat directory marker", driver: &driver{client: &fakeS3{headErrByKey: map[string]error{"dir": &types.NotFound{}, "dir/": boom}}}, call: func(d *driver) error { _, err := d.Stat(context.Background(), "dir"); return err }},
+		{name: "stat implicit directory", driver: &driver{client: &fakeS3{listErr: boom}}, call: func(d *driver) error { _, err := d.Stat(context.Background(), "dir"); return err }},
+		{name: "exists", driver: &driver{client: &fakeS3{headErr: boom}}, call: func(d *driver) error { _, err := d.Exists(context.Background(), "file"); return err }},
+		{name: "list", driver: &driver{client: &fakeS3{listErr: boom}}, call: func(d *driver) error { _, err := d.List(context.Background(), ""); return err }},
+		{name: "list page", driver: &driver{client: &fakeS3{listErr: boom}}, call: func(d *driver) error { _, err := d.ListPage(context.Background(), "", 0, 1); return err }},
+		{name: "walk list", driver: &driver{client: &fakeS3{listErr: boom}}, call: func(d *driver) error {
+			return d.Walk(context.Background(), "", func(storagecore.Entry) error { return nil })
+		}},
+		{name: "copy head", driver: &driver{client: &fakeS3{headErr: boom}}, call: func(d *driver) error { return d.Copy(context.Background(), "src", "dst") }},
+		{name: "copy write", driver: &driver{client: &fakeS3{headOK: true, copyErr: boom}}, call: func(d *driver) error { return d.Copy(context.Background(), "src", "dst") }},
+		{name: "move stat", driver: &driver{client: &fakeS3{headErr: boom}}, call: func(d *driver) error { return d.Move(context.Background(), "src", "dst") }},
+		{name: "move delete", driver: &driver{client: &fakeS3{headOK: true, getBody: "x", delErr: boom}}, call: func(d *driver) error { return d.Move(context.Background(), "src", "dst") }},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -912,14 +914,14 @@ func TestS3ClientFailurePropagation(t *testing.T) {
 	}
 
 	d := &driver{client: &fakeS3{}, bucket: "bucket"}
-	if err := d.Walk("", nil); !errors.Is(err, storagecore.ErrForbidden) {
+	if err := d.Walk(context.Background(), "", nil); !errors.Is(err, storagecore.ErrForbidden) {
 		t.Fatalf("Walk nil callback error = %v", err)
 	}
-	if err := d.Walk("missing", func(storagecore.Entry) error { return nil }); !errors.Is(err, storagecore.ErrNotFound) {
+	if err := d.Walk(context.Background(), "missing", func(storagecore.Entry) error { return nil }); !errors.Is(err, storagecore.ErrNotFound) {
 		t.Fatalf("Walk missing error = %v", err)
 	}
 	implicit := &driver{client: &fakeS3{listOut: &s3.ListObjectsV2Output{Contents: []types.Object{{Key: aws.String("dir/file")}}}}, bucket: "bucket"}
-	entry, err := implicit.Stat("dir")
+	entry, err := implicit.Stat(context.Background(), "dir")
 	if err != nil || !entry.IsDir {
 		t.Fatalf("Stat implicit directory = %+v, %v", entry, err)
 	}
@@ -930,14 +932,14 @@ func TestS3ClientFailurePropagation(t *testing.T) {
 func TestS3InternalEdgeBranches(t *testing.T) {
 	d := &driver{client: &fakeS3{}, presign: fakePresign{}, bucket: "bucket", prefix: "pre"}
 	for name, call := range map[string]func() error{
-		"get root": func() error { _, err := d.Get(""); return err },
-		"url root": func() error { _, err := d.URL(""); return err },
+		"get root": func() error { _, err := d.Get(context.Background(), ""); return err },
+		"url root": func() error { _, err := d.URL(context.Background(), ""); return err },
 	} {
 		if err := call(); !errors.Is(err, storagecore.ErrForbidden) {
 			t.Fatalf("%s error = %v", name, err)
 		}
 	}
-	if exists, err := d.Exists(""); err != nil || exists {
+	if exists, err := d.Exists(context.Background(), ""); err != nil || exists {
 		t.Fatalf("Exists root = %v, %v", exists, err)
 	}
 	if got := d.stripPrefix("pre"); got != "" {
@@ -979,8 +981,8 @@ func TestS3InternalEdgeBranches(t *testing.T) {
 func TestS3PostSDKCancellation(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	d := &driver{client: &fakeS3{getBody: "data", getHook: cancel}, bucket: "bucket"}
-	if _, err := d.GetContext(ctx, "file"); !errors.Is(err, context.Canceled) {
-		t.Fatalf("GetContext error = %v", err)
+	if _, err := d.Get(ctx, "file"); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Get error = %v", err)
 	}
 }
 
@@ -993,8 +995,8 @@ func TestS3ListingCancellationAndFilters(t *testing.T) {
 			CommonPrefixes: []types.CommonPrefix{{Prefix: aws.String("pre/dir/")}},
 		}}
 		d := &driver{client: client, bucket: "bucket", prefix: "pre"}
-		if _, err := d.ListContext(ctx, ""); !errors.Is(err, context.Canceled) {
-			t.Fatalf("ListContext prefix cancellation = %v", err)
+		if _, err := d.List(ctx, ""); !errors.Is(err, context.Canceled) {
+			t.Fatalf("List prefix cancellation = %v", err)
 		}
 	})
 	t.Run("object cancellation", func(t *testing.T) {
@@ -1003,8 +1005,8 @@ func TestS3ListingCancellationAndFilters(t *testing.T) {
 			Contents: []types.Object{{Key: aws.String("pre/file")}},
 		}}
 		d := &driver{client: client, bucket: "bucket", prefix: "pre"}
-		if _, err := d.ListContext(ctx, ""); !errors.Is(err, context.Canceled) {
-			t.Fatalf("ListContext object cancellation = %v", err)
+		if _, err := d.List(ctx, ""); !errors.Is(err, context.Canceled) {
+			t.Fatalf("List object cancellation = %v", err)
 		}
 	})
 	t.Run("logical marker filtering", func(t *testing.T) {
@@ -1013,7 +1015,7 @@ func TestS3ListingCancellationAndFilters(t *testing.T) {
 			Contents:       []types.Object{{Key: aws.String("pre")}},
 		}}
 		d := &driver{client: client, bucket: "bucket", prefix: "pre"}
-		entries, err := d.List("")
+		entries, err := d.List(context.Background(), "")
 		if err != nil || len(entries) != 0 {
 			t.Fatalf("List marker entries = %+v, %v", entries, err)
 		}
@@ -1024,21 +1026,21 @@ func TestS3ListingCancellationAndFilters(t *testing.T) {
 			Contents: []types.Object{{Key: aws.String("file")}},
 		}}
 		d := &driver{client: client, bucket: "bucket"}
-		if err := d.WalkContext(ctx, "", func(storagecore.Entry) error { return nil }); !errors.Is(err, context.Canceled) {
-			t.Fatalf("WalkContext listing cancellation = %v", err)
+		if err := d.Walk(ctx, "", func(storagecore.Entry) error { return nil }); !errors.Is(err, context.Canceled) {
+			t.Fatalf("Walk listing cancellation = %v", err)
 		}
 
 		client.listHook = nil
 		client.listOut = &s3.ListObjectsV2Output{Contents: []types.Object{{Key: aws.String("a")}, {Key: aws.String("b")}}}
 		ctx, cancel = context.WithCancel(context.Background())
 		seen := 0
-		err := d.WalkContext(ctx, "", func(storagecore.Entry) error {
+		err := d.Walk(ctx, "", func(storagecore.Entry) error {
 			seen++
 			cancel()
 			return nil
 		})
 		if !errors.Is(err, context.Canceled) || seen != 1 {
-			t.Fatalf("WalkContext callback cancellation = %v after %d entries", err, seen)
+			t.Fatalf("Walk callback cancellation = %v after %d entries", err, seen)
 		}
 	})
 }
@@ -1059,7 +1061,7 @@ func (shortWriter) Write(p []byte) (int, error) { return len(p) - 1, nil }
 func TestS3MovePinsCopyAndDeletion(t *testing.T) {
 	client := &fakeS3{headOK: true, delErr: &smithy.GenericAPIError{Code: "PreconditionFailed"}}
 	disk := &driver{client: client, bucket: "bucket", prefix: "prefix"}
-	if err := disk.Move("folder/source +name", "target"); !errors.Is(err, storagecore.ErrConflict) {
+	if err := disk.Move(context.Background(), "folder/source +name", "target"); !errors.Is(err, storagecore.ErrConflict) {
 		t.Fatalf("Move = %v", err)
 	}
 	if len(client.copyInputs) != 1 || len(client.deleteInputs) != 1 || len(client.getInputs)+len(client.putInputs) != 0 {
@@ -1079,14 +1081,14 @@ func TestS3ListingRejectsOpaqueAliases(t *testing.T) {
 		Contents: []types.Object{{Key: aws.String("report ")}},
 	}}
 	disk := &driver{client: client, bucket: "bucket"}
-	if _, err := disk.List(""); !errors.Is(err, storagecore.ErrUnsupported) {
+	if _, err := disk.List(context.Background(), ""); !errors.Is(err, storagecore.ErrUnsupported) {
 		t.Fatalf("List = %v", err)
 	}
-	if err := disk.Walk("", func(storagecore.Entry) error { return nil }); !errors.Is(err, storagecore.ErrUnsupported) {
+	if err := disk.Walk(context.Background(), "", func(storagecore.Entry) error { return nil }); !errors.Is(err, storagecore.ErrUnsupported) {
 		t.Fatalf("Walk = %v", err)
 	}
 	client.listOut = &s3.ListObjectsV2Output{CommonPrefixes: []types.CommonPrefix{{Prefix: aws.String("directory /")}}}
-	if _, err := disk.List(""); !errors.Is(err, storagecore.ErrUnsupported) {
+	if _, err := disk.List(context.Background(), ""); !errors.Is(err, storagecore.ErrUnsupported) {
 		t.Fatalf("List with aliased directory = %v", err)
 	}
 }
@@ -1107,7 +1109,7 @@ func TestS3MoveGuardFailures(t *testing.T) {
 	cancel()
 	client := &fakeS3{headByKey: map[string]*s3.HeadObjectOutput{"file": {}}}
 	disk := &driver{client: client, bucket: "bucket"}
-	if _, err := disk.CopyMoveFileContext(ctx, "file", "copy"); !errors.Is(err, storagecore.ErrUnsupported) {
+	if _, err := disk.CopyMoveFile(ctx, "file", "copy"); !errors.Is(err, storagecore.ErrUnsupported) {
 		t.Fatalf("Copy without ETag = %v", err)
 	}
 	for _, test := range []struct {
@@ -1115,12 +1117,12 @@ func TestS3MoveGuardFailures(t *testing.T) {
 		want error
 		call func() error
 	}{
-		{"delete file canceled", context.Canceled, func() error { return disk.DeleteMoveFileContext(canceled, "file", "revision") }},
-		{"delete file invalid path", storagecore.ErrForbidden, func() error { return disk.DeleteMoveFileContext(ctx, "../file", "revision") }},
-		{"delete file without ETag", storagecore.ErrForbidden, func() error { return disk.DeleteMoveFileContext(ctx, "file", "") }},
-		{"delete directory canceled", context.Canceled, func() error { return disk.DeleteMoveDirectoryContext(canceled, "dir") }},
-		{"delete directory invalid path", storagecore.ErrForbidden, func() error { return disk.DeleteMoveDirectoryContext(ctx, "../dir") }},
-		{"delete directory root", storagecore.ErrForbidden, func() error { return disk.DeleteMoveDirectoryContext(ctx, "") }},
+		{"delete file canceled", context.Canceled, func() error { return disk.DeleteMoveFile(canceled, "file", "revision") }},
+		{"delete file invalid path", storagecore.ErrForbidden, func() error { return disk.DeleteMoveFile(ctx, "../file", "revision") }},
+		{"delete file without ETag", storagecore.ErrForbidden, func() error { return disk.DeleteMoveFile(ctx, "file", "") }},
+		{"delete directory canceled", context.Canceled, func() error { return disk.DeleteMoveDirectory(canceled, "dir") }},
+		{"delete directory invalid path", storagecore.ErrForbidden, func() error { return disk.DeleteMoveDirectory(ctx, "../dir") }},
+		{"delete directory root", storagecore.ErrForbidden, func() error { return disk.DeleteMoveDirectory(ctx, "") }},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			if err := test.call(); !errors.Is(err, test.want) {

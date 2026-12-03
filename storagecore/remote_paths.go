@@ -51,8 +51,8 @@ func remoteName(ctx context.Context, name string, allowRoot bool) (string, error
 	return name, nil
 }
 
-// GetContext reads a complete remote file.
-func (d *RemotePathStorage) GetContext(ctx context.Context, p string) ([]byte, error) {
+// Get reads a complete remote file.
+func (d *RemotePathStorage) Get(ctx context.Context, p string) ([]byte, error) {
 	ctx = normalizeContext(ctx)
 	name, err := remoteName(ctx, p, false)
 	if err != nil {
@@ -61,21 +61,21 @@ func (d *RemotePathStorage) GetContext(ctx context.Context, p string) ([]byte, e
 	return d.backend.Get(ctx, name)
 }
 
-// PutContext makes missing parent directories before writing a complete file.
-func (d *RemotePathStorage) PutContext(ctx context.Context, p string, data []byte) error {
+// Put makes missing parent directories before writing a complete file.
+func (d *RemotePathStorage) Put(ctx context.Context, p string, data []byte) error {
 	ctx = normalizeContext(ctx)
 	name, err := remoteName(ctx, p, false)
 	if err != nil {
 		return err
 	}
-	if err := d.MakeDirContext(ctx, path.Dir(name)); err != nil {
+	if err := d.MakeDir(ctx, path.Dir(name)); err != nil {
 		return err
 	}
 	return d.backend.Put(ctx, name, data)
 }
 
-// MakeDirContext creates each missing directory from the root down.
-func (d *RemotePathStorage) MakeDirContext(ctx context.Context, p string) error {
+// MakeDir creates each missing directory from the root down.
+func (d *RemotePathStorage) MakeDir(ctx context.Context, p string) error {
 	ctx = normalizeContext(ctx)
 	name, err := remoteName(ctx, p, true)
 	if err != nil || name == "" {
@@ -91,7 +91,7 @@ func (d *RemotePathStorage) MakeDirContext(ctx context.Context, p string) error 
 	if !errors.Is(err, ErrNotFound) {
 		return err
 	}
-	if err := d.MakeDirContext(ctx, path.Dir(name)); err != nil {
+	if err := d.MakeDir(ctx, path.Dir(name)); err != nil {
 		return err
 	}
 	err = d.backend.MakeDir(ctx, name)
@@ -104,8 +104,8 @@ func (d *RemotePathStorage) MakeDirContext(ctx context.Context, p string) error 
 	return err
 }
 
-// DeleteContext removes one addressable file or directory as supported by the backend.
-func (d *RemotePathStorage) DeleteContext(ctx context.Context, p string) error {
+// Delete removes one addressable file or directory as supported by the backend.
+func (d *RemotePathStorage) Delete(ctx context.Context, p string) error {
 	ctx = normalizeContext(ctx)
 	name, err := remoteName(ctx, p, false)
 	if err != nil {
@@ -114,8 +114,8 @@ func (d *RemotePathStorage) DeleteContext(ctx context.Context, p string) error {
 	return d.backend.Delete(ctx, name)
 }
 
-// StatContext reports metadata relative to the logical root.
-func (d *RemotePathStorage) StatContext(ctx context.Context, p string) (Entry, error) {
+// Stat reports metadata relative to the logical root.
+func (d *RemotePathStorage) Stat(ctx context.Context, p string) (Entry, error) {
 	ctx = normalizeContext(ctx)
 	name, err := remoteName(ctx, p, true)
 	if err != nil {
@@ -132,17 +132,17 @@ func (d *RemotePathStorage) StatContext(ctx context.Context, p string) (Entry, e
 	return entry, nil
 }
 
-// ExistsContext separates missing entries from remote request errors.
-func (d *RemotePathStorage) ExistsContext(ctx context.Context, p string) (bool, error) {
-	_, err := d.StatContext(ctx, p)
+// Exists separates missing entries from remote request errors.
+func (d *RemotePathStorage) Exists(ctx context.Context, p string) (bool, error) {
+	_, err := d.Stat(ctx, p)
 	if errors.Is(err, ErrNotFound) {
 		return false, nil
 	}
 	return err == nil, err
 }
 
-// ListContext returns immediate children with unambiguous, portable paths.
-func (d *RemotePathStorage) ListContext(ctx context.Context, p string) ([]Entry, error) {
+// List returns immediate children with unambiguous, portable paths.
+func (d *RemotePathStorage) List(ctx context.Context, p string) ([]Entry, error) {
 	ctx = normalizeContext(ctx)
 	name, err := remoteName(ctx, p, true)
 	if err != nil {
@@ -170,19 +170,19 @@ func (d *RemotePathStorage) ListContext(ctx context.Context, p string) ([]Entry,
 	return entries, nil
 }
 
-// ListPageContext returns one offset-based window of the current directory.
-func (d *RemotePathStorage) ListPageContext(ctx context.Context, p string, offset, limit int) (ListPageResult, error) {
-	entries, err := d.ListContext(ctx, p)
+// ListPage returns one offset-based window of the current directory.
+func (d *RemotePathStorage) ListPage(ctx context.Context, p string, offset, limit int) (ListPageResult, error) {
+	entries, err := d.List(ctx, p)
 	if err != nil {
 		return ListPageResult{}, err
 	}
 	return PaginateEntries(entries, offset, limit), nil
 }
 
-// WalkContext visits one file or descends through each directory in path order.
-func (d *RemotePathStorage) WalkContext(ctx context.Context, p string, visit func(Entry) error) error {
+// Walk visits one file or descends through each directory in path order.
+func (d *RemotePathStorage) Walk(ctx context.Context, p string, visit func(Entry) error) error {
 	ctx = normalizeContext(ctx)
-	entry, err := d.StatContext(ctx, p)
+	entry, err := d.Stat(ctx, p)
 	if err != nil {
 		return err
 	}
@@ -194,7 +194,7 @@ func (d *RemotePathStorage) WalkContext(ctx context.Context, p string, visit fun
 
 // walkRemoteDir keeps only the current listing and its ancestors in memory.
 func (d *RemotePathStorage) walkRemoteDir(ctx context.Context, p string, visit func(Entry) error) error {
-	entries, err := d.ListContext(ctx, p)
+	entries, err := d.List(ctx, p)
 	if err != nil {
 		return err
 	}
@@ -214,13 +214,13 @@ func (d *RemotePathStorage) walkRemoteDir(ctx context.Context, p string, visit f
 	return nil
 }
 
-// CopyContext resolves both paths and delegates a file copy to the backend.
-func (d *RemotePathStorage) CopyContext(ctx context.Context, src, dst string) error {
+// Copy resolves both paths and delegates a file copy to the backend.
+func (d *RemotePathStorage) Copy(ctx context.Context, src, dst string) error {
 	return d.relocate(normalizeContext(ctx), src, dst, false)
 }
 
-// MoveContext resolves both paths and delegates relocation to the backend.
-func (d *RemotePathStorage) MoveContext(ctx context.Context, src, dst string) error {
+// Move resolves both paths and delegates relocation to the backend.
+func (d *RemotePathStorage) Move(ctx context.Context, src, dst string) error {
 	return d.relocate(normalizeContext(ctx), src, dst, true)
 }
 
@@ -251,7 +251,7 @@ func (d *RemotePathStorage) relocate(ctx context.Context, src, dst string, move 
 	if entry.IsDir && strings.HasPrefix(candidate, ancestor+"/") {
 		return fmt.Errorf("%w: destination is inside the source directory", ErrForbidden)
 	}
-	if err := d.MakeDirContext(ctx, path.Dir(target)); err != nil {
+	if err := d.MakeDir(ctx, path.Dir(target)); err != nil {
 		return err
 	}
 	if move {
@@ -260,8 +260,8 @@ func (d *RemotePathStorage) relocate(ctx context.Context, src, dst string, move 
 	return d.backend.Copy(ctx, source, target)
 }
 
-// URLContext leaves remote content private unless a provider offers a scoped access URL.
-func (d *RemotePathStorage) URLContext(ctx context.Context, p string) (string, error) {
+// URL leaves remote content private unless a provider offers a scoped access URL.
+func (d *RemotePathStorage) URL(ctx context.Context, p string) (string, error) {
 	if _, err := remoteName(normalizeContext(ctx), p, false); err != nil {
 		return "", err
 	}

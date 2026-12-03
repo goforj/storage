@@ -4,6 +4,7 @@
 package main
 
 import (
+	"context"
 	"github.com/goforj/storage/driver/sftpstorage"
 	"log"
 	"os"
@@ -16,7 +17,7 @@ func main() {
 	// After canceling a write, let cleanup finish before closing the disk. A `.storage-tmp-` file may remain if cleanup cannot reach the server.
 
 	// Example: sftp storage
-	disk, err := sftpstorage.New(sftpstorage.Config{
+	disk, err := sftpstorage.New(context.Background(), sftpstorage.Config{
 		Host:           "files.example.com",
 		User:           "backups",
 		KeyPath:        os.Getenv("SFTP_KEY_PATH"),

@@ -33,9 +33,9 @@ func newMoveTestStorage() *moveTestStorage {
 	}
 }
 
-// MakeDirContext records directory creation and permits hooks to model partial
+// MakeDir records directory creation and permits hooks to model partial
 // success before an error is returned.
-func (s *moveTestStorage) MakeDirContext(ctx context.Context, p string) error {
+func (s *moveTestStorage) MakeDir(ctx context.Context, p string) error {
 	s.calls = append(s.calls, "mkdir:"+p)
 	if s.makeHook != nil {
 		return s.makeHook(s, ctx, p)
@@ -47,9 +47,9 @@ func (s *moveTestStorage) MakeDirContext(ctx context.Context, p string) error {
 	return nil
 }
 
-// DeleteContext records the cleanup context so tests can distinguish caller
+// Delete records the cleanup context so tests can distinguish caller
 // cancellation from the detached rollback context.
-func (s *moveTestStorage) DeleteContext(ctx context.Context, p string) error {
+func (s *moveTestStorage) Delete(ctx context.Context, p string) error {
 	s.calls = append(s.calls, "delete:"+p)
 	s.deleteCtxErrs = append(s.deleteCtxErrs, ctx.Err())
 	if s.deleteHook != nil {
@@ -66,9 +66,9 @@ func (s *moveTestStorage) DeleteContext(ctx context.Context, p string) error {
 	return nil
 }
 
-// StatContext returns the current state and treats absent paths consistently
+// Stat returns the current state and treats absent paths consistently
 // with storage drivers.
-func (s *moveTestStorage) StatContext(ctx context.Context, p string) (Entry, error) {
+func (s *moveTestStorage) Stat(ctx context.Context, p string) (Entry, error) {
 	s.calls = append(s.calls, "stat:"+p)
 	if err := ctx.Err(); err != nil {
 		return Entry{}, err
@@ -80,9 +80,9 @@ func (s *moveTestStorage) StatContext(ctx context.Context, p string) (Entry, err
 	return entry, nil
 }
 
-// WalkContext emits either a scripted stream or a snapshot of source
+// Walk emits either a scripted stream or a snapshot of source
 // descendants, then returns any scripted terminal walk error.
-func (s *moveTestStorage) WalkContext(ctx context.Context, p string, fn func(Entry) error) error {
+func (s *moveTestStorage) Walk(ctx context.Context, p string, fn func(Entry) error) error {
 	s.calls = append(s.calls, "walk:"+p)
 	entries := s.walkEntries
 	if !s.walkEntriesSet {
@@ -106,9 +106,9 @@ func (s *moveTestStorage) WalkContext(ctx context.Context, p string, fn func(Ent
 	return s.walkErr
 }
 
-// GetContext returns a cloned source object unless a hook injects a read
+// Get returns a cloned source object unless a hook injects a read
 // failure.
-func (s *moveTestStorage) GetContext(ctx context.Context, p string) ([]byte, error) {
+func (s *moveTestStorage) Get(ctx context.Context, p string) ([]byte, error) {
 	s.calls = append(s.calls, "get:"+p)
 	if s.getHook != nil {
 		return s.getHook(s, ctx, p)
@@ -123,9 +123,9 @@ func (s *moveTestStorage) GetContext(ctx context.Context, p string) ([]byte, err
 	return slices.Clone(data), nil
 }
 
-// PutContext writes a cloned destination object unless a hook models a
+// Put writes a cloned destination object unless a hook models a
 // partially committed write.
-func (s *moveTestStorage) PutContext(ctx context.Context, p string, contents []byte) error {
+func (s *moveTestStorage) Put(ctx context.Context, p string, contents []byte) error {
 	s.calls = append(s.calls, "put:"+p)
 	if s.putHook != nil {
 		return s.putHook(s, ctx, p, contents)
@@ -146,9 +146,9 @@ func TestMoveDirCollectsBeforeDestinationMutation(t *testing.T) {
 		s.walkEntriesSet = true
 		s.walkEntries = []Entry{{Path: "src/file.txt"}}
 		s.walkErr = errors.New("walk boom")
-		err := MoveDirContext(context.Background(), s, "src", "dst")
+		err := MoveDir(context.Background(), s, "src", "dst")
 		if !errors.Is(err, s.walkErr) {
-			t.Fatalf("MoveDirContext error = %v", err)
+			t.Fatalf("MoveDir error = %v", err)
 		}
 		assertNoCallPrefix(t, s.calls, "mkdir:")
 	})
@@ -156,9 +156,9 @@ func TestMoveDirCollectsBeforeDestinationMutation(t *testing.T) {
 	t.Run("destination exists", func(t *testing.T) {
 		s := newMoveTestStorage()
 		s.entries["dst"] = Entry{Path: "dst", IsDir: true}
-		err := MoveDirContext(context.Background(), s, "src", "dst")
+		err := MoveDir(context.Background(), s, "src", "dst")
 		if !errors.Is(err, ErrForbidden) {
-			t.Fatalf("MoveDirContext error = %v", err)
+			t.Fatalf("MoveDir error = %v", err)
 		}
 		assertNoCallPrefix(t, s.calls, "walk:")
 		assertNoCallPrefix(t, s.calls, "mkdir:")
@@ -178,9 +178,9 @@ func TestMoveDirRejectsInvalidWalkEntries(t *testing.T) {
 			s := newMoveTestStorage()
 			s.walkEntriesSet = true
 			s.walkEntries = entries
-			err := MoveDirContext(context.Background(), s, "src", "dst")
+			err := MoveDir(context.Background(), s, "src", "dst")
 			if !errors.Is(err, ErrForbidden) {
-				t.Fatalf("MoveDirContext error = %v", err)
+				t.Fatalf("MoveDir error = %v", err)
 			}
 			assertNoCallPrefix(t, s.calls, "mkdir:")
 		})
@@ -200,9 +200,9 @@ func TestMoveDirReadFailureDoesNotClaimUnwrittenTarget(t *testing.T) {
 		}
 		return nil, nil
 	}
-	err := MoveDirContext(context.Background(), s, "src", "dst")
+	err := MoveDir(context.Background(), s, "src", "dst")
 	if !errors.Is(err, readErr) {
-		t.Fatalf("MoveDirContext error = %v", err)
+		t.Fatalf("MoveDir error = %v", err)
 	}
 	if got := deleteCalls(s.calls); !slices.Equal(got, []string{"delete:dst"}) {
 		t.Fatalf("rollback deletes = %v", got)
@@ -227,9 +227,9 @@ func TestMoveDirPartialPutRollsBackInReverseOrder(t *testing.T) {
 		}
 		return nil
 	}
-	err := MoveDirContext(context.Background(), s, "src", "dst")
+	err := MoveDir(context.Background(), s, "src", "dst")
 	if !errors.Is(err, writeErr) {
-		t.Fatalf("MoveDirContext error = %v", err)
+		t.Fatalf("MoveDir error = %v", err)
 	}
 	want := []string{"delete:dst/dir/a", "delete:dst/z", "delete:dst/dir", "delete:dst"}
 	if got := deleteCalls(s.calls); !slices.Equal(got, want) {
@@ -262,9 +262,9 @@ func TestMoveDirRollbackDetachesCancellationAndJoinsCleanupError(t *testing.T) {
 		delete(s.entries, p)
 		return nil
 	}
-	err := MoveDirContext(ctx, s, "src", "dst")
+	err := MoveDir(ctx, s, "src", "dst")
 	if !errors.Is(err, writeErr) || !errors.Is(err, cleanupErr) {
-		t.Fatalf("MoveDirContext error = %v", err)
+		t.Fatalf("MoveDir error = %v", err)
 	}
 	for i, ctxErr := range s.deleteCtxErrs {
 		if ctxErr != nil {
@@ -287,9 +287,9 @@ func TestMoveDirCancellationBeforeFirstDeleteRollsBack(t *testing.T) {
 			cancel()
 			return nil
 		}
-		err := MoveDirContext(ctx, s, "src", "dst")
+		err := MoveDir(ctx, s, "src", "dst")
 		if !errors.Is(err, context.Canceled) {
-			t.Fatalf("MoveDirContext error = %v", err)
+			t.Fatalf("MoveDir error = %v", err)
 		}
 		if _, ok := s.entries["src/file"]; !ok {
 			t.Fatal("source was deleted before cancellation rollback")
@@ -309,9 +309,9 @@ func TestMoveDirCancellationBeforeFirstDeleteRollsBack(t *testing.T) {
 			}
 			return nil
 		}
-		err := MoveDirContext(ctx, s, "src", "dst")
+		err := MoveDir(ctx, s, "src", "dst")
 		if !errors.Is(err, context.Canceled) {
-			t.Fatalf("MoveDirContext error = %v", err)
+			t.Fatalf("MoveDir error = %v", err)
 		}
 		if _, ok := s.entries["src"]; !ok {
 			t.Fatal("empty source was deleted after cancellation")
@@ -345,9 +345,9 @@ func TestMoveDirCancellationAfterDeleteStartsKeepsDestination(t *testing.T) {
 		delete(s.entries, p)
 		return nil
 	}
-	err := MoveDirContext(ctx, s, "src", "dst")
+	err := MoveDir(ctx, s, "src", "dst")
 	if !errors.Is(err, context.Canceled) {
-		t.Fatalf("MoveDirContext error = %v", err)
+		t.Fatalf("MoveDir error = %v", err)
 	}
 	if _, ok := s.entries["dst/a"]; !ok {
 		t.Fatal("complete destination was rolled back after source deletion began")
@@ -369,9 +369,9 @@ func TestMoveDirSourceDeleteFailureKeepsCompleteDestination(t *testing.T) {
 		delete(s.entries, p)
 		return nil
 	}
-	err := MoveDirContext(context.Background(), s, "src", "dst")
+	err := MoveDir(context.Background(), s, "src", "dst")
 	if !errors.Is(err, deleteErr) {
-		t.Fatalf("MoveDirContext error = %v", err)
+		t.Fatalf("MoveDir error = %v", err)
 	}
 	if _, ok := s.entries["dst/file"]; !ok {
 		t.Fatal("destination file missing after source delete failure")
@@ -387,30 +387,30 @@ func TestMoveDirSourceDeleteFailureKeepsCompleteDestination(t *testing.T) {
 func TestMoveDirValidationAndEmptyDirectory(t *testing.T) {
 	t.Run("root", func(t *testing.T) {
 		s := newMoveTestStorage()
-		if err := MoveDirContext(context.Background(), s, "", "dst"); !errors.Is(err, ErrForbidden) {
-			t.Fatalf("MoveDirContext root error = %v", err)
+		if err := MoveDir(context.Background(), s, "", "dst"); !errors.Is(err, ErrForbidden) {
+			t.Fatalf("MoveDir root error = %v", err)
 		}
 	})
 
 	t.Run("same missing", func(t *testing.T) {
 		s := newMoveTestStorage()
-		if err := MoveDirContext(context.Background(), s, "missing", "missing"); !errors.Is(err, ErrNotFound) {
-			t.Fatalf("MoveDirContext same missing error = %v", err)
+		if err := MoveDir(context.Background(), s, "missing", "missing"); !errors.Is(err, ErrNotFound) {
+			t.Fatalf("MoveDir same missing error = %v", err)
 		}
 	})
 
 	t.Run("same file", func(t *testing.T) {
 		s := newMoveTestStorage()
 		s.entries["file"] = Entry{Path: "file"}
-		if err := MoveDirContext(context.Background(), s, "file", "file"); !errors.Is(err, ErrUnsupported) {
-			t.Fatalf("MoveDirContext same file error = %v", err)
+		if err := MoveDir(context.Background(), s, "file", "file"); !errors.Is(err, ErrUnsupported) {
+			t.Fatalf("MoveDir same file error = %v", err)
 		}
 	})
 
 	t.Run("same directory", func(t *testing.T) {
 		s := newMoveTestStorage()
-		if err := MoveDirContext(context.Background(), s, "src", "src"); err != nil {
-			t.Fatalf("MoveDirContext same directory: %v", err)
+		if err := MoveDir(context.Background(), s, "src", "src"); err != nil {
+			t.Fatalf("MoveDir same directory: %v", err)
 		}
 		assertNoCallPrefix(t, s.calls, "walk:")
 	})
@@ -419,8 +419,8 @@ func TestMoveDirValidationAndEmptyDirectory(t *testing.T) {
 		s := newMoveTestStorage()
 		s.walkEntriesSet = true
 		s.walkEntries = []Entry{{Path: "src", IsDir: true}, {Path: "src", IsDir: true}}
-		if err := MoveDirContext(context.Background(), s, "src", "dst"); err != nil {
-			t.Fatalf("MoveDirContext empty directory: %v", err)
+		if err := MoveDir(context.Background(), s, "src", "dst"); err != nil {
+			t.Fatalf("MoveDir empty directory: %v", err)
 		}
 		if _, ok := s.entries["src"]; ok {
 			t.Fatal("empty source remains")
@@ -431,7 +431,7 @@ func TestMoveDirValidationAndEmptyDirectory(t *testing.T) {
 	})
 }
 
-// deleteCalls returns only DeleteContext calls without changing their order.
+// deleteCalls returns only Delete calls without changing their order.
 func deleteCalls(calls []string) []string {
 	var deletes []string
 	for _, call := range calls {
@@ -463,7 +463,7 @@ func TestMoveDirPreservesChangedSource(t *testing.T) {
 		s.data["src/file"] = []byte("new")
 		return nil
 	}
-	if err := MoveDirContext(context.Background(), store, "src", "dst"); !errors.Is(err, ErrConflict) {
+	if err := MoveDir(context.Background(), store, "src", "dst"); !errors.Is(err, ErrConflict) {
 		t.Fatalf("move returned %v", err)
 	}
 	if string(store.data["src/file"]) != "new" || string(store.data["dst/file"]) != "old" {
@@ -486,7 +486,7 @@ func TestMoveDirRetainsReplacementFile(t *testing.T) {
 		}
 		return nil
 	}
-	if err := MoveDirContext(context.Background(), store, "src", "dst"); !errors.Is(err, ErrConflict) {
+	if err := MoveDir(context.Background(), store, "src", "dst"); !errors.Is(err, ErrConflict) {
 		t.Fatalf("move returned %v", err)
 	}
 	if string(store.data["src"]) != "new file" || string(store.data["dst/file"]) != "old" {
@@ -500,22 +500,22 @@ type revisionedCopyFailure struct {
 	err error
 }
 
-// CopyMoveFileContext records a partial provider write so the shared mover must clean it up.
-func (s *revisionedCopyFailure) CopyMoveFileContext(_ context.Context, _, dst string) (string, error) {
+// CopyMoveFile records a partial provider write so the shared mover must clean it up.
+func (s *revisionedCopyFailure) CopyMoveFile(_ context.Context, _, dst string) (string, error) {
 	s.entries[dst] = Entry{Path: dst}
 	return "", s.err
 }
 
-// DeleteMoveFileContext records any unexpected source cleanup after the failed copy.
-func (s *revisionedCopyFailure) DeleteMoveFileContext(ctx context.Context, src, _ string) error {
-	return s.DeleteContext(ctx, src)
+// DeleteMoveFile records any unexpected source cleanup after the failed copy.
+func (s *revisionedCopyFailure) DeleteMoveFile(ctx context.Context, src, _ string) error {
+	return s.Delete(ctx, src)
 }
 
 // TestMoveDirRevisionedCopyFailureRollsBack protects the source when a provider fails mid-copy.
 func TestMoveDirRevisionedCopyFailureRollsBack(t *testing.T) {
 	store := &revisionedCopyFailure{moveTestStorage: newMoveTestStorage(), err: ErrConflict}
 	store.entries["src/file"] = Entry{Path: "src/file"}
-	if err := MoveDirContext(context.Background(), store, "src", "dst"); !errors.Is(err, store.err) {
+	if err := MoveDir(context.Background(), store, "src", "dst"); !errors.Is(err, store.err) {
 		t.Fatalf("move returned %v", err)
 	}
 	if got := deleteCalls(store.calls); !slices.Equal(got, []string{"delete:dst/file", "delete:dst"}) {
@@ -540,7 +540,7 @@ func TestMoveDirIgnoresDisappearedSourceEntries(t *testing.T) {
 		delete(s.entries, "src/dir")
 		return nil
 	}
-	if err := MoveDirContext(context.Background(), store, "src", "dst"); err != nil {
+	if err := MoveDir(context.Background(), store, "src", "dst"); err != nil {
 		t.Fatalf("move returned %v", err)
 	}
 	if got := string(store.data["dst/dir/file"]); got != "copy" {

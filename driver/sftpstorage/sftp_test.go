@@ -71,10 +71,10 @@ func TestSFTPWithEmbeddedServer(t *testing.T) {
 	t.Cleanup(func() { _ = fs.Close() })
 	cancel()
 
-	if err := fs.Put("hello.txt", []byte("sftp")); err != nil {
+	if err := fs.Put(context.Background(), "hello.txt", []byte("sftp")); err != nil {
 		t.Fatalf("Put: %v", err)
 	}
-	got, err := fs.Get("hello.txt")
+	got, err := fs.Get(context.Background(), "hello.txt")
 	if err != nil {
 		t.Fatalf("Get: %v", err)
 	}
@@ -82,7 +82,7 @@ func TestSFTPWithEmbeddedServer(t *testing.T) {
 		t.Fatalf("Get = %q", got)
 	}
 
-	contextDisk := fs.(storagecore.ContextStorage)
+	contextDisk := fs
 	exerciseSFTPIdleRecovery(t, contextDisk, accepted)
 	exerciseSharedSFTPDisk(t, contextDisk)
 	exerciseSFTPPoolRecovery(t, fs.(*driver), accepted)
@@ -108,7 +108,7 @@ func (l sftpTrackedListener) Accept() (net.Conn, error) {
 }
 
 // exerciseSFTPIdleRecovery drops the current SSH connection before each kind of buffered read.
-func exerciseSFTPIdleRecovery(t *testing.T, disk storagecore.ContextStorage, accepted <-chan net.Conn) {
+func exerciseSFTPIdleRecovery(t *testing.T, disk storagecore.Storage, accepted <-chan net.Conn) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -118,28 +118,28 @@ func exerciseSFTPIdleRecovery(t *testing.T, disk storagecore.ContextStorage, acc
 		run  func() error
 	}{
 		{"get", func() error {
-			got, err := disk.GetContext(ctx, "hello.txt")
+			got, err := disk.Get(ctx, "hello.txt")
 			if err == nil && string(got) != "sftp" {
 				return fmt.Errorf("read %q, want sftp", got)
 			}
 			return err
 		}},
 		{"stat", func() error {
-			entry, err := disk.StatContext(ctx, "hello.txt")
+			entry, err := disk.Stat(ctx, "hello.txt")
 			if err == nil && (entry.Path != "hello.txt" || entry.Size != 4) {
 				return fmt.Errorf("unexpected entry: %+v", entry)
 			}
 			return err
 		}},
 		{"exists", func() error {
-			exists, err := disk.ExistsContext(ctx, "hello.txt")
+			exists, err := disk.Exists(ctx, "hello.txt")
 			if err == nil && !exists {
 				return errors.New("file reported missing")
 			}
 			return err
 		}},
 		{"list", func() error {
-			entries, err := disk.ListContext(ctx, "")
+			entries, err := disk.List(ctx, "")
 			if err == nil && (len(entries) != 1 || entries[0].Path != "hello.txt") {
 				return fmt.Errorf("unexpected entries: %+v", entries)
 			}
@@ -147,7 +147,7 @@ func exerciseSFTPIdleRecovery(t *testing.T, disk storagecore.ContextStorage, acc
 		}},
 		{"walk", func() error {
 			var paths []string
-			err := disk.WalkContext(ctx, "", func(entry storagecore.Entry) error {
+			err := disk.Walk(ctx, "", func(entry storagecore.Entry) error {
 				paths = append(paths, entry.Path)
 				return nil
 			})
@@ -171,11 +171,11 @@ func exerciseSFTPIdleRecovery(t *testing.T, disk storagecore.ContextStorage, acc
 		}
 	}
 
-	if err := disk.PutContext(ctx, "nested/file", []byte("sftp")); err != nil {
+	if err := disk.Put(ctx, "nested/file", []byte("sftp")); err != nil {
 		t.Fatal(err)
 	}
 	var paths []string
-	err := disk.WalkContext(ctx, "", func(entry storagecore.Entry) error {
+	err := disk.Walk(ctx, "", func(entry storagecore.Entry) error {
 		paths = append(paths, entry.Path)
 		if entry.Path == "nested" {
 			// The directory callback has already run when the next read loses its transport.
@@ -191,10 +191,10 @@ func exerciseSFTPIdleRecovery(t *testing.T, disk storagecore.ContextStorage, acc
 	if err != nil || strings.Join(paths, ",") != "hello.txt,nested,nested/file" {
 		t.Fatalf("walk after mid-traversal disconnect = %v, %v", paths, err)
 	}
-	if err := disk.DeleteContext(ctx, "nested/file"); err != nil {
+	if err := disk.Delete(ctx, "nested/file"); err != nil {
 		t.Fatal(err)
 	}
-	if err := disk.DeleteContext(ctx, "nested"); err != nil {
+	if err := disk.Delete(ctx, "nested"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -229,7 +229,7 @@ func exerciseSFTPPoolRecovery(t *testing.T, disk *driver, accepted <-chan net.Co
 			t.Fatal("peer did not accept the pooled connections")
 		}
 	}
-	if got, err := disk.GetContext(ctx, "hello.txt"); err != nil || string(got) != "sftp" {
+	if got, err := disk.Get(ctx, "hello.txt"); err != nil || string(got) != "sftp" {
 		t.Fatalf("first read after dropping %d idle connections = %q, %v", len(clients), got, err)
 	}
 	select {
@@ -240,7 +240,7 @@ func exerciseSFTPPoolRecovery(t *testing.T, disk *driver, accepted <-chan net.Co
 }
 
 // exerciseSharedSFTPDisk uses one SSH-backed disk from overlapping walks, reads, and writes.
-func exerciseSharedSFTPDisk(t *testing.T, disk storagecore.ContextStorage) {
+func exerciseSharedSFTPDisk(t *testing.T, disk storagecore.Storage) {
 	t.Helper()
 	const workers = 2 * maxSFTPSessions
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -254,7 +254,7 @@ func exerciseSharedSFTPDisk(t *testing.T, disk storagecore.ContextStorage) {
 			if worker%2 == 0 {
 				root = "."
 			}
-			done <- disk.WalkContext(ctx, root, func(entry storagecore.Entry) error {
+			done <- disk.Walk(ctx, root, func(entry storagecore.Entry) error {
 				if entry.Path != "hello.txt" || entry.IsDir {
 					return fmt.Errorf("unexpected entry: %+v", entry)
 				}
@@ -266,10 +266,10 @@ func exerciseSharedSFTPDisk(t *testing.T, disk storagecore.ContextStorage) {
 				}
 
 				key := fmt.Sprintf("parallel/file-%d", worker)
-				if err := disk.PutContext(ctx, key, []byte(key)); err != nil {
+				if err := disk.Put(ctx, key, []byte(key)); err != nil {
 					return err
 				}
-				got, err := disk.GetContext(ctx, key)
+				got, err := disk.Get(ctx, key)
 				if err != nil {
 					return err
 				}
@@ -471,7 +471,7 @@ func testSFTPCanceledOverwrite(t *testing.T, stallOpen, shutdown bool) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	storage := disk.(storagecore.ContextStorage)
+	storage := disk
 	t.Cleanup(func() { _ = disk.Close() })
 	sessions := disk.(*driver).sessions
 	dial := sessions.dial
@@ -481,21 +481,21 @@ func testSFTPCanceledOverwrite(t *testing.T, stallOpen, shutdown bool) {
 		return dial(ctx)
 	}
 
-	if err := storage.PutContext(testCtx, "file", []byte("original")); err != nil {
+	if err := storage.Put(testCtx, "file", []byte("original")); err != nil {
 		t.Fatal(err)
 	}
 	uploads.stall.Store(true)
 	ctx, cancel := context.WithCancel(testCtx)
 	defer cancel()
 	failed := make(chan error, 1)
-	go func() { failed <- storage.PutContext(ctx, "file", []byte("interrupted")) }()
+	go func() { failed <- storage.Put(ctx, "file", []byte("interrupted")) }()
 
 	select {
 	case <-uploads.started:
 	case <-testCtx.Done():
 		t.Fatal("server did not reach the staged write")
 	}
-	if body, err := storage.GetContext(testCtx, "file"); err != nil || string(body) != "original" {
+	if body, err := storage.Get(testCtx, "file"); err != nil || string(body) != "original" {
 		t.Fatalf("concurrent read = %q, %v", body, err)
 	}
 	if shutdown {
@@ -519,7 +519,7 @@ func testSFTPCanceledOverwrite(t *testing.T, stallOpen, shutdown bool) {
 			t.Fatal(err)
 		}
 		defer newDisk.Close()
-		if body, err := newDisk.Get("file"); err != nil || string(body) != "original" {
+		if body, err := newDisk.Get(testCtx, "file"); err != nil || string(body) != "original" {
 			t.Fatalf("read after shutdown = %q, %v", body, err)
 		}
 		return
@@ -534,14 +534,14 @@ func testSFTPCanceledOverwrite(t *testing.T, stallOpen, shutdown bool) {
 		t.Fatal("canceled Put stayed blocked on the server")
 	}
 
-	entries, err := storage.ListContext(testCtx, "")
+	entries, err := storage.List(testCtx, "")
 	if err != nil || len(entries) != 1 || entries[0].Path != "file" {
 		t.Fatalf("listing after interruption = %+v, %v", entries, err)
 	}
-	if err := storage.PutContext(testCtx, "file", []byte("replacement")); err != nil {
+	if err := storage.Put(testCtx, "file", []byte("replacement")); err != nil {
 		t.Fatal(err)
 	}
-	if body, err := storage.GetContext(testCtx, "file"); err != nil || string(body) != "replacement" {
+	if body, err := storage.Get(testCtx, "file"); err != nil || string(body) != "replacement" {
 		t.Fatalf("read after recovery = %q, %v", body, err)
 	}
 }

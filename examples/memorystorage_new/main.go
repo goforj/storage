@@ -4,6 +4,7 @@
 package main
 
 import (
+	"context"
 	"github.com/goforj/storage/driver/memorystorage"
 	"log"
 )
@@ -13,7 +14,7 @@ func main() {
 	// New constructs in-memory storage.
 
 	// Example: memory storage
-	disk, err := memorystorage.New(memorystorage.Config{})
+	disk, err := memorystorage.New(context.Background(), memorystorage.Config{})
 	if err != nil {
 		log.Fatal(err)
 	}

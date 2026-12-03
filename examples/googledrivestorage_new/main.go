@@ -17,7 +17,7 @@ func main() {
 	// Set `SharedDriveID` for a Shared Drive. Reuse one disk handle to coordinate writes to the same path, or coordinate writers across separate handles in your application.
 
 	// Example: initialize Google Drive
-	disk, err := googledrivestorage.New(googledrivestorage.Config{
+	disk, err := googledrivestorage.New(context.Background(), googledrivestorage.Config{
 		FolderID: "backup-folder-id",
 		TokenSource: func(context.Context) (string, error) {
 			return os.Getenv("GOOGLE_DRIVE_ACCESS_TOKEN"), nil

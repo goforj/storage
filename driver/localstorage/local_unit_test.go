@@ -14,7 +14,7 @@ import (
 // TestLocalConstructors verifies registry identity and required-root validation.
 func TestLocalConstructors(t *testing.T) {
 	t.Run("new missing remote", func(t *testing.T) {
-		_, err := New(Config{})
+		_, err := New(context.Background(), Config{})
 		if err == nil {
 			t.Fatal("New returned nil error")
 		}
@@ -22,7 +22,7 @@ func TestLocalConstructors(t *testing.T) {
 
 	t.Run("new success", func(t *testing.T) {
 		root := t.TempDir()
-		got, err := New(Config{Root: root, Prefix: "pre"})
+		got, err := New(context.Background(), Config{Root: root, Prefix: "pre"})
 		if err != nil {
 			t.Fatalf("New: %v", err)
 		}
@@ -70,7 +70,7 @@ func TestResolvePathAndTraversal(t *testing.T) {
 // TestLocalURLUnsupported verifies local files do not advertise public links.
 func TestLocalURLUnsupported(t *testing.T) {
 	d := &driver{}
-	if _, err := d.URL("x"); !errors.Is(err, storagecore.ErrUnsupported) {
+	if _, err := d.URL(context.Background(), "x"); !errors.Is(err, storagecore.ErrUnsupported) {
 		t.Fatalf("expected ErrUnsupported, got %v", err)
 	}
 }
@@ -113,23 +113,23 @@ func TestLocalContextCancellation(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 
-	if _, err := d.GetContext(ctx, "file.txt"); !errors.Is(err, context.Canceled) {
-		t.Fatalf("GetContext error = %v", err)
+	if _, err := d.Get(ctx, "file.txt"); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Get error = %v", err)
 	}
-	if err := d.PutContext(ctx, "file.txt", []byte("hello")); !errors.Is(err, context.Canceled) {
-		t.Fatalf("PutContext error = %v", err)
+	if err := d.Put(ctx, "file.txt", []byte("hello")); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Put error = %v", err)
 	}
-	if err := d.DeleteContext(ctx, "file.txt"); !errors.Is(err, context.Canceled) {
-		t.Fatalf("DeleteContext error = %v", err)
+	if err := d.Delete(ctx, "file.txt"); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Delete error = %v", err)
 	}
-	if _, err := d.ExistsContext(ctx, "file.txt"); !errors.Is(err, context.Canceled) {
-		t.Fatalf("ExistsContext error = %v", err)
+	if _, err := d.Exists(ctx, "file.txt"); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Exists error = %v", err)
 	}
-	if _, err := d.ListContext(ctx, ""); !errors.Is(err, context.Canceled) {
-		t.Fatalf("ListContext error = %v", err)
+	if _, err := d.List(ctx, ""); !errors.Is(err, context.Canceled) {
+		t.Fatalf("List error = %v", err)
 	}
-	if err := d.WalkContext(ctx, "", func(storagecore.Entry) error { return nil }); !errors.Is(err, context.Canceled) {
-		t.Fatalf("WalkContext error = %v", err)
+	if err := d.Walk(ctx, "", func(storagecore.Entry) error { return nil }); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Walk error = %v", err)
 	}
 }
 
@@ -147,19 +147,19 @@ func TestLocalWalkFileAndCallbackError(t *testing.T) {
 	}
 
 	var got storagecore.Entry
-	if err := d.WalkContext(context.Background(), "file.txt", func(entry storagecore.Entry) error {
+	if err := d.Walk(context.Background(), "file.txt", func(entry storagecore.Entry) error {
 		got = entry
 		return nil
 	}); err != nil {
-		t.Fatalf("WalkContext file: %v", err)
+		t.Fatalf("Walk file: %v", err)
 	}
 	if got.Path != "file.txt" || got.IsDir {
-		t.Fatalf("WalkContext file entry = %+v", got)
+		t.Fatalf("Walk file entry = %+v", got)
 	}
 
 	want := errors.New("stop")
-	err := d.WalkContext(context.Background(), "", func(storagecore.Entry) error { return want })
+	err := d.Walk(context.Background(), "", func(storagecore.Entry) error { return want })
 	if !errors.Is(err, want) {
-		t.Fatalf("WalkContext callback error = %v", err)
+		t.Fatalf("Walk callback error = %v", err)
 	}
 }

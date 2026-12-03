@@ -83,7 +83,7 @@ func (c Config) ResolvedConfig() storagecore.ResolvedConfig {
 //
 // Example: redis storage
 //
-//	disk, err := redisstorage.New(redisstorage.Config{
+//	disk, err := redisstorage.New(context.Background(), redisstorage.Config{
 //		Addr:   "127.0.0.1:6379",
 //		Prefix: "scratch",
 //	})
@@ -91,8 +91,8 @@ func (c Config) ResolvedConfig() storagecore.ResolvedConfig {
 //		log.Fatal(err)
 //	}
 //	defer disk.Close()
-func New(cfg Config) (storagecore.Storage, error) {
-	return newFromDiskConfig(context.Background(), cfg.ResolvedConfig())
+func New(ctx context.Context, cfg Config) (storagecore.Storage, error) {
+	return newFromDiskConfig(ctx, cfg.ResolvedConfig())
 }
 
 // newFromDiskConfig validates shared configuration and verifies the Redis connection before returning it.
@@ -144,13 +144,8 @@ func redisClientOptions(cfg storagecore.ResolvedConfig) *redis.Options {
 	return options
 }
 
-// Get reads an object using a background context.
-func (d *driver) Get(p string) ([]byte, error) {
-	return d.GetContext(context.Background(), p)
-}
-
-// GetContext reads the object payload stored in its Redis hash.
-func (d *driver) GetContext(ctx context.Context, p string) ([]byte, error) {
+// Get reads the object payload stored in its Redis hash.
+func (d *driver) Get(ctx context.Context, p string) ([]byte, error) {
 	ctx = normalizeContext(ctx)
 	if err := d.closedError(); err != nil {
 		return nil, err
@@ -179,18 +174,8 @@ func (d *driver) GetContext(ctx context.Context, p string) ([]byte, error) {
 	return []byte(data), nil
 }
 
-// Put stores an object using a background context.
-func (d *driver) Put(p string, contents []byte) error {
-	return d.PutContext(context.Background(), p, contents)
-}
-
-// MakeDir records an explicit directory using a background context.
-func (d *driver) MakeDir(p string) error {
-	return d.MakeDirContext(context.Background(), p)
-}
-
-// PutContext commits an object hash and its hierarchy indexes in one optimistic transaction.
-func (d *driver) PutContext(ctx context.Context, p string, contents []byte) error {
+// Put commits an object hash and its hierarchy indexes in one optimistic transaction.
+func (d *driver) Put(ctx context.Context, p string, contents []byte) error {
 	ctx = normalizeContext(ctx)
 	if err := d.closedError(); err != nil {
 		return err
@@ -226,8 +211,8 @@ func (d *driver) PutContext(ctx context.Context, p string, contents []byte) erro
 	return nil
 }
 
-// MakeDirContext records an explicit directory after atomically rejecting path collisions.
-func (d *driver) MakeDirContext(ctx context.Context, p string) error {
+// MakeDir records an explicit directory after atomically rejecting path collisions.
+func (d *driver) MakeDir(ctx context.Context, p string) error {
 	ctx = normalizeContext(ctx)
 	if err := d.closedError(); err != nil {
 		return err
@@ -258,13 +243,8 @@ func (d *driver) MakeDirContext(ctx context.Context, p string) error {
 	return nil
 }
 
-// Delete removes an object or empty directory using a background context.
-func (d *driver) Delete(p string) error {
-	return d.DeleteContext(context.Background(), p)
-}
-
-// DeleteContext redispatches between object and directory deletion if concurrent state changes.
-func (d *driver) DeleteContext(ctx context.Context, p string) error {
+// Delete redispatches between object and directory deletion if concurrent state changes.
+func (d *driver) Delete(ctx context.Context, p string) error {
 	ctx = normalizeContext(ctx)
 	if err := d.closedError(); err != nil {
 		return err
@@ -299,13 +279,8 @@ func (d *driver) DeleteContext(ctx context.Context, p string) error {
 	}
 }
 
-// Stat returns object or directory metadata using a background context.
-func (d *driver) Stat(p string) (storagecore.Entry, error) {
-	return d.StatContext(context.Background(), p)
-}
-
-// StatContext probes object data before consulting verified directory indexes.
-func (d *driver) StatContext(ctx context.Context, p string) (storagecore.Entry, error) {
+// Stat probes object data before consulting verified directory indexes.
+func (d *driver) Stat(ctx context.Context, p string) (storagecore.Entry, error) {
 	ctx = normalizeContext(ctx)
 	if err := d.closedError(); err != nil {
 		return storagecore.Entry{}, err
@@ -338,13 +313,8 @@ func (d *driver) StatContext(ctx context.Context, p string) (storagecore.Entry, 
 	return storagecore.Entry{}, fmt.Errorf("%w: object not found", storagecore.ErrNotFound)
 }
 
-// Exists reports object existence using a background context.
-func (d *driver) Exists(p string) (bool, error) {
-	return d.ExistsContext(context.Background(), p)
-}
-
-// ExistsContext reports whether an object hash has a data field.
-func (d *driver) ExistsContext(ctx context.Context, p string) (bool, error) {
+// Exists reports whether an object hash has a data field.
+func (d *driver) Exists(ctx context.Context, p string) (bool, error) {
 	ctx = normalizeContext(ctx)
 	if err := d.closedError(); err != nil {
 		return false, err
@@ -366,18 +336,8 @@ func (d *driver) ExistsContext(ctx context.Context, p string) (bool, error) {
 	return size >= 0, nil
 }
 
-// List returns immediate children using a background context.
-func (d *driver) List(p string) ([]storagecore.Entry, error) {
-	return d.ListContext(context.Background(), p)
-}
-
-// ListPage returns a deterministic window of immediate children.
-func (d *driver) ListPage(p string, offset, limit int) (storagecore.ListPageResult, error) {
-	return d.ListPageContext(context.Background(), p, offset, limit)
-}
-
-// ListContext merges both index generations and omits entries without valid backing state.
-func (d *driver) ListContext(ctx context.Context, p string) ([]storagecore.Entry, error) {
+// List merges both index generations and omits entries without valid backing state.
+func (d *driver) List(ctx context.Context, p string) ([]storagecore.Entry, error) {
 	ctx = normalizeContext(ctx)
 	if err := d.closedError(); err != nil {
 		return nil, err
@@ -416,22 +376,17 @@ func (d *driver) ListContext(ctx context.Context, p string) ([]storagecore.Entry
 	return entries, nil
 }
 
-// ListPageContext paginates the sorted result returned by ListContext.
-func (d *driver) ListPageContext(ctx context.Context, p string, offset, limit int) (storagecore.ListPageResult, error) {
-	entries, err := d.ListContext(ctx, p)
+// ListPage paginates the sorted result returned by ListContext.
+func (d *driver) ListPage(ctx context.Context, p string, offset, limit int) (storagecore.ListPageResult, error) {
+	entries, err := d.List(ctx, p)
 	if err != nil {
 		return storagecore.ListPageResult{}, err
 	}
 	return storagecore.PaginateEntries(entries, offset, limit), nil
 }
 
-// Walk visits verified descendants using a background context.
-func (d *driver) Walk(p string, fn func(storagecore.Entry) error) error {
-	return d.WalkContext(context.Background(), p, fn)
-}
-
-// WalkContext visits verified descendants in path order and stops on cancellation or callback error.
-func (d *driver) WalkContext(ctx context.Context, p string, fn func(storagecore.Entry) error) error {
+// Walk visits verified descendants in path order and stops on cancellation or callback error.
+func (d *driver) Walk(ctx context.Context, p string, fn func(storagecore.Entry) error) error {
 	ctx = normalizeContext(ctx)
 	if err := d.closedError(); err != nil {
 		return err
@@ -468,13 +423,8 @@ func (d *driver) WalkContext(ctx context.Context, p string, fn func(storagecore.
 	return nil
 }
 
-// Copy duplicates an object using a background context.
-func (d *driver) Copy(src, dst string) error {
-	return d.CopyContext(context.Background(), src, dst)
-}
-
-// CopyContext atomically validates the source and destination before indexing a new object hash.
-func (d *driver) CopyContext(ctx context.Context, src, dst string) error {
+// Copy atomically validates the source and destination before indexing a new object hash.
+func (d *driver) Copy(ctx context.Context, src, dst string) error {
 	ctx = normalizeContext(ctx)
 	if err := d.closedError(); err != nil {
 		return err
@@ -525,13 +475,8 @@ func (d *driver) CopyContext(ctx context.Context, src, dst string) error {
 	return nil
 }
 
-// Move relocates an object or directory tree using a background context.
-func (d *driver) Move(src, dst string) error {
-	return d.MoveContext(context.Background(), src, dst)
-}
-
-// MoveContext moves objects atomically and delegates directory rollback semantics to storagecore.
-func (d *driver) MoveContext(ctx context.Context, src, dst string) error {
+// Move moves objects atomically and delegates directory rollback semantics to storagecore.
+func (d *driver) Move(ctx context.Context, src, dst string) error {
 	ctx = normalizeContext(ctx)
 	if err := d.closedError(); err != nil {
 		return err
@@ -550,7 +495,7 @@ func (d *driver) MoveContext(ctx context.Context, src, dst string) error {
 	if srcPath == "" || dstPath == "" {
 		return fmt.Errorf("%w: logical root cannot be moved", storagecore.ErrForbidden)
 	}
-	srcEntry, err := d.StatContext(ctx, src)
+	srcEntry, err := d.Stat(ctx, src)
 	if err != nil {
 		return err
 	}
@@ -558,7 +503,7 @@ func (d *driver) MoveContext(ctx context.Context, src, dst string) error {
 		return nil
 	}
 	if srcEntry.IsDir {
-		return storagecore.MoveDirContext(ctx, d, src, dst)
+		return storagecore.MoveDir(ctx, d, src, dst)
 	}
 	srcKey, err := d.key(src)
 	if err != nil {
@@ -602,13 +547,8 @@ func (d *driver) MoveContext(ctx context.Context, src, dst string) error {
 	return nil
 }
 
-// URL validates a path before reporting that Redis cannot expose public object URLs.
-func (d *driver) URL(p string) (string, error) {
-	return d.URLContext(context.Background(), p)
-}
-
-// URLContext honors cancellation and distinguishes missing objects from unsupported URL generation.
-func (d *driver) URLContext(ctx context.Context, p string) (string, error) {
+// URL honors cancellation and distinguishes missing objects from unsupported URL generation.
+func (d *driver) URL(ctx context.Context, p string) (string, error) {
 	ctx = normalizeContext(ctx)
 	if err := d.closedError(); err != nil {
 		return "", err
@@ -616,7 +556,7 @@ func (d *driver) URLContext(ctx context.Context, p string) (string, error) {
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
-	if _, err := d.StatContext(ctx, p); err != nil {
+	if _, err := d.Stat(ctx, p); err != nil {
 		return "", err
 	}
 	return "", fmt.Errorf("%w: public URL not supported for redis", storagecore.ErrUnsupported)

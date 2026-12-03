@@ -4,6 +4,7 @@
 package main
 
 import (
+	"context"
 	"github.com/goforj/storage/driver/localstorage"
 	"log"
 )
@@ -15,7 +16,7 @@ func main() {
 	// Use `BufferedWrites` for data you can recreate. Replacement stays atomic, but a crash can lose a write that already returned successfully.
 
 	// Example: local storage
-	disk, err := localstorage.New(localstorage.Config{
+	disk, err := localstorage.New(context.Background(), localstorage.Config{
 		Root:   "./data",
 		Prefix: "sandbox",
 	})

@@ -5,8 +5,8 @@ import "github.com/goforj/storage/storagecore"
 // Objects returns a driver's streaming object capability. Each streaming call
 // takes its own context. Unsupported drivers return ErrUnsupported.
 //
-// Download with OpenObjectContext and close the returned reader. Upload with
-// PutObjectContext and pass the reader's exact byte count. WalkObjectsContext
+// Download with OpenObject and close the returned reader. Upload with
+// PutObject and pass the reader's exact byte count. WalkObjects
 // visits objects one provider page at a time. For a direct driver handle, call
 // storagecore.Objects.
 // @group Streaming
@@ -15,7 +15,7 @@ import "github.com/goforj/storage/storagecore"
 //
 //	// Run the RustFS backup demo first to create the bucket.
 //	ctx := context.Background()
-//	disk, err := storage.Build(s3storage.Config{
+//	disk, err := storage.Build(ctx, s3storage.Config{
 //		Bucket:          "storage-demo",
 //		Region:          "us-east-1",
 //		Endpoint:        "http://127.0.0.1:19000",
@@ -31,7 +31,7 @@ import "github.com/goforj/storage/storagecore"
 //		log.Fatalf("open object streaming API: %v", err)
 //	}
 //	body := strings.NewReader("hello from storage")
-//	info, err := objects.PutObjectContext(ctx, "stream.txt", body, storagecore.PutObjectOptions{
+//	info, err := objects.PutObject(ctx, "stream.txt", body, storagecore.PutObjectOptions{
 //		Size: body.Size(),
 //	})
 //	if err != nil {

@@ -4,6 +4,7 @@
 package main
 
 import (
+	"context"
 	"github.com/goforj/storage/driver/smbstorage"
 	"log"
 	"os"
@@ -16,7 +17,7 @@ func main() {
 	// The server must support signing over SMB 2 or 3. Grant the account access on both the share and the filesystem.
 
 	// Example: open a disk
-	disk, err := smbstorage.New(smbstorage.Config{
+	disk, err := smbstorage.New(context.Background(), smbstorage.Config{
 		Address:  "fileserver.example.com",
 		Share:    "backups",
 		User:     "storage",

@@ -2,6 +2,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log"
@@ -18,13 +19,13 @@ type = local
 
 // main builds an inline local rclone remote and demonstrates a write/read round trip.
 func main() {
-	if err := run(); err != nil {
+	if err := run(context.Background()); err != nil {
 		log.Fatal(err)
 	}
 }
 
 // run keeps temporary storage alive until the write and read finish.
-func run() (err error) {
+func run(ctx context.Context) (err error) {
 	// A temporary backend keeps the runnable example from leaving files behind.
 	root, err := os.MkdirTemp("", "rclone-local-*")
 	if err != nil {
@@ -43,17 +44,17 @@ func run() (err error) {
 		},
 	}
 
-	mgr, err := storage.New(cfg)
+	mgr, err := storage.New(ctx, cfg)
 	if err != nil {
 		return fmt.Errorf("manager: %w", err)
 	}
 	defer func() { err = errors.Join(err, mgr.Close()) }()
 	fs := mgr.Default()
 
-	if err := fs.Put("folder/file.txt", []byte("hello rclone local")); err != nil {
+	if err := fs.Put(ctx, "folder/file.txt", []byte("hello rclone local")); err != nil {
 		return fmt.Errorf("put: %w", err)
 	}
-	data, err := fs.Get("folder/file.txt")
+	data, err := fs.Get(ctx, "folder/file.txt")
 	if err != nil {
 		return fmt.Errorf("get: %w", err)
 	}

@@ -4,6 +4,7 @@
 package main
 
 import (
+	"context"
 	"github.com/goforj/storage/driver/s3storage"
 	"log"
 )
@@ -13,7 +14,7 @@ func main() {
 	// New prepares an S3 disk for an existing bucket. This example uses the default AWS credential chain.
 
 	// Example: s3 storage
-	disk, err := s3storage.New(s3storage.Config{
+	disk, err := s3storage.New(context.Background(), s3storage.Config{
 		Bucket: "uploads",
 		Region: "us-east-1",
 	})

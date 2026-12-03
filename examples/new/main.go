@@ -4,6 +4,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"github.com/goforj/storage"
 	"github.com/goforj/storage/driver/memorystorage"
@@ -15,7 +16,7 @@ func main() {
 	// New opens the configured disks. Set `Default` to one of their names and call `manager.Close()` at shutdown to close them all.
 
 	// Example: build a manager with named disks
-	manager, err := storage.New(storage.Config{
+	manager, err := storage.New(context.Background(), storage.Config{
 		Default: "scratch",
 		Disks: map[storage.DiskName]storage.DriverConfig{
 			"scratch": memorystorage.Config{},
@@ -30,11 +31,11 @@ func main() {
 		log.Fatal(err)
 	}
 
-	if err := uploads.Put("notes/hello.txt", []byte("hello")); err != nil {
+	if err := uploads.Put(context.Background(), "notes/hello.txt", []byte("hello")); err != nil {
 		log.Fatal(err)
 	}
 	// Both disks use the same path without sharing files.
-	exists, err := manager.Default().Exists("notes/hello.txt")
+	exists, err := manager.Default().Exists(context.Background(), "notes/hello.txt")
 	if err != nil {
 		log.Fatal(err)
 	}

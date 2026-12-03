@@ -4,6 +4,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"github.com/goforj/storage"
 	"github.com/goforj/storage/driver/memorystorage"
@@ -15,15 +16,15 @@ func main() {
 	// Walk visits entries recursively in deterministic path order.
 
 	// Example: walk a directory tree
-	disk, err := storage.Build(memorystorage.Config{})
+	disk, err := storage.Build(context.Background(), memorystorage.Config{})
 	if err != nil {
 		log.Fatal(err)
 	}
-	if err := disk.Put("docs/archive/guide.txt", []byte("hello")); err != nil {
+	if err := disk.Put(context.Background(), "docs/archive/guide.txt", []byte("hello")); err != nil {
 		log.Fatal(err)
 	}
 
-	if err := disk.Walk("docs", func(entry storage.Entry) error {
+	if err := disk.Walk(context.Background(), "docs", func(entry storage.Entry) error {
 		fmt.Println(entry.Path)
 		// Output:
 		// docs/archive

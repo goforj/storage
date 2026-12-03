@@ -28,86 +28,83 @@ import (
 // @group GoDoc
 type Storage interface {
 	// Close releases the resources owned by a disk. Close the manager for disks it opened.
-	// Handles returned by WithContext share the same underlying disk.
 	//
 	// When upgrading, add `Close() error` to custom drivers and test doubles. Return `nil` when the disk has no resources to release.
 	Close() error
 
-	// WithContext returns a derived storage handle bound to ctx for subsequent operations. Closing the derived handle also closes the shared disk. Let the owner close the disk after all users finish.
-	// @group Context
+	// Get reads the object at path.
+	// @group Files
 	//
-	// Example: observe cancellation during an operation
+	// Example: handle a canceled read
 	//
-	//	disk, err := storage.Build(memorystorage.Config{})
+	//	disk, err := storage.Build(context.Background(), memorystorage.Config{})
 	//	if err != nil {
 	//		log.Fatal(err)
 	//	}
+	//	defer disk.Close()
 	//
 	//	ctx, cancel := context.WithCancel(context.Background())
 	//	cancel()
 	//
-	//	_, err = disk.WithContext(ctx).Get("docs/readme.txt")
+	//	_, err = disk.Get(ctx, "docs/readme.txt")
 	//	fmt.Println(errors.Is(err, context.Canceled))
 	//	// Output: true
-	WithContext(ctx context.Context) Storage
-
-	// Get reads the object at path.
-	Get(p string) ([]byte, error)
+	Get(ctx context.Context, p string) ([]byte, error)
 
 	// Put writes an object at path, overwriting any existing object.
 	// @group Files
 	//
 	// Example: write an object
 	//
-	//	disk, err := storage.Build(memorystorage.Config{})
+	//	disk, err := storage.Build(context.Background(), memorystorage.Config{})
 	//	if err != nil {
 	//		log.Fatal(err)
 	//	}
-	//	if err := disk.Put("docs/readme.txt", []byte("hello")); err != nil {
+	//	if err := disk.Put(context.Background(), "docs/readme.txt", []byte("hello")); err != nil {
 	//		log.Fatal(err)
 	//	}
 	//
-	//	entry, err := disk.Stat("docs/readme.txt")
+	//	entry, err := disk.Stat(context.Background(), "docs/readme.txt")
 	//	if err != nil {
 	//		log.Fatal(err)
 	//	}
 	//	fmt.Println(entry.Path, entry.Size)
 	//	// Output: docs/readme.txt 5
-	Put(p string, contents []byte) error
+	Put(ctx context.Context, p string, contents []byte) error
 
 	// MakeDir creates a directory-like entry at path.
-	MakeDir(p string) error
+	MakeDir(ctx context.Context, p string) error
 
 	// Delete removes the object at path.
 	// @group Files
 	//
 	// Example: delete an object
 	//
-	//	disk, err := storage.Build(memorystorage.Config{})
+	//	disk, err := storage.Build(context.Background(), memorystorage.Config{})
 	//	if err != nil {
 	//		log.Fatal(err)
 	//	}
 	//	const path = "docs/readme.txt"
-	//	if err := disk.Put(path, []byte("hello")); err != nil {
+	//	if err := disk.Put(context.Background(), path, []byte("hello")); err != nil {
 	//		log.Fatalf("write file: %v", err)
 	//	}
-	//	if err := disk.Delete(path); err != nil {
+	//	if err := disk.Delete(context.Background(), path); err != nil {
 	//		log.Fatalf("delete file: %v", err)
 	//	}
 	//
-	//	exists, err := disk.Exists(path)
+	//	exists, err := disk.Exists(context.Background(), path)
 	//	if err != nil {
 	//		log.Fatalf("check whether file exists: %v", err)
 	//	}
 	//	fmt.Println(exists)
 	//	// Output: false
-	Delete(p string) error
+	Delete(ctx context.Context, p string) error
 
 	// Stat returns the entry at path.
-	Stat(p string) (Entry, error)
+	Stat(ctx context.Context, p string) (Entry, error)
 
 	// Exists reports whether an object exists at path.
-	Exists(p string) (bool, error)
+	Exists(ctx context.Context, p string) (bool, error)
 
 	// List returns immediate children sorted by path. Pass an empty path to list the disk root.
 	//
@@ -116,15 +113,15 @@ type Storage interface {
 	//
 	// Example: list a directory
 	//
-	//	disk, err := storage.Build(memorystorage.Config{})
+	//	disk, err := storage.Build(context.Background(), memorystorage.Config{})
 	//	if err != nil {
 	//		log.Fatal(err)
 	//	}
-	//	if err := disk.Put("docs/readme.txt", []byte("hello")); err != nil {
+	//	if err := disk.Put(context.Background(), "docs/readme.txt", []byte("hello")); err != nil {
 	//		log.Fatal(err)
 	//	}
 	//
-	//	entries, err := disk.List("docs")
+	//	entries, err := disk.List(context.Background(), "docs")
 	//	if err != nil {
 	//		log.Fatal(err)
 	//	}
@@ -132,22 +129,22 @@ type Storage interface {
 	//		fmt.Println(entry.Path)
 	//	}
 	//	// Output: docs/readme.txt
-	List(p string) ([]Entry, error)
+	List(ctx context.Context, p string) ([]Entry, error)
 
 	// Walk visits entries recursively in deterministic path order.
 	// @group Directories
 	//
 	// Example: walk a directory tree
 	//
-	//	disk, err := storage.Build(memorystorage.Config{})
+	//	disk, err := storage.Build(context.Background(), memorystorage.Config{})
 	//	if err != nil {
 	//		log.Fatal(err)
 	//	}
-	//	if err := disk.Put("docs/archive/guide.txt", []byte("hello")); err != nil {
+	//	if err := disk.Put(context.Background(), "docs/archive/guide.txt", []byte("hello")); err != nil {
 	//		log.Fatal(err)
 	//	}
 	//
-	//	if err := disk.Walk("docs", func(entry storage.Entry) error {
+	//	if err := disk.Walk(context.Background(), "docs", func(entry storage.Entry) error {
 	//		fmt.Println(entry.Path)
 	//		// Output:
 	//		// docs/archive
@@ -156,10 +153,10 @@ type Storage interface {
 	//	}); err != nil {
 	//		log.Fatal(err)
 	//	}
-	Walk(p string, fn func(Entry) error) error
+	Walk(ctx context.Context, p string, fn func(Entry) error) error
 
 	// Copy copies the object at src to dst.
-	Copy(src, dst string) error
+	Copy(ctx context.Context, src, dst string) error
 
 	// Move moves the object or directory tree at src to dst.
 	//
@@ -173,43 +170,43 @@ type Storage interface {
 	//
 	// Example: move an object
 	//
-	//	disk, err := storage.Build(memorystorage.Config{})
+	//	disk, err := storage.Build(context.Background(), memorystorage.Config{})
 	//	if err != nil {
 	//		log.Fatal(err)
 	//	}
-	//	if err := disk.Put("docs/readme.txt", []byte("hello")); err != nil {
+	//	if err := disk.Put(context.Background(), "docs/readme.txt", []byte("hello")); err != nil {
 	//		log.Fatal(err)
 	//	}
 	//
-	//	if err := disk.Move("docs/readme.txt", "archive/readme.txt"); err != nil {
+	//	if err := disk.Move(context.Background(), "docs/readme.txt", "archive/readme.txt"); err != nil {
 	//		log.Fatal(err)
 	//	}
-	//	data, err := disk.Get("archive/readme.txt")
+	//	data, err := disk.Get(context.Background(), "archive/readme.txt")
 	//	if err != nil {
 	//		log.Fatal(err)
 	//	}
 	//	fmt.Println(string(data))
 	//	// Output: hello
-	Move(src, dst string) error
+	Move(ctx context.Context, src, dst string) error
 
 	// URL returns a usable access URL when the driver supports it.
 	// @group Files
 	//
 	// Example: handle unsupported url generation
 	//
-	//	disk, err := storage.Build(memorystorage.Config{})
+	//	disk, err := storage.Build(context.Background(), memorystorage.Config{})
 	//	if err != nil {
 	//		log.Fatal(err)
 	//	}
 	//
-	//	if err := disk.Put("docs/readme.txt", []byte("hello")); err != nil {
+	//	if err := disk.Put(context.Background(), "docs/readme.txt", []byte("hello")); err != nil {
 	//		log.Fatal(err)
 	//	}
 	//
-	//	_, err = disk.URL("docs/readme.txt")
+	//	_, err = disk.URL(context.Background(), "docs/readme.txt")
 	//	fmt.Println("URL unsupported:", errors.Is(err, storage.ErrUnsupported))
 	//	// Output: URL unsupported: true
-	URL(p string) (string, error)
+	URL(ctx context.Context, p string) (string, error)
 }
 
 // ListPageResult describes a paginated one-level directory listing.
@@ -224,19 +221,19 @@ type PagedStorage interface {
 	// ListPage returns one page of immediate children under path.
 	//
 	// Most drivers fetch the full current listing on each call. On S3, use
-	// WalkObjectsContext to process one provider page at a time.
+	// WalkObjects to process one provider page at a time.
 	// @group Directories
 	//
 	// Example: list one child at a time
 	//
-	//	disk, err := storage.Build(memorystorage.Config{})
+	//	disk, err := storage.Build(context.Background(), memorystorage.Config{})
 	//	if err != nil {
 	//		log.Fatal(err)
 	//	}
-	//	if err := disk.Put("docs/a.txt", []byte("a")); err != nil {
+	//	if err := disk.Put(context.Background(), "docs/a.txt", []byte("a")); err != nil {
 	//		log.Fatal(err)
 	//	}
-	//	if err := disk.Put("docs/b.txt", []byte("b")); err != nil {
+	//	if err := disk.Put(context.Background(), "docs/b.txt", []byte("b")); err != nil {
 	//		log.Fatal(err)
 	//	}
 	//	paged, ok := disk.(storage.PagedStorage)
@@ -245,7 +242,7 @@ type PagedStorage interface {
 	//	}
 	//
 	//	for offset := 0; ; {
-	//		page, err := paged.ListPage("docs", offset, 1)
+	//		page, err := paged.ListPage(context.Background(), "docs", offset, 1)
 	//		if err != nil {
 	//			log.Fatal(err)
 	//		}
@@ -260,7 +257,7 @@ type PagedStorage interface {
 	//		}
 	//		offset += len(page.Entries)
 	//	}
-	ListPage(p string, offset, limit int) (ListPageResult, error)
+	ListPage(ctx context.Context, p string, offset, limit int) (ListPageResult, error)
 }
 
 // Entry represents an item returned by List.

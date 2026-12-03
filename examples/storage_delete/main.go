@@ -4,6 +4,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"github.com/goforj/storage"
 	"github.com/goforj/storage/driver/memorystorage"
@@ -15,19 +16,19 @@ func main() {
 	// Delete removes the object at path.
 
 	// Example: delete an object
-	disk, err := storage.Build(memorystorage.Config{})
+	disk, err := storage.Build(context.Background(), memorystorage.Config{})
 	if err != nil {
 		log.Fatal(err)
 	}
 	const path = "docs/readme.txt"
-	if err := disk.Put(path, []byte("hello")); err != nil {
+	if err := disk.Put(context.Background(), path, []byte("hello")); err != nil {
 		log.Fatalf("write file: %v", err)
 	}
-	if err := disk.Delete(path); err != nil {
+	if err := disk.Delete(context.Background(), path); err != nil {
 		log.Fatalf("delete file: %v", err)
 	}
 
-	exists, err := disk.Exists(path)
+	exists, err := disk.Exists(context.Background(), path)
 	if err != nil {
 		log.Fatalf("check whether file exists: %v", err)
 	}

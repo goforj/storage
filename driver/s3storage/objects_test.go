@@ -22,22 +22,22 @@ func TestStreamingObjectsPreserveOpaqueKeysAndMetadata(t *testing.T) {
 	server := fakeServer(t, gofakes3.New(s3mem.New()))
 	defer server.Close()
 	cfg := Config{Bucket: "streaming", Endpoint: server.URL, Region: "us-east-1", AccessKeyID: "access", SecretAccessKey: "secret", UsePathStyle: true, Prefix: "tenant"}
-	if err := PrepareBucketContext(context.Background(), cfg); err != nil {
+	if err := PrepareBucket(context.Background(), cfg); err != nil {
 		t.Fatal(err)
 	}
-	store, err := New(cfg)
+	store, err := New(context.Background(), cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
 	objects := store.(storagecore.ObjectStorage)
 	ctx := context.Background()
 	key := "path/../odd//name"
-	info, err := objects.PutObjectContext(ctx, key, strings.NewReader("payload"), storagecore.PutObjectOptions{Size: 7, Metadata: storagecore.ObjectMetadata{ContentType: "text/plain", Values: map[string]string{"owner": "fixture"}}})
+	info, err := objects.PutObject(ctx, key, strings.NewReader("payload"), storagecore.PutObjectOptions{Size: 7, Metadata: storagecore.ObjectMetadata{ContentType: "text/plain", Values: map[string]string{"owner": "fixture"}}})
 	if err != nil || info.Size != 7 {
 		t.Fatal(info, err)
 	}
 	count := 0
-	if err := objects.WalkObjectsContext(ctx, "", func(info storagecore.ObjectInfo) error {
+	if err := objects.WalkObjects(ctx, "", func(info storagecore.ObjectInfo) error {
 		count++
 		if info.Key != key || info.Size != 7 {
 			t.Errorf("key or size changed: %#v", info)
@@ -46,7 +46,7 @@ func TestStreamingObjectsPreserveOpaqueKeysAndMetadata(t *testing.T) {
 	}); err != nil || count != 1 {
 		t.Fatal(count, err)
 	}
-	reader, err := objects.OpenObjectContext(ctx, key, storagecore.OpenObjectOptions{IfMatch: info.ETag})
+	reader, err := objects.OpenObject(ctx, key, storagecore.OpenObjectOptions{IfMatch: info.ETag})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,42 +55,42 @@ func TestStreamingObjectsPreserveOpaqueKeysAndMetadata(t *testing.T) {
 	if err != nil || string(data) != "payload" || reader.Info.Metadata.ContentType != "text/plain" || reader.Info.Metadata.Values["owner"] != "fixture" {
 		t.Fatal("stream or metadata changed", err, reader.Info)
 	}
-	if _, err := objects.OpenObjectContext(ctx, key, storagecore.OpenObjectOptions{IfMatch: "different"}); err == nil {
+	if _, err := objects.OpenObject(ctx, key, storagecore.OpenObjectOptions{IfMatch: "different"}); err == nil {
 		t.Fatal("conditional read accepted changed object")
 	}
 	stop := errors.New("stop")
-	if err := objects.WalkObjectsContext(ctx, "", func(storagecore.ObjectInfo) error { return stop }); !errors.Is(err, stop) {
+	if err := objects.WalkObjects(ctx, "", func(storagecore.ObjectInfo) error { return stop }); !errors.Is(err, stop) {
 		t.Fatal("callback failure lost", err)
 	}
 	canceled, cancel := context.WithCancel(ctx)
 	cancel()
-	if err := objects.WalkObjectsContext(canceled, "", func(storagecore.ObjectInfo) error { return nil }); !errors.Is(err, context.Canceled) {
+	if err := objects.WalkObjects(canceled, "", func(storagecore.ObjectInfo) error { return nil }); !errors.Is(err, context.Canceled) {
 		t.Fatal(err)
 	}
-	if _, err := objects.OpenObjectContext(canceled, key, storagecore.OpenObjectOptions{}); !errors.Is(err, context.Canceled) {
+	if _, err := objects.OpenObject(canceled, key, storagecore.OpenObjectOptions{}); !errors.Is(err, context.Canceled) {
 		t.Fatal(err)
 	}
-	if _, err := objects.PutObjectContext(canceled, key, strings.NewReader(""), storagecore.PutObjectOptions{}); !errors.Is(err, context.Canceled) {
+	if _, err := objects.PutObject(canceled, key, strings.NewReader(""), storagecore.PutObjectOptions{}); !errors.Is(err, context.Canceled) {
 		t.Fatal(err)
 	}
 	for _, bad := range []string{"bad\x00key"} {
-		if _, err := objects.OpenObjectContext(ctx, bad, storagecore.OpenObjectOptions{}); !errors.Is(err, storagecore.ErrForbidden) {
+		if _, err := objects.OpenObject(ctx, bad, storagecore.OpenObjectOptions{}); !errors.Is(err, storagecore.ErrForbidden) {
 			t.Fatal(err)
 		}
-		if _, err := objects.PutObjectContext(ctx, bad, strings.NewReader(""), storagecore.PutObjectOptions{}); !errors.Is(err, storagecore.ErrForbidden) {
+		if _, err := objects.PutObject(ctx, bad, strings.NewReader(""), storagecore.PutObjectOptions{}); !errors.Is(err, storagecore.ErrForbidden) {
 			t.Fatal(err)
 		}
-		if err := objects.WalkObjectsContext(ctx, bad, func(storagecore.ObjectInfo) error { return nil }); !errors.Is(err, storagecore.ErrForbidden) {
+		if err := objects.WalkObjects(ctx, bad, func(storagecore.ObjectInfo) error { return nil }); !errors.Is(err, storagecore.ErrForbidden) {
 			t.Fatal(err)
 		}
 	}
-	if err := objects.WalkObjectsContext(ctx, "", nil); err == nil {
+	if err := objects.WalkObjects(ctx, "", nil); err == nil {
 		t.Fatal("nil visitor accepted")
 	}
-	if _, err := objects.PutObjectContext(ctx, key, nil, storagecore.PutObjectOptions{}); err == nil {
+	if _, err := objects.PutObject(ctx, key, nil, storagecore.PutObjectOptions{}); err == nil {
 		t.Fatal("nil body accepted")
 	}
-	if _, err := objects.PutObjectContext(ctx, key, strings.NewReader(""), storagecore.PutObjectOptions{Size: -1}); err == nil {
+	if _, err := objects.PutObject(ctx, key, strings.NewReader(""), storagecore.PutObjectOptions{Size: -1}); err == nil {
 		t.Fatal("negative size accepted")
 	}
 }
@@ -105,14 +105,14 @@ func TestStreamingObjectFailuresKeepScopeAndStopPagination(t *testing.T) {
 		var err error
 		switch op {
 		case "list":
-			err = disk.WalkObjectsContext(ctx, "", func(storagecore.ObjectInfo) error { return nil })
+			err = disk.WalkObjects(ctx, "", func(storagecore.ObjectInfo) error { return nil })
 		case "read":
-			_, err = disk.OpenObjectContext(ctx, "key", storagecore.OpenObjectOptions{Version: "pinned-version"})
+			_, err = disk.OpenObject(ctx, "key", storagecore.OpenObjectOptions{Version: "pinned-version"})
 			if len(fake.getInputs) != 1 || *fake.getInputs[0].VersionId != "pinned-version" {
 				t.Fatal("version pin lost")
 			}
 		case "write":
-			_, err = disk.PutObjectContext(ctx, "key", strings.NewReader("data"), storagecore.PutObjectOptions{Size: 4})
+			_, err = disk.PutObject(ctx, "key", strings.NewReader("data"), storagecore.PutObjectOptions{Size: 4})
 		}
 		if err == nil {
 			t.Fatal("provider error swallowed", op)
@@ -123,12 +123,12 @@ func TestStreamingObjectFailuresKeepScopeAndStopPagination(t *testing.T) {
 		{Contents: []types.Object{{Key: aws.String("tenant-other/key")}}},
 	} {
 		disk := &driver{client: &fakeS3{listOut: page}, prefix: "tenant", bucket: "fixture"}
-		if err := disk.WalkObjectsContext(ctx, "", func(storagecore.ObjectInfo) error { return nil }); err == nil {
+		if err := disk.WalkObjects(ctx, "", func(storagecore.ObjectInfo) error { return nil }); err == nil {
 			t.Fatal("invalid listing accepted")
 		}
 	}
 	disk := &driver{client: &fakeS3{}, bucket: "fixture"}
-	if _, err := disk.OpenObjectContext(ctx, "", storagecore.OpenObjectOptions{}); !errors.Is(err, storagecore.ErrForbidden) {
+	if _, err := disk.OpenObject(ctx, "", storagecore.OpenObjectOptions{}); !errors.Is(err, storagecore.ErrForbidden) {
 		t.Fatal("empty root key accepted", err)
 	}
 }
@@ -151,7 +151,7 @@ func TestPrepareBucketDistinguishesForbiddenAndMissing(t *testing.T) {
 				w.WriteHeader(500)
 			}))
 			defer server.Close()
-			err := PrepareBucketContext(context.Background(), Config{Bucket: "fixture", Region: "us-east-1", Endpoint: server.URL, AccessKeyID: "fixture", SecretAccessKey: "fixture", UsePathStyle: true})
+			err := PrepareBucket(context.Background(), Config{Bucket: "fixture", Region: "us-east-1", Endpoint: server.URL, AccessKeyID: "fixture", SecretAccessKey: "fixture", UsePathStyle: true})
 			if status == 403 {
 				if err == nil || created != 0 {
 					t.Fatal("forbidden bucket provisioned", err, created)

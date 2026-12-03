@@ -1,6 +1,7 @@
 package gcsstorage
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net"
@@ -27,7 +28,7 @@ func TestGCSStorageWithFakeServer(t *testing.T) {
 
 	server.CreateBucketWithOpts(fakestorage.CreateBucketOpts{Name: "gcs-test"})
 
-	disk, err := New(Config{
+	disk, err := New(context.Background(), Config{
 		Bucket:   "gcs-test",
 		Endpoint: server.URL(),
 		Prefix:   "itest",
@@ -36,11 +37,11 @@ func TestGCSStorageWithFakeServer(t *testing.T) {
 		t.Fatalf("New: %v", err)
 	}
 
-	if err := disk.Put("docs/readme.txt", []byte("hello")); err != nil {
+	if err := disk.Put(context.Background(), "docs/readme.txt", []byte("hello")); err != nil {
 		t.Fatalf("Put: %v", err)
 	}
 
-	got, err := disk.Get("docs/readme.txt")
+	got, err := disk.Get(context.Background(), "docs/readme.txt")
 	if err != nil {
 		t.Fatalf("Get: %v", err)
 	}
@@ -55,33 +56,33 @@ func TestGCSStorageWithFakeServer(t *testing.T) {
 		},
 		Content: []byte("provider copy"),
 	})
-	if err := disk.Put("copies/destination", []byte("old data")); err != nil {
+	if err := disk.Put(context.Background(), "copies/destination", []byte("old data")); err != nil {
 		t.Fatal(err)
 	}
-	if err := disk.Copy("copies/source", "copies/destination"); err != nil {
+	if err := disk.Copy(context.Background(), "copies/source", "copies/destination"); err != nil {
 		t.Fatal(err)
 	}
 	copied, err := server.GetObject("gcs-test", "itest/copies/destination")
 	if err != nil || string(copied.Content) != "provider copy" || copied.ContentType != "text/plain" || copied.Metadata["purpose"] != "copy-test" {
 		t.Fatalf("copied object = %+v, %v", copied, err)
 	}
-	if err := disk.Move("copies/source", "copies/moved"); err != nil {
+	if err := disk.Move(context.Background(), "copies/source", "copies/moved"); err != nil {
 		t.Fatal(err)
 	}
-	if exists, err := disk.Exists("copies/source"); err != nil || exists {
+	if exists, err := disk.Exists(context.Background(), "copies/source"); err != nil || exists {
 		t.Fatalf("move source exists = %v, %v", exists, err)
 	}
 
-	exists, err := disk.Exists("docs/readme.txt")
+	exists, err := disk.Exists(context.Background(), "docs/readme.txt")
 	if err != nil || !exists {
 		t.Fatalf("Exists err=%v exists=%v", err, exists)
 	}
 
-	if err := disk.Put("docs/nested/file.txt", []byte("nested")); err != nil {
+	if err := disk.Put(context.Background(), "docs/nested/file.txt", []byte("nested")); err != nil {
 		t.Fatalf("Put nested: %v", err)
 	}
 
-	entries, err := disk.List("docs")
+	entries, err := disk.List(context.Background(), "docs")
 	if err != nil {
 		t.Fatalf("List: %v", err)
 	}
@@ -90,7 +91,7 @@ func TestGCSStorageWithFakeServer(t *testing.T) {
 	}
 
 	var walked []string
-	if err := disk.Walk("docs", func(entry storagecore.Entry) error {
+	if err := disk.Walk(context.Background(), "docs", func(entry storagecore.Entry) error {
 		walked = append(walked, entry.Path)
 		return nil
 	}); err != nil {
@@ -100,15 +101,15 @@ func TestGCSStorageWithFakeServer(t *testing.T) {
 		t.Fatalf("Walk entries = %v", walked)
 	}
 
-	url, err := disk.URL("docs/readme.txt")
+	url, err := disk.URL(context.Background(), "docs/readme.txt")
 	if !errors.Is(err, storagecore.ErrUnsupported) || url != "" {
 		t.Fatalf("URL err=%v url=%q", err, url)
 	}
 
-	if err := disk.Delete("docs/readme.txt"); err != nil {
+	if err := disk.Delete(context.Background(), "docs/readme.txt"); err != nil {
 		t.Fatalf("Delete: %v", err)
 	}
-	exists, err = disk.Exists("docs/readme.txt")
+	exists, err = disk.Exists(context.Background(), "docs/readme.txt")
 	if err != nil || exists {
 		t.Fatalf("Exists after delete err=%v exists=%v", err, exists)
 	}

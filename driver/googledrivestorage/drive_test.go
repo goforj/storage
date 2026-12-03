@@ -42,11 +42,11 @@ func TestResumableUpload(t *testing.T) {
 		}
 	}))
 	t.Cleanup(server.Close)
-	disk, err := New(Config{Endpoint: server.URL, TokenSource: func(context.Context) (string, error) { return "fixture", nil }})
+	disk, err := New(context.Background(), Config{Endpoint: server.URL, TokenSource: func(context.Context) (string, error) { return "fixture", nil }})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := disk.Put("large-file", content); err != nil {
+	if err := disk.Put(context.Background(), "large-file", content); err != nil {
 		t.Fatal(err)
 	}
 	select {
@@ -61,7 +61,7 @@ func TestResumableUpload(t *testing.T) {
 
 // TestRequiresTokenSource verifies that authentication is configured before any provider I/O.
 func TestRequiresTokenSource(t *testing.T) {
-	if _, err := New(Config{}); !errors.Is(err, storagecore.ErrForbidden) {
+	if _, err := New(context.Background(), Config{}); !errors.Is(err, storagecore.ErrForbidden) {
 		t.Fatalf("missing token source: %v", err)
 	}
 }
@@ -95,11 +95,11 @@ func TestSharedDrivePagination(t *testing.T) {
 				_, _ = io.WriteString(w, body)
 			}))
 			t.Cleanup(server.Close)
-			disk, err := New(Config{Endpoint: server.URL, FolderID: "folder-id", SharedDriveID: "shared-drive", TokenSource: demoToken})
+			disk, err := New(context.Background(), Config{Endpoint: server.URL, FolderID: "folder-id", SharedDriveID: "shared-drive", TokenSource: demoToken})
 			if err != nil {
 				t.Fatal(err)
 			}
-			_, err = disk.Stat("doc")
+			_, err = disk.Stat(context.Background(), "doc")
 			if err == nil || (tc.want != nil && !errors.Is(err, tc.want)) ||
 				(tc.message != "" && !strings.Contains(err.Error(), tc.message)) {
 				t.Fatalf("Stat error = %v", err)
@@ -170,7 +170,7 @@ func tokenSource() *storagecore.RemoteTokenSource {
 // TestDriveConfiguration validates setup without contacting a live provider.
 func TestDriveConfiguration(t *testing.T) {
 	cfg := Config{TokenSource: demoToken}
-	if _, err := New(cfg); err != nil {
+	if _, err := New(nil, cfg); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
@@ -179,7 +179,7 @@ func TestDriveConfiguration(t *testing.T) {
 		t.Fatalf("canceled setup = %v", err)
 	}
 	cfg.Endpoint = "http://unsafe.example"
-	if _, err := New(cfg); !errors.Is(err, storagecore.ErrForbidden) {
+	if _, err := New(context.Background(), cfg); !errors.Is(err, storagecore.ErrForbidden) {
 		t.Fatalf("invalid endpoint = %v", err)
 	}
 }

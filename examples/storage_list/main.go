@@ -4,6 +4,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"github.com/goforj/storage"
 	"github.com/goforj/storage/driver/memorystorage"
@@ -17,15 +18,15 @@ func main() {
 	// Each entry path is relative to the disk root. Use Walk to visit descendants.
 
 	// Example: list a directory
-	disk, err := storage.Build(memorystorage.Config{})
+	disk, err := storage.Build(context.Background(), memorystorage.Config{})
 	if err != nil {
 		log.Fatal(err)
 	}
-	if err := disk.Put("docs/readme.txt", []byte("hello")); err != nil {
+	if err := disk.Put(context.Background(), "docs/readme.txt", []byte("hello")); err != nil {
 		log.Fatal(err)
 	}
 
-	entries, err := disk.List("docs")
+	entries, err := disk.List(context.Background(), "docs")
 	if err != nil {
 		log.Fatal(err)
 	}

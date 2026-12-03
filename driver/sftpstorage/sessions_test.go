@@ -332,7 +332,7 @@ func testSFTPFailedWriteCleanup(t *testing.T, cleanupErr error) {
 	}
 	sessions.release(client, true)
 
-	if err := (&driver{sessions: sessions}).PutContext(ctx, "file", []byte("body")); !errors.Is(err, lost) || errors.Is(err, context.DeadlineExceeded) || errors.Is(err, fs.ErrNotExist) {
+	if err := (&driver{sessions: sessions}).Put(ctx, "file", []byte("body")); !errors.Is(err, lost) || errors.Is(err, context.DeadlineExceeded) || errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("failed write = %v", err)
 	}
 	if len(cleanup.removePaths) != 1 || cleanup.removePaths[0] != failed.openFilePath {
@@ -371,7 +371,7 @@ func TestSFTPReadRecoveryIsBounded(t *testing.T) {
 			d := &driver{sessions: sessions}
 			defer d.Close()
 
-			_, err := d.GetContext(ctx, "file")
+			_, err := d.Get(ctx, "file")
 			if !errors.Is(err, test.want) || dials != test.wantRetries {
 				t.Fatalf("Get = %v after %d replacement dials, want %v and %d", err, dials, test.want, test.wantRetries)
 			}
@@ -389,7 +389,7 @@ func TestSFTPPutDoesNotRetryTransportLoss(t *testing.T) {
 	d := &driver{sessions: sessions}
 	defer d.Close()
 
-	if err := d.Put("file", []byte("payload")); !errors.Is(err, lost) {
+	if err := d.Put(context.Background(), "file", []byte("payload")); !errors.Is(err, lost) {
 		t.Fatalf("Put = %v, want connection lost", err)
 	}
 }
@@ -457,7 +457,7 @@ func TestSFTPReadReportsSessionSetupFailure(t *testing.T) {
 	disk := &driver{sessions: sessions}
 	t.Cleanup(func() { _ = disk.Close() })
 
-	got, err := disk.Get("file")
+	got, err := disk.Get(context.Background(), "file")
 	if got != nil || !errors.Is(err, setupErr) || dials != 1 {
 		t.Fatalf("Get after failed setup = %q, %v after %d dial attempts", got, err, dials)
 	}

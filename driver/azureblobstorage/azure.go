@@ -23,10 +23,9 @@ import (
 )
 
 var (
-	_ storagecore.Storage             = (*driver)(nil)
-	_ storagecore.ContextStorage      = (*driver)(nil)
-	_ storagecore.ContextPagedStorage = (*driver)(nil)
-	_ storagecore.ObjectStorage       = (*driver)(nil)
+	_ storagecore.Storage = (*driver)(nil)
+
+	_ storagecore.ObjectStorage = (*driver)(nil)
 )
 
 // Config selects a container and either an Entra-authenticated account URL or
@@ -41,7 +40,7 @@ type Config struct {
 	Prefix           string
 }
 
-// DriverName returns the name used to look up the driver in the registry.
+// DriverName identifies Azure Blob Storage in the registry.
 // @group GoDoc
 func (Config) DriverName() string { return "azureblob" }
 
@@ -76,7 +75,7 @@ func (d *driver) Close() error { return nil }
 //
 // Example: open a disk
 //
-//	disk, err := azureblobstorage.New(azureblobstorage.Config{
+//	disk, err := azureblobstorage.New(context.Background(), azureblobstorage.Config{
 //		Container:       "backups",
 //		ConnectionString: os.Getenv("AZURE_STORAGE_CONNECTION_STRING"),
 //	})
@@ -84,8 +83,8 @@ func (d *driver) Close() error { return nil }
 //		log.Fatal(err)
 //	}
 //	defer disk.Close()
-func New(cfg Config) (storagecore.Storage, error) {
-	return open(context.Background(), cfg.ResolvedConfig())
+func New(ctx context.Context, cfg Config) (storagecore.Storage, error) {
+	return open(ctx, cfg.ResolvedConfig())
 }
 
 // open selects one credential mode and normalizes the optional disk prefix.
@@ -161,13 +160,13 @@ func (d *driver) logical(ctx context.Context, p string, allowRoot bool) (string,
 	return name, storagecore.JoinPrefix(d.prefix, name), nil
 }
 
-// GetContext downloads a complete blob into caller-owned memory.
-func (d *driver) GetContext(ctx context.Context, p string) ([]byte, error) {
+// Get downloads a complete blob into caller-owned memory.
+func (d *driver) Get(ctx context.Context, p string) ([]byte, error) {
 	name, _, err := d.logical(ctx, p, false)
 	if err != nil {
 		return nil, err
 	}
-	reader, err := d.OpenObjectContext(ctx, name, storagecore.OpenObjectOptions{})
+	reader, err := d.OpenObject(ctx, name, storagecore.OpenObjectOptions{})
 	if err != nil {
 		return nil, err
 	}
@@ -175,8 +174,8 @@ func (d *driver) GetContext(ctx context.Context, p string) ([]byte, error) {
 	return body, wrapError(errors.Join(err, reader.Close()))
 }
 
-// PutContext uploads caller-provided bytes through the Azure SDK.
-func (d *driver) PutContext(ctx context.Context, p string, contents []byte) error {
+// Put uploads caller-provided bytes through the Azure SDK.
+func (d *driver) Put(ctx context.Context, p string, contents []byte) error {
 	_, key, err := d.logical(ctx, p, false)
 	if err != nil {
 		return err
@@ -185,14 +184,14 @@ func (d *driver) PutContext(ctx context.Context, p string, contents []byte) erro
 	return wrapError(err)
 }
 
-// MakeDirContext represents a directory with a zero-byte marker.
-func (d *driver) MakeDirContext(ctx context.Context, p string) error {
+// MakeDir represents a directory with a zero-byte marker.
+func (d *driver) MakeDir(ctx context.Context, p string) error {
 	ctx = normalizeContext(ctx)
 	name, key, err := d.logical(ctx, p, true)
 	if err != nil || name == "" {
 		return err
 	}
-	entry, err := d.StatContext(ctx, name)
+	entry, err := d.Stat(ctx, name)
 	if err == nil {
 		if entry.IsDir {
 			return nil
@@ -213,26 +212,26 @@ func (d *driver) MakeDirContext(ctx context.Context, p string) error {
 	return wrapError(err)
 }
 
-// DeleteContext deletes a file or an empty directory marker.
-func (d *driver) DeleteContext(ctx context.Context, p string) error {
+// Delete deletes a file or an empty directory marker.
+func (d *driver) Delete(ctx context.Context, p string) error {
 	ctx = normalizeContext(ctx)
 	name, key, err := d.logical(ctx, p, false)
 	if err != nil {
 		return err
 	}
-	entry, err := d.StatContext(ctx, name)
+	entry, err := d.Stat(ctx, name)
 	if err != nil {
 		return err
 	}
 	if entry.IsDir {
-		return d.DeleteMoveDirectoryContext(ctx, name)
+		return d.DeleteMoveDirectory(ctx, name)
 	}
 	_, err = d.container.NewBlobClient(key).Delete(ctx, nil)
 	return wrapError(err)
 }
 
-// DeleteMoveDirectoryContext guards marker deletion during ordinary cleanup and moves.
-func (d *driver) DeleteMoveDirectoryContext(ctx context.Context, p string) error {
+// DeleteMoveDirectory guards marker deletion during ordinary cleanup and moves.
+func (d *driver) DeleteMoveDirectory(ctx context.Context, p string) error {
 	ctx = normalizeContext(ctx)
 	name, key, err := d.logical(ctx, p, false)
 	if err != nil {
@@ -270,8 +269,8 @@ func isDirectoryMarker(metadata map[string]*string) bool {
 	return false
 }
 
-// StatContext reads file properties or discovers a directory from a blob prefix.
-func (d *driver) StatContext(ctx context.Context, p string) (storagecore.Entry, error) {
+// Stat reads file properties or discovers a directory from a blob prefix.
+func (d *driver) Stat(ctx context.Context, p string) (storagecore.Entry, error) {
 	ctx = normalizeContext(ctx)
 	name, key, err := d.logical(ctx, p, true)
 	if err != nil {
@@ -300,23 +299,23 @@ func (d *driver) StatContext(ctx context.Context, p string) (storagecore.Entry, 
 	return storagecore.Entry{}, storagecore.ErrNotFound
 }
 
-// ExistsContext distinguishes a missing blob from authorization and transport failures.
-func (d *driver) ExistsContext(ctx context.Context, p string) (bool, error) {
-	_, err := d.StatContext(ctx, p)
+// Exists distinguishes a missing blob from authorization and transport failures.
+func (d *driver) Exists(ctx context.Context, p string) (bool, error) {
+	_, err := d.Stat(ctx, p)
 	if errors.Is(err, storagecore.ErrNotFound) {
 		return false, nil
 	}
 	return err == nil, err
 }
 
-// ListContext returns immediate children in path order.
-func (d *driver) ListContext(ctx context.Context, p string) ([]storagecore.Entry, error) {
+// List returns immediate children in path order.
+func (d *driver) List(ctx context.Context, p string) ([]storagecore.Entry, error) {
 	ctx = normalizeContext(ctx)
 	name, key, err := d.logical(ctx, p, true)
 	if err != nil {
 		return nil, err
 	}
-	root, err := d.StatContext(ctx, name)
+	root, err := d.Stat(ctx, name)
 	if err != nil {
 		return nil, err
 	}
@@ -384,19 +383,19 @@ func addChild(entries map[string]storagecore.Entry, prefix, parent, key string, 
 	return nil
 }
 
-// ListPageContext applies shared offset pagination to the current listing.
-func (d *driver) ListPageContext(ctx context.Context, p string, offset, limit int) (storagecore.ListPageResult, error) {
-	entries, err := d.ListContext(ctx, p)
+// ListPage applies shared offset pagination to the current listing.
+func (d *driver) ListPage(ctx context.Context, p string, offset, limit int) (storagecore.ListPageResult, error) {
+	entries, err := d.List(ctx, p)
 	if err != nil {
 		return storagecore.ListPageResult{}, err
 	}
 	return storagecore.PaginateEntries(entries, offset, limit), nil
 }
 
-// WalkContext visits a file or recursively visits the descendants of a directory.
-func (d *driver) WalkContext(ctx context.Context, p string, fn func(storagecore.Entry) error) error {
+// Walk visits a file or recursively visits the descendants of a directory.
+func (d *driver) Walk(ctx context.Context, p string, fn func(storagecore.Entry) error) error {
 	ctx = normalizeContext(ctx)
-	root, err := d.StatContext(ctx, p)
+	root, err := d.Stat(ctx, p)
 	if err != nil {
 		return err
 	}
@@ -428,14 +427,14 @@ func (d *driver) walkDir(ctx context.Context, p string, fn func(storagecore.Entr
 	return nil
 }
 
-// CopyContext copies one blob using a bounded stream and preserves portable metadata.
-func (d *driver) CopyContext(ctx context.Context, src, dst string) error {
-	_, err := d.CopyMoveFileContext(ctx, src, dst)
+// Copy copies one blob using a bounded stream and preserves portable metadata.
+func (d *driver) Copy(ctx context.Context, src, dst string) error {
+	_, err := d.CopyMoveFile(ctx, src, dst)
 	return err
 }
 
-// CopyMoveFileContext copies the observed contents and returns the source ETag.
-func (d *driver) CopyMoveFileContext(ctx context.Context, src, dst string) (string, error) {
+// CopyMoveFile copies the observed contents and returns the source ETag.
+func (d *driver) CopyMoveFile(ctx context.Context, src, dst string) (string, error) {
 	source, _, err := d.logical(ctx, src, false)
 	if err != nil {
 		return "", err
@@ -445,27 +444,27 @@ func (d *driver) CopyMoveFileContext(ctx context.Context, src, dst string) (stri
 		return "", err
 	}
 	if source == target {
-		entry, err := d.StatContext(ctx, source)
+		entry, err := d.Stat(ctx, source)
 		if err == nil && entry.IsDir {
 			return "", storagecore.ErrUnsupported
 		}
 		return "", err
 	}
-	input, err := d.OpenObjectContext(ctx, source, storagecore.OpenObjectOptions{})
+	input, err := d.OpenObject(ctx, source, storagecore.OpenObjectOptions{})
 	if err != nil {
 		return "", err
 	}
 	if input.Info.ETag == "" {
 		return "", errors.Join(storagecore.ErrUnsupported, input.Close())
 	}
-	_, err = d.PutObjectContext(ctx, target, input, storagecore.PutObjectOptions{
+	_, err = d.PutObject(ctx, target, input, storagecore.PutObjectOptions{
 		Size: input.Info.Size, Metadata: input.Info.Metadata,
 	})
 	return input.Info.ETag, errors.Join(err, input.Close())
 }
 
-// DeleteMoveFileContext deletes the source only if its observed revision still matches.
-func (d *driver) DeleteMoveFileContext(ctx context.Context, src, revision string) error {
+// DeleteMoveFile deletes the source only if its observed revision still matches.
+func (d *driver) DeleteMoveFile(ctx context.Context, src, revision string) error {
 	_, key, err := d.logical(ctx, src, false)
 	if err != nil {
 		return err
@@ -479,8 +478,8 @@ func (d *driver) DeleteMoveFileContext(ctx context.Context, src, revision string
 	return wrapError(err)
 }
 
-// MoveContext copies then conditionally deletes a file or directory tree.
-func (d *driver) MoveContext(ctx context.Context, src, dst string) error {
+// Move copies then conditionally deletes a file or directory tree.
+func (d *driver) Move(ctx context.Context, src, dst string) error {
 	source, _, err := d.logical(ctx, src, false)
 	if err != nil {
 		return err
@@ -489,22 +488,22 @@ func (d *driver) MoveContext(ctx context.Context, src, dst string) error {
 	if err != nil {
 		return err
 	}
-	entry, err := d.StatContext(ctx, source)
+	entry, err := d.Stat(ctx, source)
 	if err != nil || source == target {
 		return err
 	}
 	if entry.IsDir {
-		return storagecore.MoveDirContext(ctx, d, source, target)
+		return storagecore.MoveDir(ctx, d, source, target)
 	}
-	revision, err := d.CopyMoveFileContext(ctx, source, target)
+	revision, err := d.CopyMoveFile(ctx, source, target)
 	if err != nil {
 		return err
 	}
-	return d.DeleteMoveFileContext(ctx, source, revision)
+	return d.DeleteMoveFile(ctx, source, revision)
 }
 
-// URLContext returns a short-lived read SAS when an account key is available.
-func (d *driver) URLContext(ctx context.Context, p string) (string, error) {
+// URL returns a short-lived read SAS when an account key is available.
+func (d *driver) URL(ctx context.Context, p string) (string, error) {
 	_, key, err := d.logical(ctx, p, false)
 	if err != nil {
 		return "", err

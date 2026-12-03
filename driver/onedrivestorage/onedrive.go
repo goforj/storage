@@ -51,7 +51,7 @@ func init() { storagecore.RegisterDriver((Config{}).DriverName(), open) }
 //
 // Example: initialize OneDrive
 //
-//	disk, err := onedrivestorage.New(onedrivestorage.Config{
+//	disk, err := onedrivestorage.New(context.Background(), onedrivestorage.Config{
 //		DriveID: "document-library-id",
 //		TokenSource: func(context.Context) (string, error) {
 //			return os.Getenv("ONEDRIVE_ACCESS_TOKEN"), nil
@@ -61,12 +61,15 @@ func init() { storagecore.RegisterDriver((Config{}).DriverName(), open) }
 //		log.Fatal(err)
 //	}
 //	defer disk.Close()
-func New(cfg Config) (storagecore.Storage, error) {
-	return open(context.Background(), cfg.ResolvedConfig())
+func New(ctx context.Context, cfg Config) (storagecore.Storage, error) {
+	return open(ctx, cfg.ResolvedConfig())
 }
 
 // open constructs the Graph scope without requesting credentials or contacting Microsoft.
 func open(ctx context.Context, cfg storagecore.ResolvedConfig) (storagecore.Storage, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}

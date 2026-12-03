@@ -4,6 +4,7 @@
 package main
 
 import (
+	"context"
 	"github.com/goforj/storage/driver/azureblobstorage"
 	"log"
 	"os"
@@ -16,7 +17,7 @@ func main() {
 	// The container must already exist. Use `AccountURL` for Azure Identity or `ConnectionString` for Azurite or account-key authentication. Signed read URLs require an account key.
 
 	// Example: open a disk
-	disk, err := azureblobstorage.New(azureblobstorage.Config{
+	disk, err := azureblobstorage.New(context.Background(), azureblobstorage.Config{
 		Container:        "backups",
 		ConnectionString: os.Getenv("AZURE_STORAGE_CONNECTION_STRING"),
 	})

@@ -28,7 +28,7 @@ func TestS3StorageWithFakeS3(t *testing.T) {
 
 	ensureBucket(t, server.URL, "bucket")
 
-	fs, err := New(Config{
+	fs, err := New(context.Background(), Config{
 		Bucket:          "bucket",
 		Endpoint:        server.URL,
 		Region:          "us-east-1",
@@ -38,22 +38,22 @@ func TestS3StorageWithFakeS3(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	require.NoError(t, fs.Put("hello.txt", []byte("s3")))
-	got, err := fs.Get("hello.txt")
+	require.NoError(t, fs.Put(context.Background(), "hello.txt", []byte("s3")))
+	got, err := fs.Get(context.Background(), "hello.txt")
 	require.NoError(t, err)
 	require.Equal(t, "s3", string(got))
 
-	require.NoError(t, fs.MakeDir("empty"))
-	entry, err := fs.Stat("empty")
+	require.NoError(t, fs.MakeDir(context.Background(), "empty"))
+	entry, err := fs.Stat(context.Background(), "empty")
 	require.NoError(t, err)
 	require.True(t, entry.IsDir)
-	require.NoError(t, fs.Delete("empty"))
-	_, err = fs.Stat("empty")
+	require.NoError(t, fs.Delete(context.Background(), "empty"))
+	_, err = fs.Stat(context.Background(), "empty")
 	require.ErrorIs(t, err, storagecore.ErrNotFound)
 
-	require.NoError(t, fs.MakeDir("nonempty"))
-	require.NoError(t, fs.Put("nonempty/file.txt", []byte("child")))
-	err = fs.Delete("nonempty")
+	require.NoError(t, fs.MakeDir(context.Background(), "nonempty"))
+	require.NoError(t, fs.Put(context.Background(), "nonempty/file.txt", []byte("child")))
+	err = fs.Delete(context.Background(), "nonempty")
 	require.ErrorIs(t, err, storagecore.ErrForbidden)
 	require.NoError(t, fs.Close())
 }
@@ -97,20 +97,20 @@ func TestS3CopyPreservesMetadata(t *testing.T) {
 	server := fakeServer(t, gofakes3.New(s3mem.New()))
 	defer server.Close()
 	ensureBucket(t, server.URL, "bucket")
-	disk, err := New(Config{
+	disk, err := New(ctx, Config{
 		Bucket: "bucket", Region: "us-east-1", Endpoint: server.URL,
 		AccessKeyID: "access", SecretAccessKey: "secret", UsePathStyle: true,
 	})
 	require.NoError(t, err)
 	objects, err := storagecore.Objects(disk)
 	require.NoError(t, err)
-	_, err = objects.PutObjectContext(ctx, "nested/source +name", strings.NewReader("hello"), storagecore.PutObjectOptions{
+	_, err = objects.PutObject(ctx, "nested/source +name", strings.NewReader("hello"), storagecore.PutObjectOptions{
 		Size:     5,
 		Metadata: storagecore.ObjectMetadata{ContentType: "text/plain", Values: map[string]string{"owner": "fixture"}},
 	})
 	require.NoError(t, err)
-	require.NoError(t, disk.Copy("nested/source +name", "copy"))
-	reader, err := objects.OpenObjectContext(ctx, "copy", storagecore.OpenObjectOptions{})
+	require.NoError(t, disk.Copy(ctx, "nested/source +name", "copy"))
+	reader, err := objects.OpenObject(ctx, "copy", storagecore.OpenObjectOptions{})
 	require.NoError(t, err)
 	require.NoError(t, reader.Close())
 	require.Equal(t, "text/plain", reader.Info.Metadata.ContentType)

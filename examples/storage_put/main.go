@@ -4,6 +4,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"github.com/goforj/storage"
 	"github.com/goforj/storage/driver/memorystorage"
@@ -15,15 +16,15 @@ func main() {
 	// Put writes an object at path, overwriting any existing object.
 
 	// Example: write an object
-	disk, err := storage.Build(memorystorage.Config{})
+	disk, err := storage.Build(context.Background(), memorystorage.Config{})
 	if err != nil {
 		log.Fatal(err)
 	}
-	if err := disk.Put("docs/readme.txt", []byte("hello")); err != nil {
+	if err := disk.Put(context.Background(), "docs/readme.txt", []byte("hello")); err != nil {
 		log.Fatal(err)
 	}
 
-	entry, err := disk.Stat("docs/readme.txt")
+	entry, err := disk.Stat(context.Background(), "docs/readme.txt")
 	if err != nil {
 		log.Fatal(err)
 	}

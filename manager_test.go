@@ -20,46 +20,43 @@ func (c stubDriverConfig) ResolvedConfig() ResolvedConfig { return c.cfg }
 
 type stubFS struct{}
 
-// WithContext keeps the stateless stub usable through the public binding path.
-func (stubFS) WithContext(context.Context) Storage { return stubFS{} }
-
 // Get returns an empty payload because manager tests do not exercise backend I/O.
-func (stubFS) Get(string) ([]byte, error) { return nil, nil }
+func (stubFS) Get(context.Context, string) ([]byte, error) { return nil, nil }
 
 // Put accepts writes so the stub satisfies the public Storage contract.
-func (stubFS) Put(string, []byte) error { return nil }
+func (stubFS) Put(context.Context, string, []byte) error { return nil }
 
 // MakeDir accepts directory creation without retaining fixture state.
-func (stubFS) MakeDir(string) error { return nil }
+func (stubFS) MakeDir(context.Context, string) error { return nil }
 
 // Delete accepts removals without retaining fixture state.
-func (stubFS) Delete(string) error { return nil }
+func (stubFS) Delete(context.Context, string) error { return nil }
 
 // Stat returns zero metadata because construction tests only require an implementation.
-func (stubFS) Stat(string) (Entry, error) { return Entry{}, nil }
+func (stubFS) Stat(context.Context, string) (Entry, error) { return Entry{}, nil }
 
 // Exists returns true to provide a deterministic inert implementation.
-func (stubFS) Exists(string) (bool, error) { return true, nil }
+func (stubFS) Exists(context.Context, string) (bool, error) { return true, nil }
 
 // List returns no children because the stub has no backing state.
-func (stubFS) List(string) ([]Entry, error) { return nil, nil }
+func (stubFS) List(context.Context, string) ([]Entry, error) { return nil, nil }
 
 // Walk reports unsupported traversal so accidental fixture use is visible.
-func (stubFS) Walk(string, func(Entry) error) error {
+func (stubFS) Walk(context.Context, string, func(Entry) error) error {
 	return ErrUnsupported
 }
 
 // Copy accepts duplication without retaining fixture state.
-func (stubFS) Copy(string, string) error { return nil }
+func (stubFS) Copy(context.Context, string, string) error { return nil }
 
 // Move accepts relocation without retaining fixture state.
-func (stubFS) Move(string, string) error { return nil }
+func (stubFS) Move(context.Context, string, string) error { return nil }
 
 // Close releases no resources for this test disk.
 func (s stubFS) Close() error { return nil }
 
 // URL returns no address because the manager fixture has no public endpoint.
-func (stubFS) URL(string) (string, error) { return "", nil }
+func (stubFS) URL(context.Context, string) (string, error) { return "", nil }
 
 type closeTrackingFS struct {
 	stubFS
@@ -76,15 +73,15 @@ func (s *closeTrackingFS) Close() error {
 
 // TestManagerNewErrors covers missing configuration, unknown drivers, and factory failures.
 func TestManagerNewErrors(t *testing.T) {
-	if _, err := New(Config{}); err == nil {
+	if _, err := New(context.Background(), Config{}); err == nil {
 		t.Fatalf("expected error for missing default")
 	}
-	if _, err := New(Config{Default: "disk"}); err == nil {
+	if _, err := New(context.Background(), Config{Default: "disk"}); err == nil {
 		t.Fatalf("expected error for missing disks")
 	}
 
 	// unknown driver
-	_, err := New(Config{
+	_, err := New(context.Background(), Config{
 		Default: "missing",
 		Disks: map[DiskName]DriverConfig{
 			"missing": stubDriverConfig{name: "nope"},
@@ -99,7 +96,7 @@ func TestManagerNewErrors(t *testing.T) {
 	RegisterDriver(errorDriverName, func(context.Context, ResolvedConfig) (Storage, error) {
 		return nil, errors.New("boom")
 	})
-	_, err = New(Config{
+	_, err = New(context.Background(), Config{
 		Default: "bad",
 		Disks: map[DiskName]DriverConfig{
 			"bad": stubDriverConfig{name: errorDriverName},
@@ -131,7 +128,7 @@ func TestManagerConfigurationValidation(t *testing.T) {
 	}
 	for name, cfg := range tests {
 		t.Run(name, func(t *testing.T) {
-			if _, err := New(cfg); err == nil {
+			if _, err := New(context.Background(), cfg); err == nil {
 				t.Fatal("New returned nil error")
 			}
 		})
@@ -151,7 +148,7 @@ func TestManagerSuccessAndLookups(t *testing.T) {
 			"other":   stubDriverConfig{name: driverName},
 		},
 	}
-	m, err := New(cfg)
+	m, err := New(context.Background(), cfg)
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
@@ -217,7 +214,7 @@ func TestManagerNewCleansUpInitializedDisks(t *testing.T) {
 		return &closeTrackingFS{name: cfg.Remote, calls: &calls, err: closeErr}, nil
 	})
 
-	_, err := New(Config{
+	_, err := New(context.Background(), Config{
 		Default: "a",
 		Disks: map[DiskName]DriverConfig{
 			"a": stubDriverConfig{name: name, cfg: ResolvedConfig{Remote: "a"}},
@@ -230,5 +227,44 @@ func TestManagerNewCleansUpInitializedDisks(t *testing.T) {
 	}
 	if want := []string{"b", "a"}; !slices.Equal(calls, want) {
 		t.Fatalf("cleanup calls = %v want %v", calls, want)
+	}
+}
+
+// TestManagerNewPassesContext verifies disk setup observes cancellation and closes disks already opened.
+func TestManagerNewPassesContext(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	var closed []string
+	var opened []string
+	closeErr := errors.New("close failed")
+	name := uniqueTestDriverName("manager-context")
+	RegisterDriver(name, func(got context.Context, cfg ResolvedConfig) (Storage, error) {
+		if got != ctx {
+			t.Fatal("driver did not receive the caller's context")
+		}
+		opened = append(opened, cfg.Remote)
+		if cfg.Remote == "second" {
+			cancel()
+			return &closeTrackingFS{name: cfg.Remote, calls: &closed, err: closeErr}, nil
+		}
+		return &closeTrackingFS{name: cfg.Remote, calls: &closed}, nil
+	})
+
+	cfg := Config{
+		Default: "a",
+		Disks: map[DiskName]DriverConfig{
+			"a": stubDriverConfig{name: name, cfg: ResolvedConfig{Remote: "first"}},
+			"b": stubDriverConfig{name: name, cfg: ResolvedConfig{Remote: "second"}},
+		},
+	}
+	if _, err := New(ctx, cfg); !errors.Is(err, context.Canceled) || !errors.Is(err, closeErr) {
+		t.Fatalf("New error = %v, want cancellation and close error", err)
+	}
+	if _, err := New(ctx, cfg); !errors.Is(err, context.Canceled) {
+		t.Fatalf("New with canceled context = %v", err)
+	}
+	if !slices.Equal(opened, []string{"first", "second"}) || !slices.Equal(closed, []string{"second", "first"}) {
+		t.Fatalf("opened %v, closed %v", opened, closed)
 	}
 }

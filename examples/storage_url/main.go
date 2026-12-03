@@ -4,6 +4,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"github.com/goforj/storage"
@@ -16,16 +17,16 @@ func main() {
 	// URL returns a usable access URL when the driver supports it.
 
 	// Example: handle unsupported url generation
-	disk, err := storage.Build(memorystorage.Config{})
+	disk, err := storage.Build(context.Background(), memorystorage.Config{})
 	if err != nil {
 		log.Fatal(err)
 	}
 
-	if err := disk.Put("docs/readme.txt", []byte("hello")); err != nil {
+	if err := disk.Put(context.Background(), "docs/readme.txt", []byte("hello")); err != nil {
 		log.Fatal(err)
 	}
 
-	_, err = disk.URL("docs/readme.txt")
+	_, err = disk.URL(context.Background(), "docs/readme.txt")
 	fmt.Println("URL unsupported:", errors.Is(err, storage.ErrUnsupported))
 	// Output: URL unsupported: true
 }
