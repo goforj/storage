@@ -37,8 +37,6 @@ Write and read a file on a local disk. Open an existing Go module that uses Go 1
 go get github.com/goforj/storage github.com/goforj/storage/driver/localstorage
 ```
 
-Use `storage-quickstart/main.go` inside the module for this example. The disk root, `./data`, is relative to the directory where you run the program.
-
 ```go
 // storage-quickstart/main.go
 package main
