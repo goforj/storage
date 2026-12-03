@@ -194,7 +194,7 @@ See the [driver configuration reference](#driver-config) for credentials, setup 
 
 ### Testing with fakes
 
-Pass `storagetest.Fake(t)` anywhere your code accepts a `storage.Storage`. This test saves a report and reads it back from the in-memory disk.
+Use `storagetest.Fake(t)` to write and read files in memory during a test.
 
 ```go
 package reports
@@ -202,24 +202,19 @@ package reports
 import (
 	"testing"
 
-	"github.com/goforj/storage"
 	"github.com/goforj/storage/storagetest"
 )
 
-// saveDailyReport writes the report to the supplied disk.
-func saveDailyReport(disk storage.Storage, body []byte) error {
-	return disk.Put("reports/daily.csv", body)
-}
-
-// TestSaveDailyReport verifies the report path and contents.
-func TestSaveDailyReport(t *testing.T) {
+// TestDailyReport checks that the fake disk returns the report as written.
+func TestDailyReport(t *testing.T) {
 	disk := storagetest.Fake(t)
+	const path = "reports/daily.csv"
 	const want = "date,total\n2026-01-01,42\n"
-	if err := saveDailyReport(disk, []byte(want)); err != nil {
+	if err := disk.Put(path, []byte(want)); err != nil {
 		t.Fatal(err)
 	}
 
-	got, err := disk.Get("reports/daily.csv")
+	got, err := disk.Get(path)
 	if err != nil {
 		t.Fatal(err)
 	}
