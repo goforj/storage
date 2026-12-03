@@ -69,3 +69,24 @@ func TestWriteStreamValidation(t *testing.T) {
 		t.Fatalf("root path: %v", err)
 	}
 }
+
+type cancelOnRead struct{ cancel context.CancelFunc }
+
+// Read cancels an active upload as soon as its source is read.
+func (r cancelOnRead) Read(p []byte) (int, error) {
+	r.cancel()
+	return copy(p, "x"), nil
+}
+
+// TestBoundedUploadReaderCancellation checks that a concurrent cancel discards newly read bytes.
+func TestBoundedUploadReaderCancellation(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	reader := &boundedUploadReader{ctx: ctx, reader: io.LimitedReader{R: cancelOnRead{cancel}, N: 1}}
+	if n, err := reader.Read(nil); n != 0 || err != nil {
+		t.Fatalf("empty read = %d, %v", n, err)
+	}
+	if n, err := reader.Read(make([]byte, 1)); n != 0 || !errors.Is(err, context.Canceled) {
+		t.Fatalf("canceled read = %d, %v", n, err)
+	}
+}
