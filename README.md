@@ -113,14 +113,12 @@ Add the Storage module and the driver you use. For S3, run the following command
 go get github.com/goforj/storage github.com/goforj/storage/driver/s3storage
 ```
 
-Check the [Go version required by your driver](#go-compatibility).
-
 <a id="capability-matrix"></a>
 <a id="file-transfers"></a>
 
 ## Driver Matrix
 
-All drivers read and write byte slices. S3 and Azure Blob also support [streaming objects](#streaming-objects).
+All drivers read and write byte slices. S3 and Azure Blob also support [streaming objects](#objects).
 
 | Driver | Use it for | File copy | File or directory move | Access URL |
 | ---: | --- | --- | --- | --- |
@@ -147,52 +145,7 @@ All drivers provide `Stat`, `Exists`, `List`, `ListPage`, and `Walk` for logical
 
 See [FTP writes](#ftpstorage-config), [SFTP connections](#sftpstorage-config), and [S3 transfers](driver/s3storage/doc.go) for driver-specific behavior. For shared operations, see [directory moves](#storage-move) and [listing pages](#pagedstorage-listpage).
 
-## Go compatibility
-
-| Modules | Minimum Go version |
-| --- | --- |
-| Root, storagecore, FTP, Google Drive, memory, OneDrive, S3, and WebDAV | 1.24.4 |
-| Azure Blob, local storage, and SMB | 1.25.0 |
-| Dropbox, GCS, Rclone, Redis, SFTP, storagetest, examples, integration, and benchmarks | 1.26.0 |
-
-## Usage
-
-<a id="manager-and-named-disks"></a>
-
-| When you need | Use |
-| --- | --- |
-| One disk | [`storage.Build(cfg)`](#build) |
-| Several named disks | [`storage.New(cfg)`](#new) and [`manager.Disk(name)`](#manager-disk). See the [backup example](examples/backup/README.md). |
-| Cancellation or a deadline for disk operations | [`disk.WithContext(ctx)`](#storage-withcontext) |
-
-Call [`manager.Close()`](#manager-close) at shutdown. If you open a standalone disk that implements `io.Closer`, close it after all users finish. See [how context-bound handles share the driver](#storage-withcontext).
-
-<details>
-<summary>Setup context and direct driver handles</summary>
-
-Use [`storage.BuildContext(ctx, cfg)`](#buildcontext) to pass a context during disk setup. Use `disk.WithContext(ctx)` to pass a context to the driver's context-aware operations. A deadline can stop work when the driver checks the context. A filesystem call already in progress can outlast the deadline. If you call a driver's `New(cfg)` directly, use `storagecore.ContextStorage` for its context-aware operations.
-
-If you previously used a driver's `NewContext(ctx, cfg)`, switch to [`storage.BuildContext(ctx, cfg)`](#buildcontext).
-
-</details>
-
-<a id="buffered-local-writes"></a>
-
-For scratch files or caches, see [buffered local writes](#localstorage-config).
-
-### Streaming objects
-
-Use [`storage.Objects(disk)`](#objects) to stream uploads and downloads or list objects page by page on S3 and Azure Blob. See [S3 streaming behavior](driver/s3storage/doc.go) for key handling, retries, and checksums.
-
-<a id="azure-blob-and-smb"></a>
-<a id="google-drive-onedrive-and-webdav"></a>
-<a id="rclone"></a>
-
-<a id="driver-requirements-and-limits"></a>
-
-See the [driver configuration reference](#driver-config) for credentials, setup requirements, and limits.
-
-### Testing with fakes
+## Testing with fakes
 
 Use `storagetest.Fake(t)` to write and read files in memory during a test.
 
