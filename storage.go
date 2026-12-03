@@ -25,7 +25,7 @@ import (
 //     access to the source because they cannot condition deletion on its original revision.
 //   - Unsupported operations should return ErrUnsupported.
 //
-// @group Core
+// @group Files
 //
 // Example: use the storage interface
 //
@@ -36,6 +36,7 @@ import (
 //	_ = disk
 type Storage interface {
 	// WithContext returns a derived storage handle bound to ctx for subsequent operations. Closing a derived handle also closes the shared driver if it supports Close. Let the owner close the disk after all users finish.
+	// @group Context
 	//
 	// Example: bind a timeout to storage operations
 	//
@@ -79,6 +80,7 @@ type Storage interface {
 	Put(p string, contents []byte) error
 
 	// MakeDir creates a directory-like entry at path.
+	// @group Directories
 	//
 	// Example: create a directory
 	//
@@ -143,6 +145,7 @@ type Storage interface {
 	Exists(p string) (bool, error)
 
 	// List returns the immediate children under path.
+	// @group Directories
 	//
 	// Example: list a directory
 	//
@@ -157,6 +160,7 @@ type Storage interface {
 	List(p string) ([]Entry, error)
 
 	// Walk visits entries recursively in deterministic path order.
+	// @group Directories
 	//
 	// Example: walk a local directory
 	//
@@ -252,7 +256,7 @@ type Storage interface {
 }
 
 // ListPageResult describes a paginated one-level directory listing.
-// @group Core
+// @group Directories
 //
 // Example: find the offset for the next page
 //
@@ -271,7 +275,7 @@ type ListPageResult = storagecore.ListPageResult
 // PagedStorage exposes paginated one-level listing when a backend can support it.
 // Use Storage for the common path and type-assert to PagedStorage when you need
 // backend-driven pagination.
-// @group Core
+// @group Directories
 //
 // Example: discover pagination support on a disk
 //
@@ -308,7 +312,7 @@ type PagedStorage interface {
 // Path is relative to the storage namespace, not an OS-native path.
 // Directory-like entries are listing artifacts, not a promise of POSIX-style
 // storage semantics.
-// @group Core
+// @group Directories
 //
 // Example: inspect a listed entry
 //
@@ -333,7 +337,7 @@ var (
 )
 
 // PaginateEntries returns a clamped page without mutating the caller's entry slice.
-// @group Core
+// @group Directories
 //
 // Example: page an in-memory listing
 //
@@ -346,7 +350,7 @@ func PaginateEntries(entries []Entry, offset, limit int) ListPageResult {
 }
 
 // DiskName is a typed identifier for configured disks.
-// @group Core
+// @group Manager
 //
 // Example: declare a disk name
 //

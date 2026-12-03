@@ -6,7 +6,7 @@ import (
 )
 
 // S3Remote defines parameters for constructing an rclone S3 remote.
-// @group Config
+// @group Rclone Config
 //
 // Example: define an s3 remote
 //
@@ -47,7 +47,7 @@ type S3Remote struct {
 }
 
 // RenderS3 returns ini-formatted rclone config content for a single S3 remote.
-// @group Config
+// @group Rclone Config
 //
 // Example: render an s3 remote
 //
@@ -105,7 +105,7 @@ func RenderS3(opts S3Remote) (string, error) {
 }
 
 // MustRenderS3 panics on error.
-// @group Config
+// @group Rclone Config
 //
 // Example: render an s3 remote without handling the error
 //

@@ -425,6 +425,22 @@ func renderAPI(funcs []*FuncDoc) string {
 		groupNames = append(groupNames, g)
 	}
 	sort.Strings(groupNames)
+	// Start with operations most readers use before listing driver-specific APIs.
+	groupOrder := map[string]int{
+		"Files":               10,
+		"Directories":         9,
+		"Construction":        8,
+		"Manager":             7,
+		"Context":             6,
+		"Streaming":           5,
+		"Paths":               4,
+		"Driver Config":       3,
+		"Driver Constructors": 2,
+		"Rclone Config":       1,
+	}
+	sort.SliceStable(groupNames, func(i, j int) bool {
+		return groupOrder[groupNames[i]] > groupOrder[groupNames[j]]
+	})
 
 	var buf bytes.Buffer
 	buf.WriteString("## API Index\n\n")
@@ -437,13 +453,16 @@ func renderAPI(funcs []*FuncDoc) string {
 		})
 		var links []string
 		for _, fn := range byGroup[group] {
-			links = append(links, fmt.Sprintf("[%s](#%s)", fn.DisplayName, fn.Anchor))
+			links = append(links, fmt.Sprintf("[%s](#%s)", apiIndexLabel(fn), fn.Anchor))
 		}
 		buf.WriteString(fmt.Sprintf("| **%s** | %s |\n", group, strings.Join(links, " · ")))
 	}
 
 	buf.WriteString("\n\n")
 	for _, group := range groupNames {
+		if group == "Files" {
+			buf.WriteString("<a id=\"core\"></a>\n\n")
+		}
 		buf.WriteString("## " + group + "\n\n")
 		for _, fn := range byGroup[group] {
 			buf.WriteString(fmt.Sprintf("### <a id=\"%s\"></a>%s\n\n", fn.Anchor, fn.DisplayName))
@@ -462,6 +481,20 @@ func renderAPI(funcs []*FuncDoc) string {
 	}
 
 	return strings.TrimRight(buf.String(), "\n")
+}
+
+// apiIndexLabel leaves out qualifiers that the index row already supplies.
+func apiIndexLabel(fn *FuncDoc) string {
+	suffix := map[string]string{"Driver Config": ".Config", "Driver Constructors": ".New"}[fn.Group]
+	if suffix != "" {
+		if pkg, ok := strings.CutSuffix(fn.DisplayName, suffix); ok && !strings.Contains(pkg, ".") {
+			return strings.TrimSuffix(pkg, "storage")
+		}
+	}
+	if fn.Group == "Rclone Config" {
+		return strings.TrimPrefix(fn.DisplayName, "rclonestorage.")
+	}
+	return strings.TrimPrefix(fn.DisplayName, "Storage.")
 }
 
 // replaceAPISection updates content between API markers while preserving the surrounding README.

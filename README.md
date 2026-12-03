@@ -214,352 +214,21 @@ Use `storagetest.FakeManager` when the code under test selects a disk by name.
 
 | Group | Functions |
 |------:|-----------|
-| **Config** | [rclonestorage.LocalRemote](#rclonestorage-localremote) · [rclonestorage.MustRenderLocal](#rclonestorage-mustrenderlocal) · [rclonestorage.MustRenderS3](#rclonestorage-mustrenders3) · [rclonestorage.RenderLocal](#rclonestorage-renderlocal) · [rclonestorage.RenderS3](#rclonestorage-renders3) · [rclonestorage.S3Remote](#rclonestorage-s3remote) |
+| **Files** | [Storage](#storage) · [Copy](#storage-copy) · [Delete](#storage-delete) · [Exists](#storage-exists) · [Get](#storage-get) · [Move](#storage-move) · [Put](#storage-put) · [Stat](#storage-stat) · [URL](#storage-url) |
+| **Directories** | [CountFiles](#countfiles) · [Entry](#entry) · [ListPageResult](#listpageresult) · [PagedStorage](#pagedstorage) · [PagedStorage.ListPage](#pagedstorage-listpage) · [PaginateEntries](#paginateentries) · [List](#storage-list) · [MakeDir](#storage-makedir) · [Walk](#storage-walk) |
 | **Construction** | [Build](#build) · [DriverConfig](#driverconfig) · [DriverFactory](#driverfactory) · [ResolvedConfig](#resolvedconfig) · [s3storage.PrepareBucketContext](#s3storage-preparebucketcontext) |
-| **Context** | [BuildContext](#buildcontext) · [CountFilesContext](#countfilescontext) |
-| **Core** | [CountFiles](#countfiles) · [DiskName](#diskname) · [Entry](#entry) · [ListPageResult](#listpageresult) · [PagedStorage](#pagedstorage) · [PagedStorage.ListPage](#pagedstorage-listpage) · [PaginateEntries](#paginateentries) · [Storage](#storage) · [Storage.Copy](#storage-copy) · [Storage.Delete](#storage-delete) · [Storage.Exists](#storage-exists) · [Storage.Get](#storage-get) · [Storage.List](#storage-list) · [Storage.MakeDir](#storage-makedir) · [Storage.Move](#storage-move) · [Storage.Put](#storage-put) · [Storage.Stat](#storage-stat) · [Storage.URL](#storage-url) · [Storage.Walk](#storage-walk) · [Storage.WithContext](#storage-withcontext) |
-| **Driver Config** | [Config.DriverName](#config-drivername) · [Config.ResolvedConfig](#config-resolvedconfig) · [azureblobstorage.Config](#azureblobstorage-config) · [dropboxstorage.Config](#dropboxstorage-config) · [ftpstorage.Config](#ftpstorage-config) · [gcsstorage.Config](#gcsstorage-config) · [googledrivestorage.Config](#googledrivestorage-config) · [localstorage.Config](#localstorage-config) · [memorystorage.Config](#memorystorage-config) · [onedrivestorage.Config](#onedrivestorage-config) · [rclonestorage.Config](#rclonestorage-config) · [redisstorage.Config](#redisstorage-config) · [s3storage.Config](#s3storage-config) · [sftpstorage.Config](#sftpstorage-config) · [smbstorage.Config](#smbstorage-config) · [webdavstorage.Config](#webdavstorage-config) |
-| **Driver Constructors** | [azureblobstorage.New](#azureblobstorage-new) · [dropboxstorage.New](#dropboxstorage-new) · [ftpstorage.New](#ftpstorage-new) · [gcsstorage.New](#gcsstorage-new) · [googledrivestorage.New](#googledrivestorage-new) · [localstorage.New](#localstorage-new) · [memorystorage.New](#memorystorage-new) · [onedrivestorage.New](#onedrivestorage-new) · [rclonestorage.New](#rclonestorage-new) · [redisstorage.New](#redisstorage-new) · [s3storage.New](#s3storage-new) · [sftpstorage.New](#sftpstorage-new) · [smbstorage.New](#smbstorage-new) · [webdavstorage.New](#webdavstorage-new) |
-| **Manager** | [Config](#config) · [Manager](#manager) · [Manager.Close](#manager-close) · [Manager.Default](#manager-default) · [Manager.Disk](#manager-disk) · [New](#new) · [RegisterDriver](#registerdriver) |
-| **Paths** | [JoinPrefix](#joinprefix) · [NormalizePath](#normalizepath) |
+| **Manager** | [Config](#config) · [DiskName](#diskname) · [Manager](#manager) · [Manager.Close](#manager-close) · [Manager.Default](#manager-default) · [Manager.Disk](#manager-disk) · [New](#new) · [RegisterDriver](#registerdriver) |
+| **Context** | [BuildContext](#buildcontext) · [CountFilesContext](#countfilescontext) · [WithContext](#storage-withcontext) |
 | **Streaming** | [Objects](#objects) |
+| **Paths** | [JoinPrefix](#joinprefix) · [NormalizePath](#normalizepath) |
+| **Driver Config** | [Config.DriverName](#config-drivername) · [Config.ResolvedConfig](#config-resolvedconfig) · [azureblob](#azureblobstorage-config) · [dropbox](#dropboxstorage-config) · [ftp](#ftpstorage-config) · [gcs](#gcsstorage-config) · [googledrive](#googledrivestorage-config) · [local](#localstorage-config) · [memory](#memorystorage-config) · [onedrive](#onedrivestorage-config) · [rclone](#rclonestorage-config) · [redis](#redisstorage-config) · [s3](#s3storage-config) · [sftp](#sftpstorage-config) · [smb](#smbstorage-config) · [webdav](#webdavstorage-config) |
+| **Driver Constructors** | [azureblob](#azureblobstorage-new) · [dropbox](#dropboxstorage-new) · [ftp](#ftpstorage-new) · [gcs](#gcsstorage-new) · [googledrive](#googledrivestorage-new) · [local](#localstorage-new) · [memory](#memorystorage-new) · [onedrive](#onedrivestorage-new) · [rclone](#rclonestorage-new) · [redis](#redisstorage-new) · [s3](#s3storage-new) · [sftp](#sftpstorage-new) · [smb](#smbstorage-new) · [webdav](#webdavstorage-new) |
+| **Rclone Config** | [LocalRemote](#rclonestorage-localremote) · [MustRenderLocal](#rclonestorage-mustrenderlocal) · [MustRenderS3](#rclonestorage-mustrenders3) · [RenderLocal](#rclonestorage-renderlocal) · [RenderS3](#rclonestorage-renders3) · [S3Remote](#rclonestorage-s3remote) |
 
 
-## Config
+<a id="core"></a>
 
-### <a id="rclonestorage-localremote"></a>rclonestorage.LocalRemote
-
-LocalRemote defines a local backend configuration.
-
-```go
-remote := rclonestorage.LocalRemote{Name: "local"}
-fmt.Println(remote.Name)
-// Output: local
-```
-
-### <a id="rclonestorage-mustrenderlocal"></a>rclonestorage.MustRenderLocal
-
-MustRenderLocal panics on error.
-
-```go
-cfg := rclonestorage.MustRenderLocal(rclonestorage.LocalRemote{Name: "local"})
-fmt.Println(cfg)
-// Output:
-// [local]
-// type = local
-```
-
-### <a id="rclonestorage-mustrenders3"></a>rclonestorage.MustRenderS3
-
-MustRenderS3 panics on error.
-
-```go
-cfg := rclonestorage.MustRenderS3(rclonestorage.S3Remote{
-	Name:            "assets",
-	Region:          "us-east-1",
-	AccessKeyID:     "key",
-	SecretAccessKey: "secret",
-})
-fmt.Println(cfg)
-// Output:
-// [assets]
-// type = s3
-// provider = AWS
-// access_key_id = key
-// secret_access_key = secret
-// region = us-east-1
-```
-
-### <a id="rclonestorage-renderlocal"></a>rclonestorage.RenderLocal
-
-RenderLocal returns ini-formatted rclone config for a local backend.
-
-```go
-cfg, _ := rclonestorage.RenderLocal(rclonestorage.LocalRemote{Name: "local"})
-fmt.Println(cfg)
-// Output:
-// [local]
-// type = local
-```
-
-### <a id="rclonestorage-renders3"></a>rclonestorage.RenderS3
-
-RenderS3 returns ini-formatted rclone config content for a single S3 remote.
-
-```go
-cfg, _ := rclonestorage.RenderS3(rclonestorage.S3Remote{
-	Name:            "assets",
-	Region:          "us-east-1",
-	AccessKeyID:     "key",
-	SecretAccessKey: "secret",
-})
-fmt.Println(cfg)
-// Output:
-// [assets]
-// type = s3
-// provider = AWS
-// access_key_id = key
-// secret_access_key = secret
-// region = us-east-1
-```
-
-### <a id="rclonestorage-s3remote"></a>rclonestorage.S3Remote
-
-S3Remote defines parameters for constructing an rclone S3 remote.
-
-_Example: define an s3 remote_
-
-```go
-remote := rclonestorage.S3Remote{
-	Name:            "assets",
-	Region:          "us-east-1",
-	AccessKeyID:     "key",
-	SecretAccessKey: "secret",
-}
-fmt.Println(remote.Name)
-// Output: assets
-```
-
-_Example: define an s3 remote with all fields_
-
-```go
-remote := rclonestorage.S3Remote{
-	Name:               "assets",
-	Endpoint:           "http://localhost:9000", // default: ""
-	Region:             "us-east-1",
-	AccessKeyID:        "key",
-	SecretAccessKey:    "secret",
-	Provider:           "AWS",    // default: "AWS"
-	PathStyle:          false,    // default: false
-	BucketACL:          "private", // default: ""
-	UseUnsignedPayload: false,    // default: false
-}
-fmt.Println(remote.Name)
-// Output: assets
-```
-
-## Construction
-
-### <a id="build"></a>Build
-
-Build constructs a single storage backend from a typed driver config without
-a Manager.
-
-```go
-fs, _ := storage.Build(localstorage.Config{
-	Root: "/tmp/storage-example",
-	Prefix: "assets",
-})
-```
-
-### <a id="driverconfig"></a>DriverConfig
-
-DriverConfig is implemented by typed driver configs such as local.Config or
-s3storage.Config. It is the public config boundary for Manager and Build.
-
-```go
-var cfg storage.DriverConfig = localstorage.Config{
-	Root: "/tmp/storage-config",
-}
-```
-
-### <a id="driverfactory"></a>DriverFactory
-
-DriverFactory constructs a Storage for a given normalized disk configuration.
-
-```go
-factory := storage.DriverFactory(func(ctx context.Context, cfg storage.ResolvedConfig) (storage.Storage, error) {
-	return nil, nil
-})
-```
-
-### <a id="resolvedconfig"></a>ResolvedConfig
-
-ResolvedConfig is the normalized internal config passed to registered drivers.
-Users should prefer typed driver configs and treat this as registry adapter
-glue, not the primary construction API.
-
-```go
-factory := storage.DriverFactory(func(ctx context.Context, cfg storage.ResolvedConfig) (storage.Storage, error) {
-	fmt.Println(cfg.Driver)
-	// Output: memory
-	return nil, nil
-})
-
-_, _ = factory(context.Background(), storage.ResolvedConfig{Driver: "memory"})
-```
-
-### <a id="s3storage-preparebucketcontext"></a>s3storage.PrepareBucketContext
-
-PrepareBucketContext creates a missing bucket using the same configuration and credentials as the driver.
-Existing buckets are unchanged. Permission failures never trigger a creation attempt.
-
-```go
-// Start the backup demo's RustFS container before running this example.
-ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-defer cancel()
-
-cfg := s3storage.Config{
-	Bucket:          "storage-demo",
-	Region:          "us-east-1",
-	Endpoint:        "http://127.0.0.1:19000",
-	UsePathStyle:    true,
-	AccessKeyID:     "storage-demo",
-	SecretAccessKey: "storage-demo-password",
-}
-if err := s3storage.PrepareBucketContext(ctx, cfg); err != nil {
-	log.Fatalf("prepare S3 bucket: %v", err)
-}
-fmt.Println("bucket ready")
-// Output: bucket ready
-```
-
-## Context
-
-### <a id="buildcontext"></a>BuildContext
-
-BuildContext constructs a single storage backend from a typed driver config
-using the caller-provided context.
-
-```go
-ctx, cancel := context.WithCancel(context.Background())
-cancel()
-_, err := storage.BuildContext(ctx, memorystorage.Config{})
-fmt.Println(errors.Is(err, context.Canceled))
-// Output: true
-```
-
-### <a id="countfilescontext"></a>CountFilesContext
-
-CountFilesContext returns the recursive count of non-directory entries under
-path using the caller-provided context.
-
-```go
-disk, _ := storage.Build(memorystorage.Config{})
-_ = disk.Put("docs/readme.txt", []byte("hello"))
-ctx, cancel := context.WithTimeout(context.Background(), time.Second)
-defer cancel()
-total, err := storage.CountFilesContext(ctx, disk, "docs")
-if err != nil {
-	log.Fatalf("count files: %v", err)
-}
-fmt.Println(total)
-// Output: 1
-```
-
-## Core
-
-### <a id="countfiles"></a>CountFiles
-
-CountFiles returns the recursive count of non-directory entries under path.
-
-CountFiles uses Walk under the hood, so it works across drivers that support
-recursive traversal.
-
-```go
-disk, _ := storage.Build(localstorage.Config{
-	Root: "/tmp/storage-count-files",
-})
-_ = disk.MakeDir("docs/archive")
-_ = disk.Put("docs/readme.txt", []byte("hello"))
-_ = disk.Put("docs/archive/guide.txt", []byte("guide"))
-
-total, _ := storage.CountFiles(disk, "docs")
-fmt.Println(total)
-// Output: 2
-```
-
-### <a id="diskname"></a>DiskName
-
-DiskName is a typed identifier for configured disks.
-
-```go
-const uploads storage.DiskName = "uploads"
-fmt.Println(uploads)
-// Output: uploads
-```
-
-### <a id="entry"></a>Entry
-
-Entry represents an item returned by List.
-
-Path is relative to the storage namespace, not an OS-native path.
-Directory-like entries are listing artifacts, not a promise of POSIX-style
-storage semantics.
-
-```go
-entry := storage.Entry{
-	Path:  "docs/readme.txt",
-	Size:  5,
-	IsDir: false,
-}
-fmt.Println(entry.Path, entry.IsDir)
-// Output: docs/readme.txt false
-```
-
-### <a id="listpageresult"></a>ListPageResult
-
-ListPageResult describes a paginated one-level directory listing.
-
-```go
-page := storage.ListPageResult{
-	Entries: []storage.Entry{{Path: "notes.txt"}},
-	Offset:  0,
-	Limit:   1,
-	HasMore: true,
-}
-if page.HasMore {
-	fmt.Println("Next offset:", page.Offset+len(page.Entries))
-	// Output: Next offset: 1
-}
-```
-
-### <a id="pagedstorage"></a>PagedStorage
-
-PagedStorage exposes paginated one-level listing when a backend can support it.
-Use Storage for the common path and type-assert to PagedStorage when you need
-backend-driven pagination.
-
-```go
-disk, _ := storage.Build(memorystorage.Config{})
-_, ok := disk.(storage.PagedStorage)
-fmt.Println("Pagination available:", ok)
-// Output: Pagination available: true
-```
-
-### <a id="pagedstorage-listpage"></a>PagedStorage.ListPage
-
-ListPage returns one page of immediate children under path.
-
-Most drivers fetch the full current listing on each call. On S3, use
-WalkObjectsContext to process one provider page at a time.
-
-```go
-disk, _ := storage.Build(memorystorage.Config{})
-_ = disk.Put("docs/a.txt", []byte("a"))
-_ = disk.Put("docs/b.txt", []byte("b"))
-paged, ok := disk.(storage.PagedStorage)
-if !ok {
-	log.Fatal("disk does not support pagination")
-}
-page, err := paged.ListPage("docs", 0, 1)
-if err != nil {
-	log.Fatalf("list directory page: %v", err)
-}
-fmt.Println(page.Entries[0].Path, page.HasMore)
-// Output: docs/a.txt true
-```
-
-### <a id="paginateentries"></a>PaginateEntries
-
-PaginateEntries returns a clamped page without mutating the caller's entry slice.
-
-```go
-entries := []storage.Entry{{Path: "a.txt"}, {Path: "b.txt"}, {Path: "c.txt"}}
-page := storage.PaginateEntries(entries, 1, 1)
-fmt.Println(page.Entries[0].Path, page.HasMore)
-// Output: b.txt true
-```
+## Files
 
 ### <a id="storage"></a>Storage
 
@@ -662,31 +331,6 @@ fmt.Println(string(data))
 // Output: hello
 ```
 
-### <a id="storage-list"></a>Storage.List
-
-List returns the immediate children under path.
-
-```go
-disk, _ := storage.Build(localstorage.Config{
-	Root: "/tmp/storage-list",
-})
-_ = disk.Put("docs/readme.txt", []byte("hello"))
-
-entries, _ := disk.List("docs")
-fmt.Println(entries[0].Path)
-// Output: docs/readme.txt
-```
-
-### <a id="storage-makedir"></a>Storage.MakeDir
-
-MakeDir creates a directory-like entry at path.
-
-```go
-disk, _ := storage.Build(localstorage.Config{
-	Root: "/tmp/storage-mkdir",
-})
-```
-
 ### <a id="storage-move"></a>Storage.Move
 
 Move moves the object or directory tree at src to dst.
@@ -783,6 +427,135 @@ fmt.Println(errors.Is(err, storage.ErrUnsupported))
 // Output: true
 ```
 
+## Directories
+
+### <a id="countfiles"></a>CountFiles
+
+CountFiles returns the recursive count of non-directory entries under path.
+
+CountFiles uses Walk under the hood, so it works across drivers that support
+recursive traversal.
+
+```go
+disk, _ := storage.Build(localstorage.Config{
+	Root: "/tmp/storage-count-files",
+})
+_ = disk.MakeDir("docs/archive")
+_ = disk.Put("docs/readme.txt", []byte("hello"))
+_ = disk.Put("docs/archive/guide.txt", []byte("guide"))
+
+total, _ := storage.CountFiles(disk, "docs")
+fmt.Println(total)
+// Output: 2
+```
+
+### <a id="entry"></a>Entry
+
+Entry represents an item returned by List.
+
+Path is relative to the storage namespace, not an OS-native path.
+Directory-like entries are listing artifacts, not a promise of POSIX-style
+storage semantics.
+
+```go
+entry := storage.Entry{
+	Path:  "docs/readme.txt",
+	Size:  5,
+	IsDir: false,
+}
+fmt.Println(entry.Path, entry.IsDir)
+// Output: docs/readme.txt false
+```
+
+### <a id="listpageresult"></a>ListPageResult
+
+ListPageResult describes a paginated one-level directory listing.
+
+```go
+page := storage.ListPageResult{
+	Entries: []storage.Entry{{Path: "notes.txt"}},
+	Offset:  0,
+	Limit:   1,
+	HasMore: true,
+}
+if page.HasMore {
+	fmt.Println("Next offset:", page.Offset+len(page.Entries))
+	// Output: Next offset: 1
+}
+```
+
+### <a id="pagedstorage"></a>PagedStorage
+
+PagedStorage exposes paginated one-level listing when a backend can support it.
+Use Storage for the common path and type-assert to PagedStorage when you need
+backend-driven pagination.
+
+```go
+disk, _ := storage.Build(memorystorage.Config{})
+_, ok := disk.(storage.PagedStorage)
+fmt.Println("Pagination available:", ok)
+// Output: Pagination available: true
+```
+
+### <a id="pagedstorage-listpage"></a>PagedStorage.ListPage
+
+ListPage returns one page of immediate children under path.
+
+Most drivers fetch the full current listing on each call. On S3, use
+WalkObjectsContext to process one provider page at a time.
+
+```go
+disk, _ := storage.Build(memorystorage.Config{})
+_ = disk.Put("docs/a.txt", []byte("a"))
+_ = disk.Put("docs/b.txt", []byte("b"))
+paged, ok := disk.(storage.PagedStorage)
+if !ok {
+	log.Fatal("disk does not support pagination")
+}
+page, err := paged.ListPage("docs", 0, 1)
+if err != nil {
+	log.Fatalf("list directory page: %v", err)
+}
+fmt.Println(page.Entries[0].Path, page.HasMore)
+// Output: docs/a.txt true
+```
+
+### <a id="paginateentries"></a>PaginateEntries
+
+PaginateEntries returns a clamped page without mutating the caller's entry slice.
+
+```go
+entries := []storage.Entry{{Path: "a.txt"}, {Path: "b.txt"}, {Path: "c.txt"}}
+page := storage.PaginateEntries(entries, 1, 1)
+fmt.Println(page.Entries[0].Path, page.HasMore)
+// Output: b.txt true
+```
+
+### <a id="storage-list"></a>Storage.List
+
+List returns the immediate children under path.
+
+```go
+disk, _ := storage.Build(localstorage.Config{
+	Root: "/tmp/storage-list",
+})
+_ = disk.Put("docs/readme.txt", []byte("hello"))
+
+entries, _ := disk.List("docs")
+fmt.Println(entries[0].Path)
+// Output: docs/readme.txt
+```
+
+### <a id="storage-makedir"></a>Storage.MakeDir
+
+MakeDir creates a directory-like entry at path.
+
+```go
+disk, _ := storage.Build(localstorage.Config{
+	Root: "/tmp/storage-mkdir",
+})
+```
+
 ### <a id="storage-walk"></a>Storage.Walk
 
 Walk visits entries recursively in deterministic path order.
@@ -804,6 +577,233 @@ fmt.Println(err == nil)
 // true
 ```
 
+## Construction
+
+### <a id="build"></a>Build
+
+Build constructs a single storage backend from a typed driver config without
+a Manager.
+
+```go
+fs, _ := storage.Build(localstorage.Config{
+	Root: "/tmp/storage-example",
+	Prefix: "assets",
+})
+```
+
+### <a id="driverconfig"></a>DriverConfig
+
+DriverConfig is implemented by typed driver configs such as local.Config or
+s3storage.Config. It is the public config boundary for Manager and Build.
+
+```go
+var cfg storage.DriverConfig = localstorage.Config{
+	Root: "/tmp/storage-config",
+}
+```
+
+### <a id="driverfactory"></a>DriverFactory
+
+DriverFactory constructs a Storage for a given normalized disk configuration.
+
+```go
+factory := storage.DriverFactory(func(ctx context.Context, cfg storage.ResolvedConfig) (storage.Storage, error) {
+	return nil, nil
+})
+```
+
+### <a id="resolvedconfig"></a>ResolvedConfig
+
+ResolvedConfig is the normalized internal config passed to registered drivers.
+Users should prefer typed driver configs and treat this as registry adapter
+glue, not the primary construction API.
+
+```go
+factory := storage.DriverFactory(func(ctx context.Context, cfg storage.ResolvedConfig) (storage.Storage, error) {
+	fmt.Println(cfg.Driver)
+	// Output: memory
+	return nil, nil
+})
+
+_, _ = factory(context.Background(), storage.ResolvedConfig{Driver: "memory"})
+```
+
+### <a id="s3storage-preparebucketcontext"></a>s3storage.PrepareBucketContext
+
+PrepareBucketContext creates a missing bucket using the same configuration and credentials as the driver.
+Existing buckets are unchanged. Permission failures never trigger a creation attempt.
+
+```go
+// Start the backup demo's RustFS container before running this example.
+ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+defer cancel()
+
+cfg := s3storage.Config{
+	Bucket:          "storage-demo",
+	Region:          "us-east-1",
+	Endpoint:        "http://127.0.0.1:19000",
+	UsePathStyle:    true,
+	AccessKeyID:     "storage-demo",
+	SecretAccessKey: "storage-demo-password",
+}
+if err := s3storage.PrepareBucketContext(ctx, cfg); err != nil {
+	log.Fatalf("prepare S3 bucket: %v", err)
+}
+fmt.Println("bucket ready")
+// Output: bucket ready
+```
+
+## Manager
+
+### <a id="config"></a>Config
+
+Config defines named disks using typed driver configs.
+
+```go
+cfg := storage.Config{
+	Default: "local",
+	Disks: map[storage.DiskName]storage.DriverConfig{
+		"local": localstorage.Config{Root: "/tmp/storage-manager"},
+	},
+}
+```
+
+### <a id="diskname"></a>DiskName
+
+DiskName is a typed identifier for configured disks.
+
+```go
+const uploads storage.DiskName = "uploads"
+fmt.Println(uploads)
+// Output: uploads
+```
+
+### <a id="manager"></a>Manager
+
+Manager holds named storage disks.
+
+```go
+mgr, _ := storage.New(storage.Config{
+	Default: "local",
+	Disks: map[storage.DiskName]storage.DriverConfig{
+		"local": localstorage.Config{Root: "/tmp/storage-manager"},
+	},
+})
+```
+
+### <a id="manager-close"></a>Manager.Close
+
+Close releases all initialized disks once in reverse deterministic construction order.
+
+```go
+manager, err := storage.New(storage.Config{
+	Default: "scratch",
+	Disks: map[storage.DiskName]storage.DriverConfig{
+		"scratch": memorystorage.Config{},
+	},
+})
+if err != nil {
+	log.Fatalf("create storage manager: %v", err)
+}
+if err := manager.Close(); err != nil {
+	log.Fatalf("close storage manager: %v", err)
+}
+fmt.Println("storage closed")
+// Output: storage closed
+```
+
+### <a id="manager-default"></a>Manager.Default
+
+Default returns the default disk or panics if misconfigured.
+
+```go
+mgr, _ := storage.New(storage.Config{
+	Default: "local",
+	Disks: map[storage.DiskName]storage.DriverConfig{
+		"local": localstorage.Config{Root: "/tmp/storage-default"},
+	},
+})
+
+fs := mgr.Default()
+fmt.Println(fs != nil)
+// Output: true
+```
+
+### <a id="manager-disk"></a>Manager.Disk
+
+Disk returns a named disk or an error if it does not exist.
+
+```go
+mgr, _ := storage.New(storage.Config{
+	Default: "local",
+	Disks: map[storage.DiskName]storage.DriverConfig{
+		"local":   localstorage.Config{Root: "/tmp/storage-default"},
+		"uploads": localstorage.Config{Root: "/tmp/storage-uploads"},
+	},
+})
+
+fs, _ := mgr.Disk("uploads")
+fmt.Println(fs != nil)
+// Output: true
+```
+
+### <a id="new"></a>New
+
+New constructs a Manager and eagerly initializes all disks.
+
+```go
+mgr, _ := storage.New(storage.Config{
+	Default: "local",
+	Disks: map[storage.DiskName]storage.DriverConfig{
+		"local":  localstorage.Config{Root: "/tmp/storage-local"},
+		"assets": localstorage.Config{Root: "/tmp/storage-assets", Prefix: "public"},
+	},
+})
+```
+
+### <a id="registerdriver"></a>RegisterDriver
+
+RegisterDriver makes a driver available to the Manager. It panics on duplicate registrations.
+
+```go
+storage.RegisterDriver("memory", func(ctx context.Context, cfg storage.ResolvedConfig) (storage.Storage, error) {
+	return nil, nil
+})
+```
+
+## Context
+
+### <a id="buildcontext"></a>BuildContext
+
+BuildContext constructs a single storage backend from a typed driver config
+using the caller-provided context.
+
+```go
+ctx, cancel := context.WithCancel(context.Background())
+cancel()
+_, err := storage.BuildContext(ctx, memorystorage.Config{})
+fmt.Println(errors.Is(err, context.Canceled))
+// Output: true
+```
+
+### <a id="countfilescontext"></a>CountFilesContext
+
+CountFilesContext returns the recursive count of non-directory entries under
+path using the caller-provided context.
+
+```go
+disk, _ := storage.Build(memorystorage.Config{})
+_ = disk.Put("docs/readme.txt", []byte("hello"))
+ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+defer cancel()
+total, err := storage.CountFilesContext(ctx, disk, "docs")
+if err != nil {
+	log.Fatalf("count files: %v", err)
+}
+fmt.Println(total)
+// Output: 1
+```
+
 ### <a id="storage-withcontext"></a>Storage.WithContext
 
 WithContext returns a derived storage handle bound to ctx for subsequent operations. Closing a derived handle also closes the shared driver if it supports Close. Let the owner close the disk after all users finish.
@@ -820,6 +820,71 @@ defer cancel()
 data, _ := disk.WithContext(ctx).Get("docs/readme.txt")
 fmt.Println(string(data))
 // Output: hello
+```
+
+## Streaming
+
+### <a id="objects"></a>Objects
+
+Objects returns a driver's streaming object capability. Each streaming call
+takes its own context. Unsupported drivers return ErrUnsupported.
+
+Download with OpenObjectContext and close the returned reader. Upload with
+PutObjectContext and pass the reader's exact byte count. WalkObjectsContext
+visits objects one provider page at a time. For a direct driver handle, call
+storagecore.Objects.
+
+```go
+// Run the RustFS backup demo first to create the bucket.
+ctx := context.Background()
+disk, err := storage.Build(s3storage.Config{
+	Bucket:          "storage-demo",
+	Region:          "us-east-1",
+	Endpoint:        "http://127.0.0.1:19000",
+	UsePathStyle:    true,
+	AccessKeyID:     "storage-demo",
+	SecretAccessKey: "storage-demo-password",
+})
+if err != nil {
+	log.Fatalf("build S3 disk: %v", err)
+}
+objects, err := storage.Objects(disk)
+if err != nil {
+	log.Fatalf("open object streaming API: %v", err)
+}
+body := strings.NewReader("hello from storage")
+info, err := objects.PutObjectContext(ctx, "stream.txt", body, storagecore.PutObjectOptions{
+	Size: body.Size(),
+})
+if err != nil {
+	log.Fatalf("upload object: %v", err)
+}
+fmt.Println(info.Key, info.Size)
+// Output: stream.txt 18
+```
+
+## Paths
+
+### <a id="joinprefix"></a>JoinPrefix
+
+JoinPrefix combines a disk prefix with a path using slash separators.
+
+```go
+fmt.Println(storage.JoinPrefix("assets", "logo.svg"))
+// Output: assets/logo.svg
+```
+
+### <a id="normalizepath"></a>NormalizePath
+
+NormalizePath cleans a user path, normalizes separators, and rejects attempts
+to escape the disk root or prefix root.
+
+The empty string and root-like inputs normalize to the logical root.
+
+```go
+p, _ := storage.NormalizePath(" /avatars//user-1.png ")
+fmt.Println(p)
+// Output: avatars/user-1.png
 ```
 
 ## Driver Config
@@ -1426,177 +1491,117 @@ if err != nil {
 }
 ```
 
-## Manager
+## Rclone Config
 
-### <a id="config"></a>Config
+### <a id="rclonestorage-localremote"></a>rclonestorage.LocalRemote
 
-Config defines named disks using typed driver configs.
+LocalRemote defines a local backend configuration.
 
 ```go
-cfg := storage.Config{
-	Default: "local",
-	Disks: map[storage.DiskName]storage.DriverConfig{
-		"local": localstorage.Config{Root: "/tmp/storage-manager"},
-	},
-}
+remote := rclonestorage.LocalRemote{Name: "local"}
+fmt.Println(remote.Name)
+// Output: local
 ```
 
-### <a id="manager"></a>Manager
+### <a id="rclonestorage-mustrenderlocal"></a>rclonestorage.MustRenderLocal
 
-Manager holds named storage disks.
+MustRenderLocal panics on error.
 
 ```go
-mgr, _ := storage.New(storage.Config{
-	Default: "local",
-	Disks: map[storage.DiskName]storage.DriverConfig{
-		"local": localstorage.Config{Root: "/tmp/storage-manager"},
-	},
-})
+cfg := rclonestorage.MustRenderLocal(rclonestorage.LocalRemote{Name: "local"})
+fmt.Println(cfg)
+// Output:
+// [local]
+// type = local
 ```
 
-### <a id="manager-close"></a>Manager.Close
+### <a id="rclonestorage-mustrenders3"></a>rclonestorage.MustRenderS3
 
-Close releases all initialized disks once in reverse deterministic construction order.
-
-```go
-manager, err := storage.New(storage.Config{
-	Default: "scratch",
-	Disks: map[storage.DiskName]storage.DriverConfig{
-		"scratch": memorystorage.Config{},
-	},
-})
-if err != nil {
-	log.Fatalf("create storage manager: %v", err)
-}
-if err := manager.Close(); err != nil {
-	log.Fatalf("close storage manager: %v", err)
-}
-fmt.Println("storage closed")
-// Output: storage closed
-```
-
-### <a id="manager-default"></a>Manager.Default
-
-Default returns the default disk or panics if misconfigured.
+MustRenderS3 panics on error.
 
 ```go
-mgr, _ := storage.New(storage.Config{
-	Default: "local",
-	Disks: map[storage.DiskName]storage.DriverConfig{
-		"local": localstorage.Config{Root: "/tmp/storage-default"},
-	},
-})
-
-fs := mgr.Default()
-fmt.Println(fs != nil)
-// Output: true
-```
-
-### <a id="manager-disk"></a>Manager.Disk
-
-Disk returns a named disk or an error if it does not exist.
-
-```go
-mgr, _ := storage.New(storage.Config{
-	Default: "local",
-	Disks: map[storage.DiskName]storage.DriverConfig{
-		"local":   localstorage.Config{Root: "/tmp/storage-default"},
-		"uploads": localstorage.Config{Root: "/tmp/storage-uploads"},
-	},
-})
-
-fs, _ := mgr.Disk("uploads")
-fmt.Println(fs != nil)
-// Output: true
-```
-
-### <a id="new"></a>New
-
-New constructs a Manager and eagerly initializes all disks.
-
-```go
-mgr, _ := storage.New(storage.Config{
-	Default: "local",
-	Disks: map[storage.DiskName]storage.DriverConfig{
-		"local":  localstorage.Config{Root: "/tmp/storage-local"},
-		"assets": localstorage.Config{Root: "/tmp/storage-assets", Prefix: "public"},
-	},
-})
-```
-
-### <a id="registerdriver"></a>RegisterDriver
-
-RegisterDriver makes a driver available to the Manager. It panics on duplicate registrations.
-
-```go
-storage.RegisterDriver("memory", func(ctx context.Context, cfg storage.ResolvedConfig) (storage.Storage, error) {
-	return nil, nil
-})
-```
-
-## Paths
-
-### <a id="joinprefix"></a>JoinPrefix
-
-JoinPrefix combines a disk prefix with a path using slash separators.
-
-```go
-fmt.Println(storage.JoinPrefix("assets", "logo.svg"))
-// Output: assets/logo.svg
-```
-
-### <a id="normalizepath"></a>NormalizePath
-
-NormalizePath cleans a user path, normalizes separators, and rejects attempts
-to escape the disk root or prefix root.
-
-The empty string and root-like inputs normalize to the logical root.
-
-```go
-p, _ := storage.NormalizePath(" /avatars//user-1.png ")
-fmt.Println(p)
-// Output: avatars/user-1.png
-```
-
-## Streaming
-
-### <a id="objects"></a>Objects
-
-Objects returns a driver's streaming object capability. Each streaming call
-takes its own context. Unsupported drivers return ErrUnsupported.
-
-Download with OpenObjectContext and close the returned reader. Upload with
-PutObjectContext and pass the reader's exact byte count. WalkObjectsContext
-visits objects one provider page at a time. For a direct driver handle, call
-storagecore.Objects.
-
-```go
-// Run the RustFS backup demo first to create the bucket.
-ctx := context.Background()
-disk, err := storage.Build(s3storage.Config{
-	Bucket:          "storage-demo",
+cfg := rclonestorage.MustRenderS3(rclonestorage.S3Remote{
+	Name:            "assets",
 	Region:          "us-east-1",
-	Endpoint:        "http://127.0.0.1:19000",
-	UsePathStyle:    true,
-	AccessKeyID:     "storage-demo",
-	SecretAccessKey: "storage-demo-password",
+	AccessKeyID:     "key",
+	SecretAccessKey: "secret",
 })
-if err != nil {
-	log.Fatalf("build S3 disk: %v", err)
-}
-objects, err := storage.Objects(disk)
-if err != nil {
-	log.Fatalf("open object streaming API: %v", err)
-}
-body := strings.NewReader("hello from storage")
-info, err := objects.PutObjectContext(ctx, "stream.txt", body, storagecore.PutObjectOptions{
-	Size: body.Size(),
+fmt.Println(cfg)
+// Output:
+// [assets]
+// type = s3
+// provider = AWS
+// access_key_id = key
+// secret_access_key = secret
+// region = us-east-1
+```
+
+### <a id="rclonestorage-renderlocal"></a>rclonestorage.RenderLocal
+
+RenderLocal returns ini-formatted rclone config for a local backend.
+
+```go
+cfg, _ := rclonestorage.RenderLocal(rclonestorage.LocalRemote{Name: "local"})
+fmt.Println(cfg)
+// Output:
+// [local]
+// type = local
+```
+
+### <a id="rclonestorage-renders3"></a>rclonestorage.RenderS3
+
+RenderS3 returns ini-formatted rclone config content for a single S3 remote.
+
+```go
+cfg, _ := rclonestorage.RenderS3(rclonestorage.S3Remote{
+	Name:            "assets",
+	Region:          "us-east-1",
+	AccessKeyID:     "key",
+	SecretAccessKey: "secret",
 })
-if err != nil {
-	log.Fatalf("upload object: %v", err)
+fmt.Println(cfg)
+// Output:
+// [assets]
+// type = s3
+// provider = AWS
+// access_key_id = key
+// secret_access_key = secret
+// region = us-east-1
+```
+
+### <a id="rclonestorage-s3remote"></a>rclonestorage.S3Remote
+
+S3Remote defines parameters for constructing an rclone S3 remote.
+
+_Example: define an s3 remote_
+
+```go
+remote := rclonestorage.S3Remote{
+	Name:            "assets",
+	Region:          "us-east-1",
+	AccessKeyID:     "key",
+	SecretAccessKey: "secret",
 }
-fmt.Println(info.Key, info.Size)
-// Output: stream.txt 18
+fmt.Println(remote.Name)
+// Output: assets
+```
+
+_Example: define an s3 remote with all fields_
+
+```go
+remote := rclonestorage.S3Remote{
+	Name:               "assets",
+	Endpoint:           "http://localhost:9000", // default: ""
+	Region:             "us-east-1",
+	AccessKeyID:        "key",
+	SecretAccessKey:    "secret",
+	Provider:           "AWS",    // default: "AWS"
+	PathStyle:          false,    // default: false
+	BucketACL:          "private", // default: ""
+	UseUnsignedPayload: false,    // default: false
+}
+fmt.Println(remote.Name)
+// Output: assets
 ```
 <!-- api:embed:end -->
 

@@ -6,7 +6,7 @@ import (
 )
 
 // LocalRemote defines a local backend configuration.
-// @group Config
+// @group Rclone Config
 //
 // Example: define a local remote
 //
@@ -18,7 +18,7 @@ type LocalRemote struct {
 }
 
 // RenderLocal returns ini-formatted rclone config for a local backend.
-// @group Config
+// @group Rclone Config
 //
 // Example: render a local remote
 //
@@ -38,7 +38,7 @@ func RenderLocal(remote LocalRemote) (string, error) {
 }
 
 // MustRenderLocal panics on error.
-// @group Config
+// @group Rclone Config
 //
 // Example: render a local remote without handling the error
 //
