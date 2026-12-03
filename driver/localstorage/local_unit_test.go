@@ -29,6 +29,9 @@ func TestLocalConstructors(t *testing.T) {
 		if got == nil {
 			t.Fatal("New returned nil storage")
 		}
+		if err := got.Close(); err != nil {
+			t.Fatalf("Close: %v", err)
+		}
 	})
 }
 

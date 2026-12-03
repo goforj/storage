@@ -43,6 +43,12 @@ func TestMemoryStorageBuildAndIO(t *testing.T) {
 	if string(got) != "hello" {
 		t.Fatalf("Get = %q", got)
 	}
+	if err := store.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+	if err := store.Close(); err != nil {
+		t.Fatalf("second Close: %v", err)
+	}
 }
 
 // TestContextCancellation verifies canceled calls do not mutate or inspect in-memory state.

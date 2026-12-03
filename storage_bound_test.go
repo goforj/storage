@@ -198,6 +198,14 @@ func (w contextCounterWalker) WalkContext(ctx context.Context, _ string, fn func
 	return nil
 }
 
+// TestBoundStorageCloseNil verifies cleanup is safe with a nil wrapped disk.
+func TestBoundStorageCloseNil(t *testing.T) {
+	var disk *boundStorage
+	if err := disk.Close(); err != nil {
+		t.Fatalf("Close on nil disk: %v", err)
+	}
+}
+
 // TestRegisteredPublicContextBinderIsPreserved verifies custom binding and one shared Close survive registry adaptation.
 func TestRegisteredPublicContextBinderIsPreserved(t *testing.T) {
 	name := uniqueTestDriverName("binder-only")
