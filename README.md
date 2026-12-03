@@ -38,7 +38,6 @@ go get github.com/goforj/storage github.com/goforj/storage/driver/localstorage
 ```
 
 ```go
-// storage-quickstart/main.go
 package main
 
 import (
@@ -83,14 +82,6 @@ func main() {
 	// Output: notes/hello.txt
 }
 ```
-
-Run the example from your module root.
-
-```sh
-go run ./storage-quickstart
-```
-
-On a fresh disk, the program prints `hello from storage` followed by `notes/hello.txt`. The listed path is relative to the disk root.
 
 ### Copy, move, and delete
 
