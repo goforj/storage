@@ -126,6 +126,9 @@ func (c Config) ResolvedConfig() storagecore.ResolvedConfig {
 	}
 }
 
+// Close returns nil because the AWS SDK manages the client transport.
+func (d *driver) Close() error { return nil }
+
 // New constructs S3-backed storage using AWS SDK v2.
 // @group Driver Constructors
 //

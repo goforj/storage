@@ -129,7 +129,7 @@ func (m *Manager) Close() error {
 	return m.closeErr
 }
 
-// closeDisks closes optional driver resources in reverse order and retains every failure.
+// closeDisks closes disks in reverse order and retains every failure.
 func closeDisks(disks map[DiskName]Storage, order []DiskName) error {
 	var closeErrs []error
 	for i := len(order) - 1; i >= 0; i-- {
@@ -137,11 +137,7 @@ func closeDisks(disks map[DiskName]Storage, order []DiskName) error {
 		if !ok {
 			continue
 		}
-		closer, ok := disk.(interface{ Close() error })
-		if !ok {
-			continue
-		}
-		if err := closer.Close(); err != nil {
+		if err := disk.Close(); err != nil {
 			closeErrs = append(closeErrs, fmt.Errorf("storage: close disk %q: %w", order[i], err))
 		}
 	}

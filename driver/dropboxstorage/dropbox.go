@@ -74,6 +74,9 @@ func (c Config) ResolvedConfig() storagecore.ResolvedConfig {
 	}
 }
 
+// Close returns nil because the Dropbox SDK manages the client transport.
+func (d *driver) Close() error { return nil }
+
 // New constructs Dropbox-backed storage using the official SDK.
 // @group Driver Constructors
 //

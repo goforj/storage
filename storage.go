@@ -35,6 +35,22 @@ import (
 //	})
 //	_ = disk
 type Storage interface {
+	// Close releases the resources owned by a disk. Close the manager for disks it opened.
+	// Handles returned by WithContext share the same underlying disk.
+	//
+	// Example: close a standalone disk
+	//
+	//	disk, err := storage.Build(memorystorage.Config{})
+	//	if err != nil {
+	//		log.Fatal(err)
+	//	}
+	//	defer disk.Close()
+	//
+	//	if err := disk.Put("notes/hello.txt", []byte("hello")); err != nil {
+	//		log.Fatal(err)
+	//	}
+	Close() error
+
 	// WithContext returns a derived storage handle bound to ctx for subsequent operations.
 	//
 	// Example: bind a timeout to storage operations

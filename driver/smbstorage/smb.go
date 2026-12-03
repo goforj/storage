@@ -26,7 +26,6 @@ var (
 	_ storagecore.Storage             = (*driver)(nil)
 	_ storagecore.ContextStorage      = (*driver)(nil)
 	_ storagecore.ContextPagedStorage = (*driver)(nil)
-	_ io.Closer                       = (*driver)(nil)
 )
 
 // Config defines an authenticated SMB disk rooted at a share.
@@ -102,7 +101,7 @@ func init() { storagecore.RegisterDriver((Config{}).DriverName(), open) }
 //	if err != nil {
 //		log.Fatal(err)
 //	}
-//	defer disk.(io.Closer).Close()
+//	defer disk.Close()
 func New(cfg Config) (storagecore.Storage, error) {
 	return open(context.Background(), cfg.ResolvedConfig())
 }
