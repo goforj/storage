@@ -181,6 +181,28 @@ func newClient(ctx context.Context, cfg storagecore.ResolvedConfig) (gcsClient, 
 // Get reads one object and preserves both transfer and reader-close failures.
 func (d *driver) Get(ctx context.Context, p string) ([]byte, error) {
 	ctx = normalizeContext(ctx)
+	rc, err := d.ReadStream(ctx, p)
+	if err != nil {
+		return nil, err
+	}
+	var data bytes.Buffer
+	_, err = copyContext(ctx, &data, rc)
+	closeErr := rc.Close()
+	if err != nil {
+		return nil, joinCleanup(wrapError(err), wrapError(closeErr))
+	}
+	if closeErr != nil {
+		return nil, wrapError(closeErr)
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	return data.Bytes(), nil
+}
+
+// ReadStream opens an object using the same logical path as Get.
+func (d *driver) ReadStream(ctx context.Context, p string) (io.ReadCloser, error) {
+	ctx = normalizeContext(ctx)
 	if err := d.closedError(); err != nil {
 		return nil, err
 	}
@@ -198,19 +220,7 @@ func (d *driver) Get(ctx context.Context, p string) ([]byte, error) {
 	if err != nil {
 		return nil, wrapError(err)
 	}
-	var data bytes.Buffer
-	_, err = copyContext(ctx, &data, rc)
-	closeErr := rc.Close()
-	if err != nil {
-		return nil, joinCleanup(wrapError(err), wrapError(closeErr))
-	}
-	if closeErr != nil {
-		return nil, wrapError(closeErr)
-	}
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-	return data.Bytes(), nil
+	return rc, nil
 }
 
 // Put uploads an object and aborts the writer if copying or cancellation fails.

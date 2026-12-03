@@ -9,6 +9,8 @@ import "github.com/goforj/storage/storagecore"
 // PutObject and pass the reader's exact byte count. WalkObjects
 // visits objects one provider page at a time. For a direct driver handle, call
 // storagecore.Objects.
+//
+// Use the [backup example](examples/backup/README.md) to start RustFS before running this upload.
 // @group Streaming
 //
 // Example: stream an upload into the RustFS bucket from the backup demo

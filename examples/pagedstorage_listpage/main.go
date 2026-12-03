@@ -15,8 +15,7 @@ import (
 func main() {
 	// ListPage returns one page of immediate children under path.
 	//
-	// Most drivers fetch the full current listing on each call. On S3, use
-	// WalkObjects to process one provider page at a time.
+	// The limit bounds the returned entries. Most drivers fetch the full current listing on each call. Use WalkObjects on S3 and Azure Blob to process one provider page at a time.
 
 	// Example: list one child at a time
 	disk, err := storage.Build(context.Background(), memorystorage.Config{})

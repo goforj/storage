@@ -162,6 +162,16 @@ func (d *driver) logical(ctx context.Context, p string, allowRoot bool) (string,
 
 // Get downloads a complete blob into caller-owned memory.
 func (d *driver) Get(ctx context.Context, p string) ([]byte, error) {
+	reader, err := d.ReadStream(ctx, p)
+	if err != nil {
+		return nil, err
+	}
+	body, err := io.ReadAll(reader)
+	return body, wrapError(errors.Join(err, reader.Close()))
+}
+
+// ReadStream opens a blob using the same logical path as Get.
+func (d *driver) ReadStream(ctx context.Context, p string) (io.ReadCloser, error) {
 	name, _, err := d.logical(ctx, p, false)
 	if err != nil {
 		return nil, err
@@ -170,8 +180,7 @@ func (d *driver) Get(ctx context.Context, p string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	body, err := io.ReadAll(reader)
-	return body, wrapError(errors.Join(err, reader.Close()))
+	return reader, nil
 }
 
 // Put uploads caller-provided bytes through the Azure SDK.
