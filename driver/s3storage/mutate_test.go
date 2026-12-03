@@ -10,6 +10,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/s3/types"
+	"github.com/aws/smithy-go"
 	"github.com/goforj/storage/storagecore"
 )
 
@@ -146,5 +147,39 @@ func TestDeleteDirectoryEntryProtectsMarkerData(t *testing.T) {
 				t.Fatal("expected one conditional marker deletion")
 			}
 		})
+	}
+}
+
+// TestMoveDirectoryEntryRejectsRepeatedPageToken stops a pagination cycle before mutating data.
+func TestMoveDirectoryEntryRejectsRepeatedPageToken(t *testing.T) {
+	client := &fakeS3{listSeq: []*s3.ListObjectsV2Output{
+		{Contents: []types.Object{{Key: aws.String("src/report.txt")}}},
+		{},
+		{IsTruncated: aws.Bool(true), NextContinuationToken: aws.String("first"), Contents: []types.Object{{Key: aws.String("src/report.txt")}}},
+		{IsTruncated: aws.Bool(true), NextContinuationToken: aws.String("second")},
+		{IsTruncated: aws.Bool(true), NextContinuationToken: aws.String("first")},
+	}}
+	disk := &driver{client: client, bucket: "bucket"}
+	err := disk.MoveEntry(t.Context(), storagecore.Entry{Path: "src", IsDir: true}, "dst")
+	if !errors.Is(err, storagecore.ErrUnsupported) || !strings.Contains(err.Error(), "did not advance") {
+		t.Fatalf("move returned %v, want a pagination error", err)
+	}
+	if len(client.listInputs) != 5 || len(client.putInputs) != 0 || len(client.copyInputs) != 0 || len(client.deleteInputs) != 0 {
+		t.Fatal("move continued after the listing returned a repeated token")
+	}
+}
+
+// TestDeleteDirectoryEntryReportsChangedMarker verifies a revision mismatch does not trigger an unconditional delete.
+func TestDeleteDirectoryEntryReportsChangedMarker(t *testing.T) {
+	client := &fakeS3{
+		listOut: &s3.ListObjectsV2Output{Contents: []types.Object{{Key: aws.String("reports/"), Size: aws.Int64(0), ETag: aws.String(`"original"`)}}},
+		delErr:  &smithy.GenericAPIError{Code: "PreconditionFailed"},
+	}
+	disk := &driver{client: client, bucket: "bucket"}
+	if err := disk.DeleteEntry(t.Context(), storagecore.Entry{Path: "reports", IsDir: true}); !errors.Is(err, storagecore.ErrConflict) {
+		t.Fatalf("delete returned %v, want ErrConflict", err)
+	}
+	if len(client.deleteInputs) != 1 || aws.ToString(client.deleteInputs[0].IfMatch) != `"original"` {
+		t.Fatal("expected exactly one delete using the original ETag")
 	}
 }

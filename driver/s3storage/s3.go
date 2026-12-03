@@ -585,8 +585,10 @@ func (d *driver) Walk(ctx context.Context, p string, fn func(storagecore.Entry) 
 func (d *driver) walkDirectory(ctx context.Context, requestedPath, prefix string, separateKinds bool, fn func(storagecore.Entry) error) error {
 	entryByPath := map[string]storagecore.Entry{}
 	directoryEntries := entryByPath
+	var seenTokens map[string]struct{}
 	if separateKinds {
 		directoryEntries = map[string]storagecore.Entry{}
+		seenTokens = make(map[string]struct{})
 	}
 	found := requestedPath == ""
 	var token *string
@@ -644,8 +646,12 @@ func (d *driver) walkDirectory(ctx context.Context, requestedPath, prefix string
 				IsDir: false,
 			}
 		}
-		if separateKinds && aws.ToBool(out.IsTruncated) && (aws.ToString(out.NextContinuationToken) == "" || aws.ToString(out.NextContinuationToken) == aws.ToString(token)) {
-			return fmt.Errorf("storage: S3 directory listing did not advance")
+		if separateKinds && aws.ToBool(out.IsTruncated) {
+			next := aws.ToString(out.NextContinuationToken)
+			if _, seen := seenTokens[next]; next == "" || seen {
+				return fmt.Errorf("%w: S3 directory listing did not advance", storagecore.ErrUnsupported)
+			}
+			seenTokens[next] = struct{}{}
 		}
 		if aws.ToBool(out.IsTruncated) && out.NextContinuationToken != nil {
 			token = out.NextContinuationToken
