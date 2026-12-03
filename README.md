@@ -22,7 +22,6 @@
 <p align="center">
   <a href="#quickstart">Quick Start</a> ·
   <a href="#driver-matrix">Drivers</a> ·
-  <a href="#capability-matrix">Capabilities</a> ·
   <a href="#api-index">API</a>
 </p>
 <!-- goforj:navigation:end -->
@@ -116,74 +115,35 @@ go get github.com/goforj/storage github.com/goforj/storage/driver/s3storage
 
 Check the [Go version required by your driver](#go-compatibility).
 
+<a id="capability-matrix"></a>
+<a id="file-transfers"></a>
+
 ## Driver Matrix
 
-Install the driver modules you use. Each driver has its own dependencies and
-minimum Go version.
+All drivers read and write byte slices. S3 and Azure Blob also support [streaming objects](#streaming-objects).
 
-| Driver | Use it for |
-| ---: | --- |
-| <a href="https://pkg.go.dev/github.com/goforj/storage/driver/localstorage"><img src="https://img.shields.io/badge/local-4C8EDA?logo=files&logoColor=white" alt="local"></a> | Files on a local or mounted filesystem |
-| <a href="https://pkg.go.dev/github.com/goforj/storage/driver/memorystorage"><img src="https://img.shields.io/badge/memory-667085?logo=buffer&logoColor=white" alt="memory"></a> | In-process storage and application tests |
-| <a href="https://pkg.go.dev/github.com/goforj/storage/driver/redisstorage"><img src="https://img.shields.io/badge/redis-CB3837?logo=redis&logoColor=white" alt="redis"></a> | Small blobs shared across processes |
-| <a href="https://pkg.go.dev/github.com/goforj/storage/driver/ftpstorage"><img src="https://img.shields.io/badge/ftp-FF8C00?logo=filezilla&logoColor=white" alt="ftp"></a> | Existing FTP servers |
-| <a href="https://pkg.go.dev/github.com/goforj/storage/driver/sftpstorage"><img src="https://img.shields.io/badge/sftp-1F6FEB?logo=gnu-bash&logoColor=white" alt="sftp"></a> | File transfers over SSH |
-| <a href="https://pkg.go.dev/github.com/goforj/storage/driver/s3storage"><img src="https://img.shields.io/badge/s3-569A31?logo=files&logoColor=white" alt="s3"></a> | Amazon S3 and compatible stores such as RustFS |
-| <a href="https://pkg.go.dev/github.com/goforj/storage/driver/gcsstorage"><img src="https://img.shields.io/badge/gcs-4285F4?logo=googlecloud&logoColor=white" alt="gcs"></a> | Google Cloud Storage buckets |
-| <a href="https://pkg.go.dev/github.com/goforj/storage/driver/azureblobstorage"><img src="https://img.shields.io/badge/azureblob-0078D4?logo=files&logoColor=white" alt="azureblob"></a> | Azure Blob Storage containers |
-| <a href="https://pkg.go.dev/github.com/goforj/storage/driver/smbstorage"><img src="https://img.shields.io/badge/smb-2563EB?logo=files&logoColor=white" alt="smb"></a> | Direct connections to Windows and NAS file shares |
-| <a href="https://pkg.go.dev/github.com/goforj/storage/driver/dropboxstorage"><img src="https://img.shields.io/badge/dropbox-0061FF?logo=dropbox&logoColor=white" alt="dropbox"></a> | Dropbox files and temporary access links |
-| <a href="https://pkg.go.dev/github.com/goforj/storage/driver/googledrivestorage"><img src="https://img.shields.io/badge/googledrive-4285F4?logo=googledrive&logoColor=white" alt="googledrive"></a> | Google Drive folders and Shared Drives |
-| <a href="https://pkg.go.dev/github.com/goforj/storage/driver/onedrivestorage"><img src="https://img.shields.io/badge/onedrive-0078D4?logo=files&logoColor=white" alt="onedrive"></a> | OneDrive and SharePoint document libraries |
-| <a href="https://pkg.go.dev/github.com/goforj/storage/driver/webdavstorage"><img src="https://img.shields.io/badge/webdav-64748B?logo=files&logoColor=white" alt="webdav"></a> | WebDAV collections such as Nextcloud |
-| <a href="https://pkg.go.dev/github.com/goforj/storage/driver/rclonestorage"><img src="https://img.shields.io/badge/rclone-5A45FF?logo=rclone&logoColor=white" alt="rclone"></a> | Any [Rclone remote](https://rclone.org/overview/), subject to its capabilities |
-
-## Capability Matrix
-
-### File transfers
-
-| Driver | Read and write API | File copy | File move |
-| ---: | --- | --- | --- |
-| <img src="https://img.shields.io/badge/local-4C8EDA?logo=files&logoColor=white" alt="local"> | Byte slices | Streamed, atomic replace | Native rename |
-| <img src="https://img.shields.io/badge/memory-667085?logo=buffer&logoColor=white" alt="memory"> | Byte slices | In-memory clone | Atomic rekey |
-| <img src="https://img.shields.io/badge/redis-CB3837?logo=redis&logoColor=white" alt="redis"> | Byte slices | Whole value, transactional | Transactional |
-| <img src="https://img.shields.io/badge/ftp-FF8C00?logo=filezilla&logoColor=white" alt="ftp"> | Byte slices | Streamed, staged upload | Server rename |
-| <img src="https://img.shields.io/badge/sftp-1F6FEB?logo=gnu-bash&logoColor=white" alt="sftp"> | Byte slices | Streamed, atomic replace | POSIX rename |
-| <img src="https://img.shields.io/badge/s3-569A31?logo=files&logoColor=white" alt="s3"> | Byte slices or `storage.Objects` streams | Server-side, preserves metadata | Copy, then ETag-checked delete |
-| <img src="https://img.shields.io/badge/gcs-4285F4?logo=googlecloud&logoColor=white" alt="gcs"> | Byte slices | Server-side, preserves metadata | Copy, then generation-checked delete |
-| <img src="https://img.shields.io/badge/azureblob-0078D4?logo=files&logoColor=white" alt="azureblob"> | Byte slices or `storage.Objects` streams | Streamed, preserves portable metadata | Copy, then ETag-checked delete |
-| <img src="https://img.shields.io/badge/smb-2563EB?logo=files&logoColor=white" alt="smb"> | Byte slices | Streamed, staged replacement | Server rename |
-| <img src="https://img.shields.io/badge/dropbox-0061FF?logo=dropbox&logoColor=white" alt="dropbox"> | Byte slices | Buffered download and upload | Provider move |
-| <img src="https://img.shields.io/badge/googledrive-4285F4?logo=googledrive&logoColor=white" alt="googledrive"> | Byte slices | Provider copy, unused destination | Rename or reparent by ID |
-| <img src="https://img.shields.io/badge/onedrive-0078D4?logo=files&logoColor=white" alt="onedrive"> | Byte slices | Buffered download and upload | Rename or reparent by ID |
-| <img src="https://img.shields.io/badge/webdav-64748B?logo=files&logoColor=white" alt="webdav"> | Byte slices | Server COPY, unused destination | Server MOVE |
-| <img src="https://img.shields.io/badge/rclone-5A45FF?logo=rclone&logoColor=white" alt="rclone"> | Byte slices | Provider-native or streamed | Copy, then delete |
+| Driver | Use it for | File copy | File or directory move | Access URL |
+| ---: | --- | --- | --- | --- |
+| <a href="https://pkg.go.dev/github.com/goforj/storage/driver/localstorage"><img src="https://img.shields.io/badge/local-4C8EDA?logo=files&logoColor=white" alt="local"></a> | Files on a local or mounted filesystem | Streamed, atomic replace | Native rename | Unsupported |
+| <a href="https://pkg.go.dev/github.com/goforj/storage/driver/memorystorage"><img src="https://img.shields.io/badge/memory-667085?logo=buffer&logoColor=white" alt="memory"></a> | In-process storage and application tests | In-memory clone | Atomic rekey for files. Directories use copy, then content-checked delete. | Unsupported |
+| <a href="https://pkg.go.dev/github.com/goforj/storage/driver/redisstorage"><img src="https://img.shields.io/badge/redis-CB3837?logo=redis&logoColor=white" alt="redis"></a> | Small blobs shared across processes | Whole value, transactional | Transactional for files. Directories use copy, then revision-checked delete. | Unsupported |
+| <a href="https://pkg.go.dev/github.com/goforj/storage/driver/ftpstorage"><img src="https://img.shields.io/badge/ftp-FF8C00?logo=filezilla&logoColor=white" alt="ftp"></a> | Existing FTP servers | Streamed, staged upload | Server rename | Unsupported |
+| <a href="https://pkg.go.dev/github.com/goforj/storage/driver/sftpstorage"><img src="https://img.shields.io/badge/sftp-1F6FEB?logo=gnu-bash&logoColor=white" alt="sftp"></a> | File transfers over SSH | Streamed, atomic replace | POSIX rename | Unsupported |
+| <a href="https://pkg.go.dev/github.com/goforj/storage/driver/s3storage"><img src="https://img.shields.io/badge/s3-569A31?logo=files&logoColor=white" alt="s3"></a> | Amazon S3 and compatible stores such as RustFS | Server-side, preserves metadata | Copy, then ETag-checked delete | Signed GET, 15 min |
+| <a href="https://pkg.go.dev/github.com/goforj/storage/driver/gcsstorage"><img src="https://img.shields.io/badge/gcs-4285F4?logo=googlecloud&logoColor=white" alt="gcs"></a> | Google Cloud Storage buckets | Server-side, preserves metadata | Copy, then generation-checked delete | Signed GET, 15 min on GCS |
+| <a href="https://pkg.go.dev/github.com/goforj/storage/driver/azureblobstorage"><img src="https://img.shields.io/badge/azureblob-0078D4?logo=files&logoColor=white" alt="azureblob"></a> | Azure Blob Storage containers | Streamed, preserves portable metadata | Copy, then ETag-checked delete | Read SAS, 15 min with account key |
+| <a href="https://pkg.go.dev/github.com/goforj/storage/driver/smbstorage"><img src="https://img.shields.io/badge/smb-2563EB?logo=files&logoColor=white" alt="smb"></a> | Direct connections to Windows and NAS file shares | Streamed, staged replacement | Server rename | Unsupported |
+| <a href="https://pkg.go.dev/github.com/goforj/storage/driver/dropboxstorage"><img src="https://img.shields.io/badge/dropbox-0061FF?logo=dropbox&logoColor=white" alt="dropbox"></a> | Dropbox files and folders | Buffered download and upload | Provider move | Temporary file link |
+| <a href="https://pkg.go.dev/github.com/goforj/storage/driver/googledrivestorage"><img src="https://img.shields.io/badge/googledrive-4285F4?logo=googledrive&logoColor=white" alt="googledrive"></a> | Google Drive folders and Shared Drives | Provider copy, unused destination | Rename or reparent by ID | Unsupported |
+| <a href="https://pkg.go.dev/github.com/goforj/storage/driver/onedrivestorage"><img src="https://img.shields.io/badge/onedrive-0078D4?logo=files&logoColor=white" alt="onedrive"></a> | OneDrive and SharePoint document libraries | Buffered download and upload | Rename or reparent by ID | Unsupported |
+| <a href="https://pkg.go.dev/github.com/goforj/storage/driver/webdavstorage"><img src="https://img.shields.io/badge/webdav-64748B?logo=files&logoColor=white" alt="webdav"></a> | WebDAV collections such as Nextcloud | Server COPY, unused destination | Server MOVE | Unsupported |
+| <a href="https://pkg.go.dev/github.com/goforj/storage/driver/rclonestorage"><img src="https://img.shields.io/badge/rclone-5A45FF?logo=rclone&logoColor=white" alt="rclone"></a> | Any [Rclone remote](https://rclone.org/overview/), subject to its capabilities | Provider-native or streamed | Copy, then delete for files. Directories use copy, then content-checked delete. | Remote-dependent |
 
 <a id="directories-and-access"></a>
 
-<details>
-<summary>Directory operations, access URLs, and driver verification</summary>
+**Directory deletion.** Dropbox, Google Drive, OneDrive, and WebDAV return `ErrUnsupported`. S3, GCS, and Azure Blob delete empty directory markers only. The other drivers delete empty directories, subject to remote support for Rclone.
 
-| Driver | Directory model | Directory delete | Directory move | Access URL | Verification |
-| ---: | --- | --- | --- | --- | --- |
-| <img src="https://img.shields.io/badge/local-4C8EDA?logo=files&logoColor=white" alt="local"> | Filesystem | Empty only | Native rename | Unsupported | Temporary directory |
-| <img src="https://img.shields.io/badge/memory-667085?logo=buffer&logoColor=white" alt="memory"> | In-memory entries | Empty only | Copy, then content-checked delete | Unsupported | In-process |
-| <img src="https://img.shields.io/badge/redis-CB3837?logo=redis&logoColor=white" alt="redis"> | Indexed directories | Empty only | Copy, then revision-checked delete | Unsupported | Redis container |
-| <img src="https://img.shields.io/badge/ftp-FF8C00?logo=filezilla&logoColor=white" alt="ftp"> | Server directories | Empty only | Server rename | Unsupported | Embedded FTP |
-| <img src="https://img.shields.io/badge/sftp-1F6FEB?logo=gnu-bash&logoColor=white" alt="sftp"> | Server directories | Empty only | POSIX rename | Unsupported | SFTP container with host-key verification |
-| <img src="https://img.shields.io/badge/s3-569A31?logo=files&logoColor=white" alt="s3"> | Prefixes and markers | Empty marker only | Copy, then ETag-checked delete | Signed GET, 15 min | RustFS and SDK fixtures |
-| <img src="https://img.shields.io/badge/gcs-4285F4?logo=googlecloud&logoColor=white" alt="gcs"> | Prefixes and markers | Empty marker only | Copy, then generation-checked delete | Signed GET, 15 min on GCS | GCS emulator |
-| <img src="https://img.shields.io/badge/azureblob-0078D4?logo=files&logoColor=white" alt="azureblob"> | Prefixes and markers | Empty marker only | Copy, then ETag-checked delete | Read SAS, 15 min with account key | Azurite |
-| <img src="https://img.shields.io/badge/smb-2563EB?logo=files&logoColor=white" alt="smb"> | Share directories | Empty only | Server rename | Unsupported | Samba |
-| <img src="https://img.shields.io/badge/dropbox-0061FF?logo=dropbox&logoColor=white" alt="dropbox"> | Provider folders | Unsupported | Provider move | Temporary file link | SDK fakes |
-| <img src="https://img.shields.io/badge/googledrive-4285F4?logo=googledrive&logoColor=white" alt="googledrive"> | Drive folders | Unsupported | Rename or reparent by ID | Unsupported | Drive HTTP fixture |
-| <img src="https://img.shields.io/badge/onedrive-0078D4?logo=files&logoColor=white" alt="onedrive"> | Graph folders | Unsupported | Rename or reparent by ID | Unsupported | Microsoft Graph HTTP fixture |
-| <img src="https://img.shields.io/badge/webdav-64748B?logo=files&logoColor=white" alt="webdav"> | WebDAV collections | Unsupported | Server MOVE | Unsupported | Filesystem-backed WebDAV server |
-| <img src="https://img.shields.io/badge/rclone-5A45FF?logo=rclone&logoColor=white" alt="rclone"> | Remote-dependent | Empty only, remote-dependent | Copy, then content-checked delete | Remote-dependent | Local contract and fake S3 tests |
-
-All drivers provide `Stat`, `Exists`, `List`, `ListPage`, and `Walk` for logical paths.
-
-</details>
+All drivers provide `Stat`, `Exists`, `List`, `ListPage`, and `Walk` for logical paths. See the [integration fixtures](integration/README.md#fixtures) for how each driver is tested.
 
 <details>
 <summary>Transfer and listing caveats</summary>
@@ -266,7 +226,7 @@ to each call.
 - **Uploads** accept optional metadata. The caller owns the reader. Use a seekable reader so the SDK can retry.
 - **Checksums** are supported for non-seekable uploads over HTTPS. Over plain HTTP, non-empty uploads with non-seekable readers require `s3storage.Config.UnsignedPayload`, which also skips optional SDK checksum precomputation.
 - **Cancellation** stops subsequent reads, including SDK prehashing. A reader blocked in `Read` must honor cancellation or be unblocked by its owner.
-- **Driver support** is listed in the [capability matrix](#capability-matrix). Unsupported drivers return `storage.ErrUnsupported`. For a direct driver handle, call `storagecore.Objects(disk)`.
+- **Driver support** is listed in the [driver matrix](#driver-matrix). Unsupported drivers return `storage.ErrUnsupported`. For a direct driver handle, call `storagecore.Objects(disk)`.
 
 </details>
 
