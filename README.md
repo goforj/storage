@@ -31,11 +31,13 @@ Read, write, and list files through one Go interface. Choose a driver for each d
 
 ## Quickstart
 
-Write and read a file on a local disk. The local driver requires Go 1.25.0 or newer. From your Go module, add Storage and the local driver.
+Write and read a file on a local disk. Open an existing Go module that uses Go 1.25.0 or newer, then add Storage and the local driver.
 
 ```sh
 go get github.com/goforj/storage github.com/goforj/storage/driver/localstorage
 ```
+
+Use `storage-quickstart/main.go` inside the module for this example. The disk root, `./data`, is relative to the directory where you run the program.
 
 ```go
 // storage-quickstart/main.go
@@ -84,12 +86,23 @@ func main() {
 }
 ```
 
-Run `go run ./storage-quickstart`. The program creates `data/notes/hello.txt`, prints its contents, and prints its path relative to the disk root. Running the program again overwrites the same file.
+Run the example from your module root.
+
+```sh
+go run ./storage-quickstart
+```
+
+Expect `hello from storage` followed by `notes/hello.txt` on a fresh disk. The path is relative to the disk root. Check the file directly to confirm that the local driver wrote the expected bytes under `./data`.
+
+```sh
+printf '%s' 'hello from storage' | cmp - data/notes/hello.txt
+```
+
+A matching file produces no output. Running the program again overwrites the same file.
 
 ### Copy, move, and delete
 
-Add these calls after the listing to archive a copy, then delete it. The
-original stays in `notes`.
+Add these calls after the listing inside `main`. The program copies the original, moves the copy to `archive/hello.txt`, reads it there, and then deletes it.
 
 ```go
 if err := disk.Copy("notes/hello.txt", "notes/hello-copy.txt"); err != nil {
@@ -98,9 +111,25 @@ if err := disk.Copy("notes/hello.txt", "notes/hello-copy.txt"); err != nil {
 if err := disk.Move("notes/hello-copy.txt", "archive/hello.txt"); err != nil {
 	log.Fatal(err)
 }
+archived, err := disk.Get("archive/hello.txt")
+if err != nil {
+	log.Fatal(err)
+}
+fmt.Println("Archived copy:", string(archived))
+// Output: Archived copy: hello from storage
+
 if err := disk.Delete("archive/hello.txt"); err != nil {
 	log.Fatal(err)
 }
+```
+
+Run `go run ./storage-quickstart` again and look for `Archived copy: hello from storage`. Then check that the original still has the expected bytes and both copy paths are gone.
+
+```sh
+printf '%s' 'hello from storage' | cmp - data/notes/hello.txt &&
+	test ! -e data/notes/hello-copy.txt &&
+	test ! -e data/archive/hello.txt &&
+	printf '%s\n' 'Original kept. Copy paths removed.'
 ```
 
 ## Driver Matrix
