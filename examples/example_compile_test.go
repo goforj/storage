@@ -64,6 +64,7 @@ func TestExampleOutput(t *testing.T) {
 		want string
 	}{
 		{"new", "On the default disk: false\n"},
+		{"local_stream", "hello from storage\n"},
 		{"pagedstorage_listpage", "docs/a.txt\ndocs/b.txt\n"},
 		{"storage_move", "hello\n"},
 		{"storage_put", "docs/readme.txt 5\n"},

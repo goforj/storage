@@ -55,7 +55,34 @@ func TestStorageContract_AllDrivers(t *testing.T) {
 			t.Cleanup(cleanup)
 			storagetest.RunStorageContractTests(t, store)
 			verifyWalk(t, store)
+			switch fx.name {
+			case "local", "s3", "gcs", "azureblob":
+				verifyStreamReads(t, store, fx.name == "local")
+			}
 		})
+	}
+}
+
+// verifyStreamReads exercises the logical namespace through both buffered and streaming APIs.
+func verifyStreamReads(t *testing.T, disk storage.Storage, canWriteStream bool) {
+	t.Helper()
+	ctx := t.Context()
+	const path = "stream/report.txt"
+	const contents = "streamed"
+	var err error
+	if canWriteStream {
+		err = storage.WriteStream(ctx, disk, path, strings.NewReader(contents))
+	} else {
+		err = disk.Put(ctx, path, []byte(contents))
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := storage.GetWithLimit(ctx, disk, path, int64(len(contents))); err != nil || string(got) != contents {
+		t.Fatalf("GetWithLimit = %q, %v", got, err)
+	}
+	if got, err := storage.GetWithLimit(ctx, disk, path, 1); got != nil || !errors.Is(err, storage.ErrTooLarge) {
+		t.Fatalf("GetWithLimit overflow = %q, %v", got, err)
 	}
 }
 

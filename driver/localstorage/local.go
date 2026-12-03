@@ -122,21 +122,9 @@ func newFromDiskConfig(ctx context.Context, cfg storagecore.ResolvedConfig) (sto
 // Get reads through os.Root so symlink swaps cannot escape the configured root.
 func (d *driver) Get(ctx context.Context, p string) ([]byte, error) {
 	ctx = normalizeContext(ctx)
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-	name, err := d.logicalName(p)
+	file, err := d.openRead(ctx, p)
 	if err != nil {
 		return nil, err
-	}
-	root, err := d.openRoot()
-	if err != nil {
-		return nil, err
-	}
-	defer root.Close()
-	file, err := root.Open(name)
-	if err != nil {
-		return nil, wrapLocalError(err)
 	}
 	var data bytes.Buffer
 	readErr := copyContext(ctx, &data, file)
@@ -153,8 +141,78 @@ func (d *driver) Get(ctx context.Context, p string) ([]byte, error) {
 	return data.Bytes(), nil
 }
 
+// ReadStream opens a file beneath the configured root and checks cancellation between reads.
+func (d *driver) ReadStream(ctx context.Context, p string) (io.ReadCloser, error) {
+	ctx = normalizeContext(ctx)
+	file, err := d.openRead(ctx, p)
+	if err != nil {
+		return nil, err
+	}
+	return &fileStream{ctx: ctx, file: file}, nil
+}
+
+// fileStream retains the request context for reads after the file has been opened.
+type fileStream struct {
+	ctx  context.Context
+	file *os.File
+}
+
+// Read checks whether the caller canceled before reading the next chunk.
+func (f *fileStream) Read(p []byte) (int, error) {
+	if err := f.ctx.Err(); err != nil {
+		return 0, err
+	}
+	n, err := f.file.Read(p)
+	return n, wrapLocalError(err)
+}
+
+// Close releases the open file, including after a partial read.
+func (f *fileStream) Close() error {
+	return wrapLocalError(f.file.Close())
+}
+
+// openRead shares rooted path resolution between buffered and streaming reads.
+func (d *driver) openRead(ctx context.Context, p string) (*os.File, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	name, err := d.logicalName(p)
+	if err != nil {
+		return nil, err
+	}
+	root, err := d.openRoot()
+	if err != nil {
+		return nil, err
+	}
+	defer root.Close()
+	file, err := root.Open(name)
+	if err != nil {
+		return nil, wrapLocalError(err)
+	}
+	return file, nil
+}
+
 // Put atomically replaces a file after syncing its complete contents.
 func (d *driver) Put(ctx context.Context, p string, contents []byte) error {
+	ctx = normalizeContext(ctx)
+	return d.writeFile(ctx, p, func(file *os.File) error {
+		return writeBytesContext(ctx, file, contents)
+	})
+}
+
+// WriteStream stages each chunk and replaces the destination after the transfer succeeds.
+func (d *driver) WriteStream(ctx context.Context, p string, src io.Reader) error {
+	ctx = normalizeContext(ctx)
+	if src == nil {
+		return fmt.Errorf("%w: a stream reader is required", storagecore.ErrForbidden)
+	}
+	return d.writeFile(ctx, p, func(file *os.File) error {
+		return copyContext(ctx, file, src)
+	})
+}
+
+// writeFile applies the same rooted, atomic replacement to buffered and streaming writes.
+func (d *driver) writeFile(ctx context.Context, p string, write func(*os.File) error) error {
 	ctx = normalizeContext(ctx)
 	if err := ctx.Err(); err != nil {
 		return err
@@ -172,9 +230,7 @@ func (d *driver) Put(ctx context.Context, p string, contents []byte) error {
 		return wrapLocalError(fmt.Errorf("storage: mkdir %q: %w", path.Dir(name), err))
 	}
 	mode := existingMode(root, name, 0o644)
-	return atomicWrite(ctx, root, name, mode, d.bufferedWrites, func(file *os.File) error {
-		return writeBytesContext(ctx, file, contents)
-	})
+	return atomicWrite(ctx, root, name, mode, d.bufferedWrites, write)
 }
 
 // MakeDir creates only paths that remain beneath the configured root.

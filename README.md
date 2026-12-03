@@ -103,6 +103,8 @@ if err := disk.Delete(ctx, "archive/hello.txt"); err != nil {
 }
 ```
 
+Run the same [backup job](examples/backup/README.md) on a local disk or on RustFS through the S3 driver.
+
 ## Install
 
 Add the Storage module and the driver you use. For S3, run the following command in your Go module.
@@ -231,7 +233,7 @@ See the [package documentation](https://pkg.go.dev/github.com/goforj/storage) fo
 | **Directories** | [CountFiles](#countfiles) · [PagedStorage.ListPage](#pagedstorage-listpage) · [PaginateEntries](#paginateentries) · [List](#storage-list) · [Walk](#storage-walk) |
 | **Construction** | [Build](#build) |
 | **Manager** | [New](#new) |
-| **Streaming** | [Objects](#objects) |
+| **Streaming** | [GetWithLimit](#getwithlimit) · [Objects](#objects) |
 | **Paths** | [JoinPrefix](#joinprefix) · [NormalizePath](#normalizepath) |
 | **Driver Constructors** | [azureblob](#azureblobstorage-new) · [dropbox](#dropboxstorage-new) · [ftp](#ftpstorage-new) · [gcs](#gcsstorage-new) · [googledrive](#googledrivestorage-new) · [local](#localstorage-new) · [memory](#memorystorage-new) · [onedrive](#onedrivestorage-new) · [rclone](#rclonestorage-new) · [redis](#redisstorage-new) · [s3](#s3storage-new) · [s3storage.PrepareBucket](#s3storage-preparebucket) · [sftp](#sftpstorage-new) · [smb](#smbstorage-new) · [webdav](#webdavstorage-new) |
 | **Rclone Config** | [RenderLocal](#rclonestorage-renderlocal) · [RenderS3](#rclonestorage-renders3) |
@@ -392,8 +394,7 @@ fmt.Println(total)
 
 ListPage returns one page of immediate children under path.
 
-Most drivers fetch the full current listing on each call. On S3, use
-WalkObjects to process one provider page at a time.
+The limit bounds the returned entries. Most drivers fetch the full current listing on each call. Use WalkObjects on S3 and Azure Blob to process one provider page at a time.
 
 ```go
 disk, err := storage.Build(context.Background(), memorystorage.Config{})
@@ -549,6 +550,14 @@ if err := manager.Close(); err != nil {
 
 ## Streaming
 
+### <a id="getwithlimit"></a>GetWithLimit
+
+GetWithLimit reads a file into memory with a caller-supplied byte limit. It returns `ErrTooLarge` and no data if the file exceeds the limit. A zero limit accepts only an empty file. Drivers without streaming reads return `ErrUnsupported`.
+
+Local, S3, GCS, and Azure Blob support bounded reads and `storage.ReadStream`. Call `storage.WriteStream` to stream writes to a local disk. Local writes replace the destination atomically after the stream completes.
+
+See the [local streaming example](examples/local_stream/main.go) for a write and read.
+
 ### <a id="objects"></a>Objects
 
 Objects returns a driver's streaming object capability. Each streaming call
@@ -558,6 +567,8 @@ Download with OpenObject and close the returned reader. Upload with
 PutObject and pass the reader's exact byte count. WalkObjects
 visits objects one provider page at a time. For a direct driver handle, call
 storagecore.Objects.
+
+Use the [backup example](examples/backup/README.md) to start RustFS before running this upload.
 
 ```go
 // Run the RustFS backup demo first to create the bucket.

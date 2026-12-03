@@ -207,6 +207,28 @@ func loadAWSConfig(ctx context.Context, cfg storagecore.ResolvedConfig) (aws.Con
 // Get reads an object while observing cancellation and always closes the response body.
 func (d *driver) Get(ctx context.Context, p string) ([]byte, error) {
 	ctx = normalizeContext(ctx)
+	body, err := d.ReadStream(ctx, p)
+	if err != nil {
+		return nil, err
+	}
+	var data bytes.Buffer
+	_, err = copyContext(ctx, &data, body)
+	closeErr := body.Close()
+	if err != nil {
+		return nil, joinCleanup(wrapError(err), wrapError(closeErr))
+	}
+	if closeErr != nil {
+		return nil, wrapError(closeErr)
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	return data.Bytes(), nil
+}
+
+// ReadStream opens an object using the same logical path as Get.
+func (d *driver) ReadStream(ctx context.Context, p string) (io.ReadCloser, error) {
+	ctx = normalizeContext(ctx)
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -228,19 +250,7 @@ func (d *driver) Get(ctx context.Context, p string) ([]byte, error) {
 	if err != nil {
 		return nil, wrapError(err)
 	}
-	var data bytes.Buffer
-	_, err = copyContext(ctx, &data, out.Body)
-	closeErr := out.Body.Close()
-	if err != nil {
-		return nil, joinCleanup(wrapError(err), wrapError(closeErr))
-	}
-	if closeErr != nil {
-		return nil, wrapError(closeErr)
-	}
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-	return data.Bytes(), nil
+	return out.Body, nil
 }
 
 // Put replaces an object at a non-root logical path.
