@@ -70,7 +70,6 @@ func main() {
 	fmt.Println(string(body))
 	// Output: hello from storage
 
-	// List the immediate children of notes.
 	entries, err := disk.List("notes")
 	if err != nil {
 		log.Fatal(err)
