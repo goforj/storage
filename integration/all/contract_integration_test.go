@@ -75,17 +75,17 @@ func TestOperationCancellation_AllDrivers(t *testing.T) {
 			canceled, cancel := context.WithCancel(context.Background())
 			cancel()
 
-			if _, err := store.Get(canceled, "ctx/file.txt"); err == nil {
-				t.Fatal("expected context cancellation from Get")
+			if _, err := store.Get(canceled, "ctx/file.txt"); !errors.Is(err, context.Canceled) {
+				t.Fatalf("Get error = %v, want context.Canceled", err)
 			}
-			if err := store.Put(canceled, "ctx/file.txt", []byte("x")); err == nil {
-				t.Fatal("expected context cancellation from Put")
+			if err := store.Put(canceled, "ctx/file.txt", []byte("x")); !errors.Is(err, context.Canceled) {
+				t.Fatalf("Put error = %v, want context.Canceled", err)
 			}
-			if _, err := store.Exists(canceled, "ctx/file.txt"); err == nil {
-				t.Fatal("expected context cancellation from Exists")
+			if _, err := store.Exists(canceled, "ctx/file.txt"); !errors.Is(err, context.Canceled) {
+				t.Fatalf("Exists error = %v, want context.Canceled", err)
 			}
-			if _, err := store.List(canceled, "ctx"); err == nil {
-				t.Fatal("expected context cancellation from List")
+			if _, err := store.List(canceled, "ctx"); !errors.Is(err, context.Canceled) {
+				t.Fatalf("List error = %v, want context.Canceled", err)
 			}
 		})
 	}

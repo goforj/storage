@@ -237,6 +237,7 @@ func TestManagerNewPassesContext(t *testing.T) {
 
 	var closed []string
 	var opened []string
+	closeErr := errors.New("close failed")
 	name := uniqueTestDriverName("manager-context")
 	RegisterDriver(name, func(got context.Context, cfg ResolvedConfig) (Storage, error) {
 		if got != ctx {
@@ -245,7 +246,7 @@ func TestManagerNewPassesContext(t *testing.T) {
 		opened = append(opened, cfg.Remote)
 		if cfg.Remote == "second" {
 			cancel()
-			return nil, got.Err()
+			return &closeTrackingFS{name: cfg.Remote, calls: &closed, err: closeErr}, nil
 		}
 		return &closeTrackingFS{name: cfg.Remote, calls: &closed}, nil
 	})
@@ -257,13 +258,13 @@ func TestManagerNewPassesContext(t *testing.T) {
 			"b": stubDriverConfig{name: name, cfg: ResolvedConfig{Remote: "second"}},
 		},
 	}
-	if _, err := New(ctx, cfg); !errors.Is(err, context.Canceled) {
-		t.Fatalf("New error = %v, want context.Canceled", err)
+	if _, err := New(ctx, cfg); !errors.Is(err, context.Canceled) || !errors.Is(err, closeErr) {
+		t.Fatalf("New error = %v, want cancellation and close error", err)
 	}
 	if _, err := New(ctx, cfg); !errors.Is(err, context.Canceled) {
 		t.Fatalf("New with canceled context = %v", err)
 	}
-	if !slices.Equal(opened, []string{"first", "second"}) || !slices.Equal(closed, []string{"first"}) {
+	if !slices.Equal(opened, []string{"first", "second"}) || !slices.Equal(closed, []string{"second", "first"}) {
 		t.Fatalf("opened %v, closed %v", opened, closed)
 	}
 }

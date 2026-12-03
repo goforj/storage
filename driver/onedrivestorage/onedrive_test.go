@@ -137,7 +137,7 @@ func TestGraphSetup(t *testing.T) {
 		}
 	}
 	cfg := Config{TokenSource: testToken}
-	if _, err := New(context.Background(), cfg); err != nil {
+	if _, err := New(nil, cfg); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())

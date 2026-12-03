@@ -299,6 +299,8 @@ Use [`rclonestorage.New`](#rclonestorage-new) to open an Rclone remote. All
 Rclone disks in a process share one config. Define your remotes together and
 select each by name. Rclone 1.76 blocks HTTPS-to-HTTP redirects by default.
 
+See the [runnable inline-config example](examples/rclone_local/main.go) for a local write and read.
+
 ### Testing with fakes
 
 Use `storagetest.Fake(t)` for a fresh in-memory disk or
@@ -349,7 +351,6 @@ check on every object.
 ## Migration notes
 
 Pass a context as the first argument to disk operations and constructors. Replace `BuildContext(ctx, cfg)` with `Build(ctx, cfg)` and `disk.WithContext(ctx).Get(path)` with `disk.Get(ctx, path)`. Pass context to pagination and file counting. Streaming methods are now `OpenObject`, `PutObject`, and `WalkObjects`, with the same context argument. Custom drivers and test doubles must update their method signatures.
-
 
 - Use keyed literals for `ftpstorage.Config`, `localstorage.Config`, and
   `storagecore.ResolvedConfig` so added fields do not affect construction.
@@ -597,14 +598,24 @@ CountFiles uses Walk under the hood, so it works across drivers that support
 recursive traversal.
 
 ```go
-disk, _ := storage.Build(context.Background(), localstorage.Config{
-	Root: "/tmp/storage-count-files",
-})
-_ = disk.MakeDir(context.Background(), "docs/archive")
-_ = disk.Put(context.Background(), "docs/readme.txt", []byte("hello"))
-_ = disk.Put(context.Background(), "docs/archive/guide.txt", []byte("guide"))
+ctx := context.Background()
+disk, err := storage.Build(ctx, memorystorage.Config{})
+if err != nil {
+	log.Fatal(err)
+}
+defer disk.Close()
 
-total, _ := storage.CountFiles(context.Background(), disk, "docs")
+if err := disk.Put(ctx, "docs/readme.txt", []byte("hello")); err != nil {
+	log.Fatal(err)
+}
+if err := disk.Put(ctx, "docs/archive/guide.txt", []byte("guide")); err != nil {
+	log.Fatal(err)
+}
+
+total, err := storage.CountFiles(ctx, disk, "docs")
+if err != nil {
+	log.Fatal(err)
+}
 fmt.Println(total)
 // Output: 2
 ```

@@ -122,6 +122,15 @@ func TestMutationSafety(t *testing.T) {
 
 // TestWebDAVSetup rejects unsafe endpoints and credentials without a username.
 func TestWebDAVSetup(t *testing.T) {
+	disk, err := New(nil, Config{Endpoint: "https://files.example"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := disk.Close(); err != nil {
+			t.Errorf("Close: %v", err)
+		}
+	})
 	for _, cfg := range []Config{
 		{Endpoint: "https://files.example", Password: "fixture"},
 		{Endpoint: "http://files.example"},

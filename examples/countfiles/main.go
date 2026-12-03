@@ -7,7 +7,8 @@ import (
 	"context"
 	"fmt"
 	"github.com/goforj/storage"
-	"github.com/goforj/storage/driver/localstorage"
+	"github.com/goforj/storage/driver/memorystorage"
+	"log"
 )
 
 // main keeps this generated storage example executable so documentation drift fails during compilation.
@@ -17,15 +18,25 @@ func main() {
 	// CountFiles uses Walk under the hood, so it works across drivers that support
 	// recursive traversal.
 
-	// Example: count files on a disk
-	disk, _ := storage.Build(context.Background(), localstorage.Config{
-		Root: "/tmp/storage-count-files",
-	})
-	_ = disk.MakeDir(context.Background(), "docs/archive")
-	_ = disk.Put(context.Background(), "docs/readme.txt", []byte("hello"))
-	_ = disk.Put(context.Background(), "docs/archive/guide.txt", []byte("guide"))
+	// Example: count files in nested folders
+	ctx := context.Background()
+	disk, err := storage.Build(ctx, memorystorage.Config{})
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer disk.Close()
 
-	total, _ := storage.CountFiles(context.Background(), disk, "docs")
+	if err := disk.Put(ctx, "docs/readme.txt", []byte("hello")); err != nil {
+		log.Fatal(err)
+	}
+	if err := disk.Put(ctx, "docs/archive/guide.txt", []byte("guide")); err != nil {
+		log.Fatal(err)
+	}
+
+	total, err := storage.CountFiles(ctx, disk, "docs")
+	if err != nil {
+		log.Fatal(err)
+	}
 	fmt.Println(total)
 	// Output: 2
 }

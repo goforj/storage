@@ -10,7 +10,6 @@ import (
 	"github.com/goforj/storage"
 )
 
-// contextBinder captures context binding without requiring older storage releases to expose it on Storage.
 // RunStorageContractTests executes the shared contract against any Storage implementation.
 func RunStorageContractTests(t *testing.T, fsys storage.Storage) {
 	t.Helper()
@@ -291,47 +290,55 @@ func RunStorageContractTests(t *testing.T, fsys storage.Storage) {
 	t.Run("context-handling", func(t *testing.T) {
 		canceled, cancel := context.WithCancel(context.Background())
 		cancel()
-		if _, err := fsys.Get(canceled, "ctx/file.txt"); err == nil {
-			t.Fatalf("expected context cancellation from Get")
+		if _, err := fsys.Get(canceled, "ctx/file.txt"); !errors.Is(err, context.Canceled) {
+			t.Fatalf("Get error = %v, want context.Canceled", err)
 		}
-		if err := fsys.Put(canceled, "ctx/file.txt", []byte("x")); err == nil {
-			t.Fatalf("expected context cancellation")
+		if err := fsys.Put(canceled, "ctx/file.txt", []byte("x")); !errors.Is(err, context.Canceled) {
+			t.Fatalf("Put error = %v, want context.Canceled", err)
 		}
-		if err := fsys.MakeDir(canceled, "ctx/dir"); err == nil {
-			t.Fatalf("expected context cancellation from MakeDir")
+		if err := fsys.MakeDir(canceled, "ctx/dir"); !errors.Is(err, context.Canceled) {
+			t.Fatalf("MakeDir error = %v, want context.Canceled", err)
 		}
-		if err := fsys.Delete(canceled, "ctx/file.txt"); err == nil {
-			t.Fatalf("expected context cancellation from Delete")
+		if err := fsys.Delete(canceled, "ctx/file.txt"); !errors.Is(err, context.Canceled) {
+			t.Fatalf("Delete error = %v, want context.Canceled", err)
 		}
-		if _, err := fsys.Stat(canceled, "ctx/file.txt"); err == nil {
-			t.Fatalf("expected context cancellation from Stat")
+		if _, err := fsys.Stat(canceled, "ctx/file.txt"); !errors.Is(err, context.Canceled) {
+			t.Fatalf("Stat error = %v, want context.Canceled", err)
 		}
-		if _, err := fsys.Exists(canceled, "ctx/file.txt"); err == nil {
-			t.Fatalf("expected context cancellation from Exists")
+		if _, err := fsys.Exists(canceled, "ctx/file.txt"); !errors.Is(err, context.Canceled) {
+			t.Fatalf("Exists error = %v, want context.Canceled", err)
 		}
-		if _, err := fsys.List(canceled, "ctx"); err == nil {
-			t.Fatalf("expected context cancellation from List")
+		if _, err := fsys.List(canceled, "ctx"); !errors.Is(err, context.Canceled) {
+			t.Fatalf("List error = %v, want context.Canceled", err)
 		}
 		if paged, ok := fsys.(storage.PagedStorage); ok {
-			if _, err := paged.ListPage(canceled, "ctx", 0, 2); err == nil {
-				t.Fatalf("expected context cancellation from ListPage")
+			if _, err := paged.ListPage(canceled, "ctx", 0, 2); !errors.Is(err, context.Canceled) {
+				t.Fatalf("ListPage error = %v, want context.Canceled", err)
 			}
 		}
-		if err := fsys.Walk(canceled, "ctx", func(storage.Entry) error { return nil }); err == nil {
-			t.Fatalf("expected context cancellation from Walk")
+		if err := fsys.Walk(canceled, "ctx", func(storage.Entry) error { return nil }); !errors.Is(err, context.Canceled) {
+			t.Fatalf("Walk error = %v, want context.Canceled", err)
 		}
-		if _, err := storage.CountFiles(canceled, fsys, "ctx"); err == nil {
-			t.Fatalf("expected context cancellation from CountFiles")
+		if _, err := storage.CountFiles(canceled, fsys, "ctx"); !errors.Is(err, context.Canceled) {
+			t.Fatalf("CountFiles error = %v, want context.Canceled", err)
 		}
-		if err := fsys.Copy(canceled, "ctx/file.txt", "ctx/file-copy.txt"); err == nil {
-			t.Fatalf("expected context cancellation from Copy")
+		if err := fsys.Copy(canceled, "ctx/file.txt", "ctx/file-copy.txt"); !errors.Is(err, context.Canceled) {
+			t.Fatalf("Copy error = %v, want context.Canceled", err)
 		}
-		if err := fsys.Move(canceled, "ctx/file.txt", "ctx/file-move.txt"); err == nil {
-			t.Fatalf("expected context cancellation from Move")
+		if err := fsys.Move(canceled, "ctx/file.txt", "ctx/file-move.txt"); !errors.Is(err, context.Canceled) {
+			t.Fatalf("Move error = %v, want context.Canceled", err)
 		}
-		if _, err := fsys.URL(canceled, "ctx/file.txt"); err == nil {
-			t.Fatalf("expected context cancellation from URL")
+		if _, err := fsys.URL(canceled, "ctx/file.txt"); !errors.Is(err, context.Canceled) {
+			t.Fatalf("URL error = %v, want context.Canceled", err)
 		}
+
+		live := t.Context()
+		const path = "ctx/live.txt"
+		requireNoError(t, fsys.Put(live, path, []byte("live")), "Put after cancellation")
+		got, err := fsys.Get(live, path)
+		requireNoError(t, err, "Get after cancellation")
+		requireEqual(t, "live", string(got), "disk remains usable after cancellation")
+		requireNoError(t, fsys.Delete(live, path), "Delete after cancellation")
 	})
 
 	t.Run("modtime", func(t *testing.T) {

@@ -42,8 +42,8 @@ func TestBuild(t *testing.T) {
 	}
 }
 
-// TestBuildContext keeps the caller's setup context at the driver boundary.
-func TestBuildContext(t *testing.T) {
+// TestBuildPassesContext keeps the caller's setup context at the driver boundary.
+func TestBuildPassesContext(t *testing.T) {
 	t.Run("forwards the setup context", func(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
@@ -71,6 +71,32 @@ func TestBuildContext(t *testing.T) {
 
 	_, err := Build(ctx, fakeDriverConfig{name: driverName})
 	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("Build error = %v, want context.Canceled", err)
+	}
+}
+
+type cancelingDriverConfig struct {
+	fakeDriverConfig
+	cancel context.CancelFunc
+}
+
+// ResolvedConfig cancels setup before the factory would open the disk.
+func (c cancelingDriverConfig) ResolvedConfig() ResolvedConfig {
+	c.cancel()
+	return c.fakeDriverConfig.ResolvedConfig()
+}
+
+// TestBuildSkipsFactoryAfterConfigurationCancels verifies setup never calls a factory with a canceled context.
+func TestBuildSkipsFactoryAfterConfigurationCancels(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	name := uniqueTestDriverName("canceled-config")
+	RegisterDriver(name, func(context.Context, ResolvedConfig) (Storage, error) {
+		t.Fatal("factory called after cancellation")
+		return nil, nil
+	})
+	cfg := cancelingDriverConfig{fakeDriverConfig: fakeDriverConfig{name: name}, cancel: cancel}
+	if _, err := Build(ctx, cfg); !errors.Is(err, context.Canceled) {
 		t.Fatalf("Build error = %v, want context.Canceled", err)
 	}
 }
