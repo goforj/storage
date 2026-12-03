@@ -155,18 +155,16 @@ import (
 // TestDailyReport checks that the fake disk returns the report as written.
 func TestDailyReport(t *testing.T) {
 	disk := storagetest.Fake(t)
-	const path = "reports/daily.csv"
-	const want = "date,total\n2026-01-01,42\n"
-	if err := disk.Put(path, []byte(want)); err != nil {
+	if err := disk.Put("reports/daily.csv", []byte("total\n42\n")); err != nil {
 		t.Fatal(err)
 	}
 
-	got, err := disk.Get(path)
+	got, err := disk.Get("reports/daily.csv")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(got) != want {
-		t.Fatalf("report = %q, want %q", got, want)
+	if string(got) != "total\n42\n" {
+		t.Fatalf("unexpected report contents: %q", got)
 	}
 }
 ```
