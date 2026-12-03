@@ -327,6 +327,11 @@ func (d *driver) Delete(ctx context.Context, p string) error {
 
 // DeleteMoveDirectory removes only an empty directory marker, even if a file appears at its logical path.
 func (d *driver) DeleteMoveDirectory(ctx context.Context, p string) error {
+	return d.deleteDirectoryMarker(ctx, p, false)
+}
+
+// deleteDirectoryMarker verifies that a marker is empty before deleting its exact key.
+func (d *driver) deleteDirectoryMarker(ctx context.Context, p string, requireRevision bool) error {
 	ctx = normalizeContext(ctx)
 	if err := ctx.Err(); err != nil {
 		return err
@@ -346,15 +351,28 @@ func (d *driver) DeleteMoveDirectory(ctx context.Context, p string) error {
 	if err != nil {
 		return wrapError(err)
 	}
+	input := &s3.DeleteObjectInput{Bucket: aws.String(d.bucket), Key: aws.String(key + "/")}
 	for _, object := range out.Contents {
 		if aws.ToString(object.Key) != key+"/" {
 			return fmt.Errorf("%w: directory not empty", storagecore.ErrForbidden)
+		}
+		if aws.ToInt64(object.Size) != 0 {
+			return fmt.Errorf("%w: S3 directory key contains object data", storagecore.ErrUnsupported)
+		}
+		if requireRevision {
+			if object.Size == nil || aws.ToString(object.ETag) == "" {
+				return fmt.Errorf("%w: S3 did not return the directory marker size and ETag", storagecore.ErrUnsupported)
+			}
+			input.IfMatch = object.ETag
 		}
 	}
 	if len(out.CommonPrefixes) > 0 || aws.ToBool(out.IsTruncated) {
 		return fmt.Errorf("%w: directory not empty", storagecore.ErrForbidden)
 	}
-	_, err = d.client.DeleteObject(ctx, &s3.DeleteObjectInput{Bucket: aws.String(d.bucket), Key: aws.String(key + "/")})
+	if requireRevision && input.IfMatch == nil {
+		return nil
+	}
+	_, err = d.client.DeleteObject(ctx, input)
 	return wrapError(err)
 }
 
@@ -596,6 +614,9 @@ func (d *driver) walkDirectory(ctx context.Context, requestedPath, prefix string
 				return err
 			}
 			if strings.HasSuffix(key, "/") {
+				if separateKinds && (obj.Size == nil || aws.ToInt64(obj.Size) != 0) {
+					return fmt.Errorf("%w: S3 directory key %q is not an empty marker", storagecore.ErrUnsupported, key)
+				}
 				dir := strings.TrimSuffix(d.stripPrefix(key), "/")
 				if dir != "" && dir != requestedPath && (requestedPath == "" || strings.HasPrefix(dir, requestedPath+"/")) {
 					addDirectoryEntry(directoryEntries, dir)

@@ -171,7 +171,7 @@ S3 can store a file named `reports` alongside the folder `reports/`. When an app
 err := storage.MoveEntry(ctx, disk, entry, "archive/reports")
 ```
 
-Move a directory to an unused destination and keep exclusive access to that destination until the move completes. `DeleteEntry` deletes files and empty directory markers. A directory with children returns `storage.ErrForbidden`.
+Move a directory to an unused destination and keep exclusive access to that destination until the move completes. `DeleteEntry` deletes files and empty directory markers. A directory with children returns `storage.ErrForbidden`. An object with data at a trailing-slash key returns `storage.ErrUnsupported` during a directory move or deletion.
 
 ## Sign requests for clients
 

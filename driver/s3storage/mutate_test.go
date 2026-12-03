@@ -65,7 +65,11 @@ func TestMoveDirectoryEntryRollback(t *testing.T) {
 		headByKey: map[string]*s3.HeadObjectOutput{
 			"scope/src/pair": {ETag: aws.String("revision")},
 		},
-		listSeq: []*s3.ListObjectsV2Output{source, {}, source},
+		listSeq: []*s3.ListObjectsV2Output{
+			source, {}, source,
+			{Contents: []types.Object{{Key: aws.String("scope/dst/pair/"), Size: aws.Int64(0), ETag: aws.String("pair-revision")}}},
+			{Contents: []types.Object{{Key: aws.String("scope/dst/"), Size: aws.Int64(0), ETag: aws.String("root-revision")}}},
+		},
 	}
 	disk := &driver{client: client, bucket: "bucket", prefix: "scope"}
 	err := disk.MoveEntry(t.Context(), storagecore.Entry{Path: "src", IsDir: true}, "dst")
@@ -79,6 +83,9 @@ func TestMoveDirectoryEntryRollback(t *testing.T) {
 	want := []string{"scope/dst/pair", "scope/dst/pair/", "scope/dst/"}
 	if !slices.Equal(keys, want) {
 		t.Fatalf("rollback keys = %q, want %q", keys, want)
+	}
+	if aws.ToString(client.deleteInputs[1].IfMatch) != "pair-revision" || aws.ToString(client.deleteInputs[2].IfMatch) != "root-revision" {
+		t.Fatal("rollback did not use the observed marker ETags")
 	}
 }
 
@@ -98,6 +105,7 @@ func TestExplicitDirectoryProbeFailures(t *testing.T) {
 	}{
 		{&s3.ListObjectsV2Output{Contents: []types.Object{{Key: aws.String("scope/outside/report")}}}, "outside"},
 		{&s3.ListObjectsV2Output{IsTruncated: aws.Bool(true)}, "did not advance"},
+		{&s3.ListObjectsV2Output{Contents: []types.Object{{Key: aws.String("scope/src/data/"), Size: aws.Int64(7)}}}, "not an empty marker"},
 	} {
 		provider := &fakeS3{listSeq: []*s3.ListObjectsV2Output{
 			{Contents: []types.Object{{Key: aws.String("scope/src/")}}}, {}, tc.page,
@@ -107,5 +115,36 @@ func TestExplicitDirectoryProbeFailures(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), tc.want) || len(provider.putInputs) != 0 || len(provider.deleteInputs) != 0 {
 			t.Fatalf("move returned %v, with %d writes and %d deletes", err, len(provider.putInputs), len(provider.deleteInputs))
 		}
+	}
+}
+
+// TestDeleteDirectoryEntryProtectsMarkerData checks that only a verified empty marker can be deleted.
+func TestDeleteDirectoryEntryProtectsMarkerData(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		items    []types.Object
+		want     error
+		revision string
+	}{
+		{name: "missing"},
+		{name: "object with data", items: []types.Object{{Key: aws.String("reports/"), Size: aws.Int64(7), ETag: aws.String("data")}}, want: storagecore.ErrUnsupported},
+		{name: "missing size", items: []types.Object{{Key: aws.String("reports/"), ETag: aws.String("unknown")}}, want: storagecore.ErrUnsupported},
+		{name: "missing revision", items: []types.Object{{Key: aws.String("reports/"), Size: aws.Int64(0)}}, want: storagecore.ErrUnsupported},
+		{name: "empty marker", items: []types.Object{{Key: aws.String("reports/"), Size: aws.Int64(0), ETag: aws.String("empty")}}, revision: "empty"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := &fakeS3{listOut: &s3.ListObjectsV2Output{Contents: tc.items}}
+			d := &driver{client: f, bucket: "bucket"}
+			if err := d.DeleteEntry(t.Context(), storagecore.Entry{Path: "reports", IsDir: true}); !errors.Is(err, tc.want) {
+				t.Fatalf("delete: %v, want %v", err, tc.want)
+			}
+			if tc.revision == "" {
+				if len(f.deleteInputs) != 0 {
+					t.Fatal("delete request sent without a verified marker")
+				}
+			} else if len(f.deleteInputs) != 1 || aws.ToString(f.deleteInputs[0].IfMatch) != tc.revision {
+				t.Fatal("expected one conditional marker deletion")
+			}
+		})
 	}
 }

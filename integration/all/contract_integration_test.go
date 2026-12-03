@@ -30,6 +30,7 @@ import (
 	"github.com/goforj/storage/driver/redisstorage"
 	"github.com/goforj/storage/driver/s3storage"
 	"github.com/goforj/storage/driver/sftpstorage"
+	"github.com/goforj/storage/storagecore"
 	"github.com/goforj/storage/storagetest"
 	"github.com/goftp/server"
 	"github.com/testcontainers/testcontainers-go"
@@ -199,6 +200,35 @@ func verifyS3EntryMutations(t *testing.T, disk storage.Storage) {
 	storagetest.AssertContents(t, disk, "typed/nested/leaf/child", []byte("nested folder"))
 	storagetest.AssertMissing(t, disk, "typed/collision/leaf")
 	storagetest.AssertMissing(t, disk, "typed/collision/leaf/child")
+
+	objects, err := storage.Objects(disk)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const payload = "object data"
+	const rawKey = "typed/payload/"
+	_, err = objects.PutObject(ctx, rawKey, strings.NewReader(payload), storagecore.PutObjectOptions{Size: int64(len(payload))})
+	if err != nil {
+		t.Fatal(err)
+	}
+	entry := storage.Entry{Path: "typed/payload", IsDir: true}
+	if err := storage.DeleteEntry(ctx, disk, entry); !errors.Is(err, storage.ErrUnsupported) {
+		t.Fatalf("deleting a trailing-slash object as a directory returned %v", err)
+	}
+	if err := storage.MoveEntry(ctx, disk, entry, "typed/payload-moved"); !errors.Is(err, storage.ErrUnsupported) {
+		t.Fatalf("moving a trailing-slash object as a directory returned %v", err)
+	}
+	original, err := objects.OpenObject(ctx, rawKey, storagecore.OpenObjectOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, readErr := io.ReadAll(original)
+	if err := errors.Join(readErr, original.Close()); err != nil || string(data) != payload {
+		t.Fatalf("original trailing-slash object = %q, %v", data, err)
+	}
+	if _, err := disk.Stat(ctx, "typed/payload-moved"); !errors.Is(err, storage.ErrNotFound) {
+		t.Fatalf("unexpected move destination: %v", err)
+	}
 }
 
 // verifyS3Transfers exercises a multipart copy and signed GET and PUT against RustFS.
