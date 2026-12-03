@@ -42,21 +42,6 @@ type dropboxClient interface {
 
 // Config defines a Dropbox-backed storage disk.
 // @group Driver Config
-//
-// Example: define dropbox storage config
-//
-//	cfg := dropboxstorage.Config{
-//		Token: "token",
-//	}
-//	_ = cfg
-//
-// Example: define dropbox storage config with all fields
-//
-//	cfg := dropboxstorage.Config{
-//		Token:  "token",
-//		Prefix: "uploads", // default: ""
-//	}
-//	_ = cfg
 type Config struct {
 	Token  string
 	Prefix string
@@ -74,15 +59,18 @@ func (c Config) ResolvedConfig() storagecore.ResolvedConfig {
 	}
 }
 
-// New constructs Dropbox-backed storage using the official SDK.
+// New prepares a Dropbox disk using an access token.
 // @group Driver Constructors
 //
 // Example: dropbox storage
 //
-//	fs, _ := dropboxstorage.New(dropboxstorage.Config{
-//		Token: "token",
+//	disk, err := dropboxstorage.New(dropboxstorage.Config{
+//		Token: os.Getenv("DROPBOX_ACCESS_TOKEN"),
 //	})
-//	_ = fs
+//	if err != nil {
+//		log.Fatal(err)
+//	}
+//	_ = disk
 func New(cfg Config) (storagecore.Storage, error) {
 	return newFromDiskConfig(context.Background(), cfg.ResolvedConfig())
 }

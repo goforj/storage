@@ -5,26 +5,27 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"github.com/goforj/storage"
-	"github.com/goforj/storage/driver/localstorage"
-	"time"
+	"github.com/goforj/storage/driver/memorystorage"
+	"log"
 )
 
 // main keeps this generated storage example executable so documentation drift fails during compilation.
 func main() {
 	// WithContext returns a derived storage handle bound to ctx for subsequent operations. Closing a derived handle also closes the shared driver if it supports Close. Let the owner close the disk after all users finish.
 
-	// Example: bind a timeout to storage operations
-	disk, _ := storage.Build(localstorage.Config{
-		Root: "/tmp/storage-with-context",
-	})
-	_ = disk.Put("docs/readme.txt", []byte("hello"))
+	// Example: observe cancellation during an operation
+	disk, err := storage.Build(memorystorage.Config{})
+	if err != nil {
+		log.Fatal(err)
+	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
-	defer cancel()
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
 
-	data, _ := disk.WithContext(ctx).Get("docs/readme.txt")
-	fmt.Println(string(data))
-	// Output: hello
+	_, err = disk.WithContext(ctx).Get("docs/readme.txt")
+	fmt.Println(errors.Is(err, context.Canceled))
+	// Output: true
 }

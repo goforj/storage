@@ -34,15 +34,6 @@ var (
 //
 // Set AccountURL to use Azure Identity. Use ConnectionString for account-key authentication or Azurite. Signed read URLs require a connection string with an account key. Streaming uploads support blobs up to 3.05 TiB.
 // @group Driver Config
-//
-// Example: configure the disk
-//
-//	cfg := azureblobstorage.Config{
-//		AccountURL: "https://example.blob.core.windows.net",
-//		Container:  "backups",
-//		Prefix:     "nightly",
-//	}
-//	_ = cfg
 type Config struct {
 	AccountURL       string
 	Container        string
@@ -50,23 +41,12 @@ type Config struct {
 	Prefix           string
 }
 
-// DriverName identifies Azure Blob Storage in the registry.
+// DriverName returns the name used to look up the driver in the registry.
 // @group Driver Config
-//
-// Example: identify the driver
-//
-//	fmt.Println((azureblobstorage.Config{}).DriverName())
-//	// Output: azureblob
 func (Config) DriverName() string { return "azureblob" }
 
-// ResolvedConfig carries Azure Blob settings to registry-based construction.
+// ResolvedConfig translates the typed config into the settings the driver factory receives.
 // @group Driver Config
-//
-// Example: inspect the disk prefix
-//
-//	cfg := azureblobstorage.Config{Prefix: "backups"}
-//	fmt.Println(cfg.ResolvedConfig().Prefix)
-//	// Output: backups
 func (c Config) ResolvedConfig() storagecore.ResolvedConfig {
 	return storagecore.ResolvedConfig{
 		Driver: c.DriverName(), Prefix: c.Prefix,

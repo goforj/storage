@@ -2,6 +2,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"log"
 	"os"
@@ -11,28 +12,36 @@ import (
 
 // main constructs an isolated local disk and demonstrates a write/read round trip.
 func main() {
+	if err := run(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+// run keeps temporary storage alive until the write and read finish.
+func run() (err error) {
 	root, err := os.MkdirTemp("", "storage-local-build-*")
 	if err != nil {
-		log.Fatalf("temp dir: %v", err)
+		return fmt.Errorf("temp dir: %w", err)
 	}
-	defer os.RemoveAll(root)
+	defer func() { err = errors.Join(err, os.RemoveAll(root)) }()
 
 	disk, err := localstorage.New(localstorage.Config{
 		Root:   root,
 		Prefix: "scratch",
 	})
 	if err != nil {
-		log.Fatalf("build disk: %v", err)
+		return fmt.Errorf("build disk: %w", err)
 	}
 
-	if err := disk.Put("hello.txt", []byte("hello from Build")); err != nil {
-		log.Fatalf("put: %v", err)
+	if err := disk.Put("hello.txt", []byte("hello from local storage")); err != nil {
+		return fmt.Errorf("put: %w", err)
 	}
 
 	data, err := disk.Get("hello.txt")
 	if err != nil {
-		log.Fatalf("get: %v", err)
+		return fmt.Errorf("get: %w", err)
 	}
 
 	fmt.Printf("read back: %s\n", data)
+	return nil
 }

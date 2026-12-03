@@ -36,23 +36,6 @@ type driver struct {
 //
 // Enable BufferedWrites for scratch files, caches, or other data you can recreate. Put and Copy still replace files atomically. By default they sync file data before replacement. Buffered writes let the OS flush later, so a crash can lose a write that already returned successfully.
 // @group Driver Config
-//
-// Example: define local storage config
-//
-//	cfg := localstorage.Config{
-//		Root:   "/tmp/storage-local",
-//		Prefix: "sandbox",
-//	}
-//	_ = cfg
-//
-// Example: define local storage config with all fields
-//
-//	cfg := localstorage.Config{
-//		Root:           "/tmp/storage-local",
-//		Prefix:         "sandbox", // default: ""
-//		BufferedWrites: true,      // default: false
-//	}
-//	_ = cfg
 type Config struct {
 	Root   string
 	Prefix string
@@ -65,23 +48,10 @@ type Config struct {
 
 // DriverName returns the registry name for local storage.
 // @group Driver Config
-//
-// Example: identify a local driver config
-//
-//	cfg := localstorage.Config{Root: "./data"}
-//	fmt.Println(cfg.DriverName())
-//	// Output: local
 func (Config) DriverName() string { return "local" }
 
 // ResolvedConfig translates Config into the shared driver boundary.
 // @group Driver Config
-//
-// Example: inspect the resolved fields of a local config
-//
-//	cfg := localstorage.Config{Root: "./data", Prefix: "uploads"}
-//	resolved := cfg.ResolvedConfig()
-//	fmt.Println(resolved.Driver, resolved.Remote, resolved.Prefix)
-//	// Output: local ./data uploads
 func (c Config) ResolvedConfig() storagecore.ResolvedConfig {
 	return storagecore.ResolvedConfig{
 		Driver:              "local",
@@ -96,11 +66,14 @@ func (c Config) ResolvedConfig() storagecore.ResolvedConfig {
 //
 // Example: local storage
 //
-//	fs, _ := localstorage.New(localstorage.Config{
-//		Root:   "/tmp/storage-local",
+//	disk, err := localstorage.New(localstorage.Config{
+//		Root:   "./data",
 //		Prefix: "sandbox",
 //	})
-//	_ = fs
+//	if err != nil {
+//		log.Fatal(err)
+//	}
+//	_ = disk
 func New(cfg Config) (storagecore.Storage, error) {
 	return newFromDiskConfig(context.Background(), cfg.ResolvedConfig())
 }

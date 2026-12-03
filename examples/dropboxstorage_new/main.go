@@ -3,15 +3,22 @@
 // Command dropboxstorage_new is generated so this documented storage example remains directly runnable.
 package main
 
-import "github.com/goforj/storage/driver/dropboxstorage"
+import (
+	"github.com/goforj/storage/driver/dropboxstorage"
+	"log"
+	"os"
+)
 
 // main keeps this generated storage example executable so documentation drift fails during compilation.
 func main() {
-	// New constructs Dropbox-backed storage using the official SDK.
+	// New prepares a Dropbox disk using an access token.
 
 	// Example: dropbox storage
-	fs, _ := dropboxstorage.New(dropboxstorage.Config{
-		Token: "token",
+	disk, err := dropboxstorage.New(dropboxstorage.Config{
+		Token: os.Getenv("DROPBOX_ACCESS_TOKEN"),
 	})
-	_ = fs
+	if err != nil {
+		log.Fatal(err)
+	}
+	_ = disk
 }

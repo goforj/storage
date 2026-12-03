@@ -80,29 +80,6 @@ type realFTPConn struct {
 // Copy always stages the upload and uses two concurrent sessions. If the
 // server rejects the rename, the existing destination stays in place.
 // @group Driver Config
-//
-// Example: define ftp storage config
-//
-//	cfg := ftpstorage.Config{
-//		Host:     "127.0.0.1",
-//		User:     "demo",
-//		Password: "secret",
-//	}
-//	_ = cfg
-//
-// Example: define ftp storage config with all fields
-//
-//	cfg := ftpstorage.Config{
-//		Host:               "127.0.0.1",
-//		Port:               21,        // default: 21
-//		User:               "demo",    // default: ""
-//		Password:           "secret",  // default: ""
-//		StagedWrites:       false,     // default: false
-//		TLS:                false,     // default: false
-//		InsecureSkipVerify: false,     // default: false
-//		Prefix:             "uploads", // default: ""
-//	}
-//	_ = cfg
 type Config struct {
 	Host     string
 	Port     int
@@ -134,17 +111,20 @@ func (c Config) ResolvedConfig() storagecore.ResolvedConfig {
 	}
 }
 
-// New constructs FTP-backed storage using jlaffaye/ftp.
+// New connects to an existing FTP server using the supplied credentials.
 // @group Driver Constructors
 //
 // Example: ftp storage
 //
-//	fs, _ := ftpstorage.New(ftpstorage.Config{
-//		Host:     "127.0.0.1",
-//		User:     "demo",
-//		Password: "secret",
+//	disk, err := ftpstorage.New(ftpstorage.Config{
+//		Host:     "files.example.com",
+//		User:     "backups",
+//		Password: os.Getenv("FTP_PASSWORD"),
 //	})
-//	_ = fs
+//	if err != nil {
+//		log.Fatal(err)
+//	}
+//	defer disk.(io.Closer).Close()
 func New(cfg Config) (storagecore.Storage, error) {
 	return newFromDiskConfig(context.Background(), cfg.ResolvedConfig())
 }

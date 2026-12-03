@@ -137,6 +137,8 @@ All drivers read and write byte slices. S3 and Azure Blob also support [streamin
 
 All drivers provide `Stat`, `Exists`, `List`, `ListPage`, and `Walk` for logical paths. See the [integration fixtures](integration/README.md#fixtures) for how each driver is tested.
 
+Select a driver badge for its Go package documentation, including the full `Config` field list.
+
 See [FTP writes](#ftpstorage-config), [SFTP connections](#sftpstorage-config), and [S3 transfers](driver/s3storage/doc.go) for driver-specific behavior. For shared operations, see [directory moves](#storage-move) and [listing pages](#pagedstorage-listpage).
 
 ## Testing with fakes
@@ -251,39 +253,18 @@ Reserve the destination for an emulated move. Some backends also require exclusi
 access to the source because they cannot condition deletion on its original revision.
 - Unsupported operations should return ErrUnsupported.
 
-```go
-var disk storage.Storage
-disk, _ = storage.Build(localstorage.Config{
-	Root: "/tmp/storage-interface",
-})
-```
-
 ### <a id="storage-copy"></a>Storage.Copy
 
 Copy copies the object at src to dst.
-
-```go
-disk, _ := storage.Build(localstorage.Config{
-	Root: "/tmp/storage-copy",
-})
-_ = disk.Put("docs/readme.txt", []byte("hello"))
-_ = disk.Copy("docs/readme.txt", "docs/copy.txt")
-
-data, _ := disk.Get("docs/copy.txt")
-fmt.Println(string(data))
-// Output: hello
-```
 
 ### <a id="storage-delete"></a>Storage.Delete
 
 Delete removes the object at path.
 
 ```go
-disk, err := storage.Build(localstorage.Config{
-	Root: "/tmp/storage-delete",
-})
+disk, err := storage.Build(memorystorage.Config{})
 if err != nil {
-	log.Fatalf("build local disk: %v", err)
+	log.Fatal(err)
 }
 const path = "docs/readme.txt"
 if err := disk.Put(path, []byte("hello")); err != nil {
@@ -305,31 +286,9 @@ fmt.Println(exists)
 
 Exists reports whether an object exists at path.
 
-```go
-disk, _ := storage.Build(localstorage.Config{
-	Root: "/tmp/storage-exists",
-})
-_ = disk.Put("docs/readme.txt", []byte("hello"))
-
-ok, _ := disk.Exists("docs/readme.txt")
-fmt.Println(ok)
-// Output: true
-```
-
 ### <a id="storage-get"></a>Storage.Get
 
 Get reads the object at path.
-
-```go
-disk, _ := storage.Build(localstorage.Config{
-	Root: "/tmp/storage-get",
-})
-_ = disk.Put("docs/readme.txt", []byte("hello"))
-
-data, _ := disk.Get("docs/readme.txt")
-fmt.Println(string(data))
-// Output: hello
-```
 
 ### <a id="storage-move"></a>Storage.Move
 
@@ -343,33 +302,24 @@ Pause writes to the source during Rclone moves. Rclone checks the source
 before deleting it in a separate step. If it detects a change, it returns
 ErrConflict and keeps the changed source.
 
-_Example: move an object_
-
 ```go
-disk, _ := storage.Build(localstorage.Config{
-	Root: "/tmp/storage-move",
-})
-_ = disk.Put("docs/readme.txt", []byte("hello"))
-_ = disk.Move("docs/readme.txt", "docs/archive.txt")
+disk, err := storage.Build(memorystorage.Config{})
+if err != nil {
+	log.Fatal(err)
+}
+if err := disk.Put("docs/readme.txt", []byte("hello")); err != nil {
+	log.Fatal(err)
+}
 
-ok, _ := disk.Exists("docs/readme.txt")
-fmt.Println(ok)
-// Output: false
-```
-
-_Example: move a directory tree_
-
-```go
-disk, _ := storage.Build(localstorage.Config{
-	Root: "/tmp/storage-move-dir",
-})
-_ = disk.MakeDir("docs/archive")
-_ = disk.Put("docs/archive/readme.txt", []byte("hello"))
-_ = disk.Move("docs/archive", "docs/published")
-
-entry, _ := disk.Stat("docs/published")
-fmt.Println(entry.IsDir)
-// Output: true
+if err := disk.Move("docs/readme.txt", "archive/readme.txt"); err != nil {
+	log.Fatal(err)
+}
+data, err := disk.Get("archive/readme.txt")
+if err != nil {
+	log.Fatal(err)
+}
+fmt.Println(string(data))
+// Output: hello
 ```
 
 ### <a id="storage-put"></a>Storage.Put
@@ -377,54 +327,43 @@ fmt.Println(entry.IsDir)
 Put writes an object at path, overwriting any existing object.
 
 ```go
-disk, _ := storage.Build(localstorage.Config{
-	Root: "/tmp/storage-put",
-})
-_ = disk.Put("docs/readme.txt", []byte("hello"))
-fmt.Println("stored")
-// Output: stored
+disk, err := storage.Build(memorystorage.Config{})
+if err != nil {
+	log.Fatal(err)
+}
+if err := disk.Put("docs/readme.txt", []byte("hello")); err != nil {
+	log.Fatal(err)
+}
+
+entry, err := disk.Stat("docs/readme.txt")
+if err != nil {
+	log.Fatal(err)
+}
+fmt.Println(entry.Path, entry.Size)
+// Output: docs/readme.txt 5
 ```
 
 ### <a id="storage-stat"></a>Storage.Stat
 
 Stat returns the entry at path.
 
-```go
-disk, _ := storage.Build(localstorage.Config{
-	Root: "/tmp/storage-stat",
-})
-_ = disk.Put("docs/readme.txt", []byte("hello"))
-
-entry, _ := disk.Stat("docs/readme.txt")
-fmt.Println(entry.Path, entry.Size)
-// Output: docs/readme.txt 5
-```
-
 ### <a id="storage-url"></a>Storage.URL
 
 URL returns a usable access URL when the driver supports it.
 
-_Example: request an object url_
-
 ```go
-disk, _ := storage.Build(s3storage.Config{
-	Bucket: "uploads",
-	Region: "us-east-1",
-})
+disk, err := storage.Build(memorystorage.Config{})
+if err != nil {
+	log.Fatal(err)
+}
 
-url, _ := disk.URL("docs/readme.txt")
-```
+if err := disk.Put("docs/readme.txt", []byte("hello")); err != nil {
+	log.Fatal(err)
+}
 
-_Example: handle unsupported url generation_
-
-```go
-disk, _ := storage.Build(localstorage.Config{
-	Root: "/tmp/storage-url",
-})
-
-_, err := disk.URL("docs/readme.txt")
-fmt.Println(errors.Is(err, storage.ErrUnsupported))
-// Output: true
+_, err = disk.URL("docs/readme.txt")
+fmt.Println("URL unsupported:", errors.Is(err, storage.ErrUnsupported))
+// Output: URL unsupported: true
 ```
 
 ## Directories
@@ -437,14 +376,20 @@ CountFiles uses Walk under the hood, so it works across drivers that support
 recursive traversal.
 
 ```go
-disk, _ := storage.Build(localstorage.Config{
-	Root: "/tmp/storage-count-files",
-})
-_ = disk.MakeDir("docs/archive")
-_ = disk.Put("docs/readme.txt", []byte("hello"))
-_ = disk.Put("docs/archive/guide.txt", []byte("guide"))
-
-total, _ := storage.CountFiles(disk, "docs")
+disk, err := storage.Build(memorystorage.Config{})
+if err != nil {
+	log.Fatal(err)
+}
+if err := disk.Put("docs/readme.txt", []byte("hello")); err != nil {
+	log.Fatal(err)
+}
+if err := disk.Put("docs/archive/guide.txt", []byte("guide")); err != nil {
+	log.Fatal(err)
+}
+total, err := storage.CountFiles(disk, "docs")
+if err != nil {
+	log.Fatal(err)
+}
 fmt.Println(total)
 // Output: 2
 ```
@@ -457,45 +402,15 @@ Path is relative to the storage namespace, not an OS-native path.
 Directory-like entries are listing artifacts, not a promise of POSIX-style
 storage semantics.
 
-```go
-entry := storage.Entry{
-	Path:  "docs/readme.txt",
-	Size:  5,
-	IsDir: false,
-}
-fmt.Println(entry.Path, entry.IsDir)
-// Output: docs/readme.txt false
-```
-
 ### <a id="listpageresult"></a>ListPageResult
 
 ListPageResult describes a paginated one-level directory listing.
-
-```go
-page := storage.ListPageResult{
-	Entries: []storage.Entry{{Path: "notes.txt"}},
-	Offset:  0,
-	Limit:   1,
-	HasMore: true,
-}
-if page.HasMore {
-	fmt.Println("Next offset:", page.Offset+len(page.Entries))
-	// Output: Next offset: 1
-}
-```
 
 ### <a id="pagedstorage"></a>PagedStorage
 
 PagedStorage exposes paginated one-level listing when a backend can support it.
 Use Storage for the common path and type-assert to PagedStorage when you need
 backend-driven pagination.
-
-```go
-disk, _ := storage.Build(memorystorage.Config{})
-_, ok := disk.(storage.PagedStorage)
-fmt.Println("Pagination available:", ok)
-// Output: Pagination available: true
-```
 
 ### <a id="pagedstorage-listpage"></a>PagedStorage.ListPage
 
@@ -505,19 +420,37 @@ Most drivers fetch the full current listing on each call. On S3, use
 WalkObjectsContext to process one provider page at a time.
 
 ```go
-disk, _ := storage.Build(memorystorage.Config{})
-_ = disk.Put("docs/a.txt", []byte("a"))
-_ = disk.Put("docs/b.txt", []byte("b"))
+disk, err := storage.Build(memorystorage.Config{})
+if err != nil {
+	log.Fatal(err)
+}
+if err := disk.Put("docs/a.txt", []byte("a")); err != nil {
+	log.Fatal(err)
+}
+if err := disk.Put("docs/b.txt", []byte("b")); err != nil {
+	log.Fatal(err)
+}
 paged, ok := disk.(storage.PagedStorage)
 if !ok {
 	log.Fatal("disk does not support pagination")
 }
-page, err := paged.ListPage("docs", 0, 1)
-if err != nil {
-	log.Fatalf("list directory page: %v", err)
+
+for offset := 0; ; {
+	page, err := paged.ListPage("docs", offset, 1)
+	if err != nil {
+		log.Fatal(err)
+	}
+	for _, entry := range page.Entries {
+		fmt.Println(entry.Path)
+		// Output:
+		// docs/a.txt
+		// docs/b.txt
+	}
+	if !page.HasMore {
+		break
+	}
+	offset += len(page.Entries)
 }
-fmt.Println(page.Entries[0].Path, page.HasMore)
-// Output: docs/a.txt true
 ```
 
 ### <a id="paginateentries"></a>PaginateEntries
@@ -536,13 +469,21 @@ fmt.Println(page.Entries[0].Path, page.HasMore)
 List returns the immediate children under path.
 
 ```go
-disk, _ := storage.Build(localstorage.Config{
-	Root: "/tmp/storage-list",
-})
-_ = disk.Put("docs/readme.txt", []byte("hello"))
+disk, err := storage.Build(memorystorage.Config{})
+if err != nil {
+	log.Fatal(err)
+}
+if err := disk.Put("docs/readme.txt", []byte("hello")); err != nil {
+	log.Fatal(err)
+}
 
-entries, _ := disk.List("docs")
-fmt.Println(entries[0].Path)
+entries, err := disk.List("docs")
+if err != nil {
+	log.Fatal(err)
+}
+for _, entry := range entries {
+	fmt.Println(entry.Path)
+}
 // Output: docs/readme.txt
 ```
 
@@ -550,31 +491,28 @@ fmt.Println(entries[0].Path)
 
 MakeDir creates a directory-like entry at path.
 
-```go
-disk, _ := storage.Build(localstorage.Config{
-	Root: "/tmp/storage-mkdir",
-})
-```
-
 ### <a id="storage-walk"></a>Storage.Walk
 
 Walk visits entries recursively in deterministic path order.
 
 ```go
-disk, _ := storage.Build(localstorage.Config{
-	Root: "/tmp/storage-walk",
-})
-_ = disk.Put("docs/readme.txt", []byte("hello"))
+disk, err := storage.Build(memorystorage.Config{})
+if err != nil {
+	log.Fatal(err)
+}
+if err := disk.Put("docs/archive/guide.txt", []byte("hello")); err != nil {
+	log.Fatal(err)
+}
 
-err := disk.Walk("", func(entry storage.Entry) error {
+if err := disk.Walk("docs", func(entry storage.Entry) error {
 	fmt.Println(entry.Path)
+	// Output:
+	// docs/archive
+	// docs/archive/guide.txt
 	return nil
-})
-fmt.Println(err == nil)
-// Output:
-// docs
-// docs/readme.txt
-// true
+}); err != nil {
+	log.Fatal(err)
+}
 ```
 
 ## Construction
@@ -584,49 +522,20 @@ fmt.Println(err == nil)
 Build constructs a single storage backend from a typed driver config without
 a Manager.
 
-```go
-fs, _ := storage.Build(localstorage.Config{
-	Root: "/tmp/storage-example",
-	Prefix: "assets",
-})
-```
-
 ### <a id="driverconfig"></a>DriverConfig
 
-DriverConfig is implemented by typed driver configs such as local.Config or
+DriverConfig is implemented by typed driver configs such as localstorage.Config or
 s3storage.Config. It is the public config boundary for Manager and Build.
-
-```go
-var cfg storage.DriverConfig = localstorage.Config{
-	Root: "/tmp/storage-config",
-}
-```
 
 ### <a id="driverfactory"></a>DriverFactory
 
 DriverFactory constructs a Storage for a given normalized disk configuration.
-
-```go
-factory := storage.DriverFactory(func(ctx context.Context, cfg storage.ResolvedConfig) (storage.Storage, error) {
-	return nil, nil
-})
-```
 
 ### <a id="resolvedconfig"></a>ResolvedConfig
 
 ResolvedConfig is the normalized internal config passed to registered drivers.
 Users should prefer typed driver configs and treat this as registry adapter
 glue, not the primary construction API.
-
-```go
-factory := storage.DriverFactory(func(ctx context.Context, cfg storage.ResolvedConfig) (storage.Storage, error) {
-	fmt.Println(cfg.Driver)
-	// Output: memory
-	return nil, nil
-})
-
-_, _ = factory(context.Background(), storage.ResolvedConfig{Driver: "memory"})
-```
 
 ### <a id="s3storage-preparebucketcontext"></a>s3storage.PrepareBucketContext
 
@@ -659,117 +568,65 @@ fmt.Println("bucket ready")
 
 Config defines named disks using typed driver configs.
 
-```go
-cfg := storage.Config{
-	Default: "local",
-	Disks: map[storage.DiskName]storage.DriverConfig{
-		"local": localstorage.Config{Root: "/tmp/storage-manager"},
-	},
-}
-```
-
 ### <a id="diskname"></a>DiskName
 
 DiskName is a typed identifier for configured disks.
-
-```go
-const uploads storage.DiskName = "uploads"
-fmt.Println(uploads)
-// Output: uploads
-```
 
 ### <a id="manager"></a>Manager
 
 Manager holds named storage disks.
 
-```go
-mgr, _ := storage.New(storage.Config{
-	Default: "local",
-	Disks: map[storage.DiskName]storage.DriverConfig{
-		"local": localstorage.Config{Root: "/tmp/storage-manager"},
-	},
-})
-```
-
 ### <a id="manager-close"></a>Manager.Close
 
 Close releases all initialized disks once in reverse deterministic construction order.
-
-```go
-manager, err := storage.New(storage.Config{
-	Default: "scratch",
-	Disks: map[storage.DiskName]storage.DriverConfig{
-		"scratch": memorystorage.Config{},
-	},
-})
-if err != nil {
-	log.Fatalf("create storage manager: %v", err)
-}
-if err := manager.Close(); err != nil {
-	log.Fatalf("close storage manager: %v", err)
-}
-fmt.Println("storage closed")
-// Output: storage closed
-```
 
 ### <a id="manager-default"></a>Manager.Default
 
 Default returns the default disk or panics if misconfigured.
 
-```go
-mgr, _ := storage.New(storage.Config{
-	Default: "local",
-	Disks: map[storage.DiskName]storage.DriverConfig{
-		"local": localstorage.Config{Root: "/tmp/storage-default"},
-	},
-})
-
-fs := mgr.Default()
-fmt.Println(fs != nil)
-// Output: true
-```
-
 ### <a id="manager-disk"></a>Manager.Disk
 
 Disk returns a named disk or an error if it does not exist.
-
-```go
-mgr, _ := storage.New(storage.Config{
-	Default: "local",
-	Disks: map[storage.DiskName]storage.DriverConfig{
-		"local":   localstorage.Config{Root: "/tmp/storage-default"},
-		"uploads": localstorage.Config{Root: "/tmp/storage-uploads"},
-	},
-})
-
-fs, _ := mgr.Disk("uploads")
-fmt.Println(fs != nil)
-// Output: true
-```
 
 ### <a id="new"></a>New
 
 New constructs a Manager and eagerly initializes all disks.
 
 ```go
-mgr, _ := storage.New(storage.Config{
-	Default: "local",
+manager, err := storage.New(storage.Config{
+	Default: "scratch",
 	Disks: map[storage.DiskName]storage.DriverConfig{
-		"local":  localstorage.Config{Root: "/tmp/storage-local"},
-		"assets": localstorage.Config{Root: "/tmp/storage-assets", Prefix: "public"},
+		"scratch": memorystorage.Config{},
+		"uploads": memorystorage.Config{},
 	},
 })
+if err != nil {
+	log.Fatal(err)
+}
+uploads, err := manager.Disk("uploads")
+if err != nil {
+	log.Fatal(err)
+}
+
+if err := uploads.Put("notes/hello.txt", []byte("hello")); err != nil {
+	log.Fatal(err)
+}
+// Both disks use the same path without sharing files.
+exists, err := manager.Default().Exists("notes/hello.txt")
+if err != nil {
+	log.Fatal(err)
+}
+fmt.Println("On the default disk:", exists)
+// Output: On the default disk: false
+
+if err := manager.Close(); err != nil {
+	log.Fatal(err)
+}
 ```
 
 ### <a id="registerdriver"></a>RegisterDriver
 
 RegisterDriver makes a driver available to the Manager. It panics on duplicate registrations.
-
-```go
-storage.RegisterDriver("memory", func(ctx context.Context, cfg storage.ResolvedConfig) (storage.Storage, error) {
-	return nil, nil
-})
-```
 
 ## Context
 
@@ -791,35 +648,22 @@ fmt.Println(errors.Is(err, context.Canceled))
 CountFilesContext returns the recursive count of non-directory entries under
 path using the caller-provided context.
 
-```go
-disk, _ := storage.Build(memorystorage.Config{})
-_ = disk.Put("docs/readme.txt", []byte("hello"))
-ctx, cancel := context.WithTimeout(context.Background(), time.Second)
-defer cancel()
-total, err := storage.CountFilesContext(ctx, disk, "docs")
-if err != nil {
-	log.Fatalf("count files: %v", err)
-}
-fmt.Println(total)
-// Output: 1
-```
-
 ### <a id="storage-withcontext"></a>Storage.WithContext
 
 WithContext returns a derived storage handle bound to ctx for subsequent operations. Closing a derived handle also closes the shared driver if it supports Close. Let the owner close the disk after all users finish.
 
 ```go
-disk, _ := storage.Build(localstorage.Config{
-	Root: "/tmp/storage-with-context",
-})
-_ = disk.Put("docs/readme.txt", []byte("hello"))
+disk, err := storage.Build(memorystorage.Config{})
+if err != nil {
+	log.Fatal(err)
+}
 
-ctx, cancel := context.WithTimeout(context.Background(), time.Second)
-defer cancel()
+ctx, cancel := context.WithCancel(context.Background())
+cancel()
 
-data, _ := disk.WithContext(ctx).Get("docs/readme.txt")
-fmt.Println(string(data))
-// Output: hello
+_, err = disk.WithContext(ctx).Get("docs/readme.txt")
+fmt.Println(errors.Is(err, context.Canceled))
+// Output: true
 ```
 
 ## Streaming
@@ -882,8 +726,11 @@ to escape the disk root or prefix root.
 The empty string and root-like inputs normalize to the logical root.
 
 ```go
-p, _ := storage.NormalizePath(" /avatars//user-1.png ")
-fmt.Println(p)
+path, err := storage.NormalizePath(" /avatars//user-1.png ")
+if err != nil {
+	log.Fatal(err)
+}
+fmt.Println(path)
 // Output: avatars/user-1.png
 ```
 
@@ -891,100 +738,11 @@ fmt.Println(p)
 
 ### <a id="config-drivername"></a>Config.DriverName
 
-DriverName identifies Azure Blob Storage in the registry.
-
-_Example: identify the registered driver_
-
-```go
-fmt.Println((webdavstorage.Config{}).DriverName())
-// Output: webdav
-```
-
-_Example: identify the registered driver_
-
-```go
-fmt.Println((onedrivestorage.Config{}).DriverName())
-// Output: onedrive
-```
-
-_Example: identify the registered driver_
-
-```go
-fmt.Println((googledrivestorage.Config{}).DriverName())
-// Output: googledrive
-```
-
-_Example: identify the driver_
-
-```go
-fmt.Println((azureblobstorage.Config{}).DriverName())
-// Output: azureblob
-```
-
-_Example: identify the driver_
-
-```go
-fmt.Println((smbstorage.Config{}).DriverName())
-// Output: smb
-```
-
-_Example: identify a local driver config_
-
-```go
-cfg := localstorage.Config{Root: "./data"}
-fmt.Println(cfg.DriverName())
-// Output: local
-```
+DriverName returns the name used to look up the driver in the registry.
 
 ### <a id="config-resolvedconfig"></a>Config.ResolvedConfig
 
-ResolvedConfig carries Azure Blob settings to registry-based construction.
-
-_Example: inspect the resolved driver name_
-
-```go
-fmt.Println((webdavstorage.Config{}).ResolvedConfig().Driver)
-// Output: webdav
-```
-
-_Example: inspect the resolved driver name_
-
-```go
-fmt.Println((onedrivestorage.Config{}).ResolvedConfig().Driver)
-// Output: onedrive
-```
-
-_Example: inspect the resolved driver name_
-
-```go
-fmt.Println((googledrivestorage.Config{}).ResolvedConfig().Driver)
-// Output: googledrive
-```
-
-_Example: inspect the disk prefix_
-
-```go
-cfg := azureblobstorage.Config{Prefix: "backups"}
-fmt.Println(cfg.ResolvedConfig().Prefix)
-// Output: backups
-```
-
-_Example: inspect the disk prefix_
-
-```go
-cfg := smbstorage.Config{Prefix: "backups"}
-fmt.Println(cfg.ResolvedConfig().Prefix)
-// Output: backups
-```
-
-_Example: inspect the resolved fields of a local config_
-
-```go
-cfg := localstorage.Config{Root: "./data", Prefix: "uploads"}
-resolved := cfg.ResolvedConfig()
-fmt.Println(resolved.Driver, resolved.Remote, resolved.Prefix)
-// Output: local ./data uploads
-```
+ResolvedConfig translates the typed config into the settings the driver factory receives.
 
 ### <a id="azureblobstorage-config"></a>azureblobstorage.Config
 
@@ -993,34 +751,9 @@ a connection string. The container must already exist.
 
 Set AccountURL to use Azure Identity. Use ConnectionString for account-key authentication or Azurite. Signed read URLs require a connection string with an account key. Streaming uploads support blobs up to 3.05 TiB.
 
-```go
-cfg := azureblobstorage.Config{
-	AccountURL: "https://example.blob.core.windows.net",
-	Container:  "backups",
-	Prefix:     "nightly",
-}
-```
-
 ### <a id="dropboxstorage-config"></a>dropboxstorage.Config
 
 Config defines a Dropbox-backed storage disk.
-
-_Example: define dropbox storage config_
-
-```go
-cfg := dropboxstorage.Config{
-	Token: "token",
-}
-```
-
-_Example: define dropbox storage config with all fields_
-
-```go
-cfg := dropboxstorage.Config{
-	Token:  "token",
-	Prefix: "uploads", // default: ""
-}
-```
 
 ### <a id="ftpstorage-config"></a>ftpstorage.Config
 
@@ -1033,53 +766,9 @@ Replacing a file this way requires rename permission and server support.
 Copy always stages the upload and uses two concurrent sessions. If the
 server rejects the rename, the existing destination stays in place.
 
-_Example: define ftp storage config_
-
-```go
-cfg := ftpstorage.Config{
-	Host:     "127.0.0.1",
-	User:     "demo",
-	Password: "secret",
-}
-```
-
-_Example: define ftp storage config with all fields_
-
-```go
-cfg := ftpstorage.Config{
-	Host:               "127.0.0.1",
-	Port:               21,        // default: 21
-	User:               "demo",    // default: ""
-	Password:           "secret",  // default: ""
-	StagedWrites:       false,     // default: false
-	TLS:                false,     // default: false
-	InsecureSkipVerify: false,     // default: false
-	Prefix:             "uploads", // default: ""
-}
-```
-
 ### <a id="gcsstorage-config"></a>gcsstorage.Config
 
 Config defines a GCS-backed storage disk.
-
-_Example: define gcs storage config_
-
-```go
-cfg := gcsstorage.Config{
-	Bucket: "uploads",
-}
-```
-
-_Example: define gcs storage config with all fields_
-
-```go
-cfg := gcsstorage.Config{
-	Bucket:          "uploads",
-	CredentialsJSON: "{...}",              // default: ""
-	Endpoint:        "http://127.0.0.1:0", // default: ""
-	Prefix:          "assets",             // default: ""
-}
-```
 
 ### <a id="googledrivestorage-config"></a>googledrivestorage.Config
 
@@ -1087,57 +776,15 @@ Config scopes the disk to a Google Drive folder or Shared Drive.
 
 Provide a token source and the folder or Shared Drive ID. Duplicate names within a folder return ErrConflict. Share one disk handle to coordinate concurrent writes to the same path. Coordinate writers that use separate handles or processes in your application. Workspace documents and shortcuts need provider-specific handling.
 
-```go
-cfg := googledrivestorage.Config{
-		FolderID: "backup-folder-id",
-		TokenSource: func(context.Context) (string, error) {
-			return os.Getenv("GOOGLE_DRIVE_ACCESS_TOKEN"), nil
-		},
-	}
-```
-
 ### <a id="localstorage-config"></a>localstorage.Config
 
 Config defines local storage rooted at a filesystem path.
 
 Enable BufferedWrites for scratch files, caches, or other data you can recreate. Put and Copy still replace files atomically. By default they sync file data before replacement. Buffered writes let the OS flush later, so a crash can lose a write that already returned successfully.
 
-_Example: define local storage config_
-
-```go
-cfg := localstorage.Config{
-	Root:   "/tmp/storage-local",
-	Prefix: "sandbox",
-}
-```
-
-_Example: define local storage config with all fields_
-
-```go
-cfg := localstorage.Config{
-	Root:           "/tmp/storage-local",
-	Prefix:         "sandbox", // default: ""
-	BufferedWrites: true,      // default: false
-}
-```
-
 ### <a id="memorystorage-config"></a>memorystorage.Config
 
 Config defines an in-memory storage disk.
-
-_Example: define memory storage config_
-
-```go
-cfg := memorystorage.Config{}
-```
-
-_Example: define memory storage config with all fields_
-
-```go
-cfg := memorystorage.Config{
-	Prefix: "sandbox", // default: ""
-}
-```
 
 ### <a id="onedrivestorage-config"></a>onedrivestorage.Config
 
@@ -1146,40 +793,11 @@ An empty DriveID selects the signed-in user's OneDrive.
 
 Provide a Microsoft Graph token source. For SharePoint files, use the document library's drive ID. Uploads and copies are limited to 250 MB.
 
-```go
-cfg := onedrivestorage.Config{
-		DriveID: "document-library-id",
-		TokenSource: func(context.Context) (string, error) {
-			return os.Getenv("ONEDRIVE_ACCESS_TOKEN"), nil
-		},
-	}
-```
-
 ### <a id="rclonestorage-config"></a>rclonestorage.Config
 
 Config defines an rclone-backed storage disk.
 
 All disks in a process share one rclone configuration. Define the remotes together and select each by name. Rclone 1.76 blocks HTTPS-to-HTTP redirects by default.
-
-_Example: define rclone storage config_
-
-```go
-cfg := rclonestorage.Config{
-	Remote: "local:",
-	Prefix: "sandbox",
-}
-```
-
-_Example: define rclone storage config with all fields_
-
-```go
-cfg := rclonestorage.Config{
-	Remote:           "local:",
-	Prefix:           "sandbox",                  // default: ""
-	RcloneConfigPath: "/path/to/rclone.conf",     // default: ""
-	RcloneConfigData: "[local]\ntype = local\n",  // default: ""
-}
-```
 
 ### <a id="redisstorage-config"></a>redisstorage.Config
 
@@ -1187,53 +805,9 @@ Config defines a Redis-backed storage disk for distributed temporary blobs.
 
 When upgrading from v0.4.6 or earlier, stop all storage clients sharing a database and prefix, upgrade them together, then restart them. Older clients cannot read the v2 index written by newer clients.
 
-_Example: define redis storage config_
-
-```go
-cfg := redisstorage.Config{
-	Addr: "127.0.0.1:6379",
-}
-```
-
-_Example: define redis storage config with all fields_
-
-```go
-cfg := redisstorage.Config{
-	Addr:     "127.0.0.1:6379",
-	Username: "",
-	Password: "",
-	DB:       0,
-	Prefix:   "scratch", // default: ""
-}
-```
-
 ### <a id="s3storage-config"></a>s3storage.Config
 
 Config defines an S3-backed storage disk.
-
-_Example: define s3 storage config_
-
-```go
-cfg := s3storage.Config{
-	Bucket: "uploads",
-	Region: "us-east-1",
-}
-```
-
-_Example: define s3 storage config with all fields_
-
-```go
-cfg := s3storage.Config{
-	Bucket:          "storage-demo",
-	Endpoint:        "http://localhost:19000", // default: ""
-	Region:          "us-east-1",
-	AccessKeyID:     "storage-demo",           // default: ""
-	SecretAccessKey: "storage-demo-password",  // default: ""
-	UsePathStyle:    true,                     // default: false
-	UnsignedPayload: false,                    // default: false
-	Prefix:          "assets",                 // default: ""
-}
-```
 
 ### <a id="sftpstorage-config"></a>sftpstorage.Config
 
@@ -1245,47 +819,11 @@ Each disk pools up to eight connections and allows two SSH handshakes at a time.
 
 If you cancel a write, let cleanup finish before closing the disk. A .storage-tmp- file may remain if cleanup cannot reach the server.
 
-_Example: define sftp storage config_
-
-```go
-cfg := sftpstorage.Config{
-	Host:     "127.0.0.1",
-	User:     "demo",
-	Password: "secret",
-}
-```
-
-_Example: define sftp storage config with all fields_
-
-```go
-cfg := sftpstorage.Config{
-	Host:                  "127.0.0.1",
-	Port:                  22,            // default: 22
-	User:                  "demo",        // default: "root"
-	Password:              "secret",      // default: ""
-	KeyPath:               "/path/id_ed25519",      // default: ""
-	KnownHostsPath:        "/path/known_hosts",     // default: ""
-	InsecureIgnoreHostKey: false,         // default: false
-	Prefix:                "uploads",     // default: ""
-}
-```
-
 ### <a id="smbstorage-config"></a>smbstorage.Config
 
 Config defines an authenticated SMB disk rooted at a share.
 
 The driver uses NTLM credentials over SMB 2 or 3 and requires signing. Set permissions on the share and filesystem. Enforce encryption on the server if your network requires it.
-
-```go
-cfg := smbstorage.Config{
-	Address:  "fileserver.example.com",
-	Share:    "backups",
-	User:     "storage",
-	Password: os.Getenv("SMB_PASSWORD"),
-	Domain:   "EXAMPLE",
-	Prefix:   "nightly",
-}
-```
 
 ### <a id="webdavstorage-config"></a>webdavstorage.Config
 
@@ -1293,10 +831,6 @@ Config selects a WebDAV collection and optional basic authentication credentials
 Use the full collection endpoint, such as a Nextcloud user's files URL.
 
 Copy and move require an unused destination. File deletion requires a strong ETag and a server that honors If-Match. Support for other operations depends on the server.
-
-```go
-cfg := webdavstorage.Config{Endpoint: "https://files.example.com/remote.php/dav/files/backups/", User: "backups", Password: os.Getenv("WEBDAV_PASSWORD")}
-```
 
 ## Driver Constructors
 
@@ -1316,48 +850,58 @@ if err != nil {
 
 ### <a id="dropboxstorage-new"></a>dropboxstorage.New
 
-New constructs Dropbox-backed storage using the official SDK.
+New prepares a Dropbox disk using an access token.
 
 ```go
-fs, _ := dropboxstorage.New(dropboxstorage.Config{
-	Token: "token",
+disk, err := dropboxstorage.New(dropboxstorage.Config{
+	Token: os.Getenv("DROPBOX_ACCESS_TOKEN"),
 })
+if err != nil {
+	log.Fatal(err)
+}
 ```
 
 ### <a id="ftpstorage-new"></a>ftpstorage.New
 
-New constructs FTP-backed storage using jlaffaye/ftp.
+New connects to an existing FTP server using the supplied credentials.
 
 ```go
-fs, _ := ftpstorage.New(ftpstorage.Config{
-	Host:     "127.0.0.1",
-	User:     "demo",
-	Password: "secret",
+disk, err := ftpstorage.New(ftpstorage.Config{
+	Host:     "files.example.com",
+	User:     "backups",
+	Password: os.Getenv("FTP_PASSWORD"),
 })
+if err != nil {
+	log.Fatal(err)
+}
+defer disk.(io.Closer).Close()
 ```
 
 ### <a id="gcsstorage-new"></a>gcsstorage.New
 
-New constructs GCS-backed storage using cloud.google.com/go/storage.
+New opens a GCS disk for an existing bucket. This example uses Google Application Default Credentials.
 
 ```go
-fs, _ := gcsstorage.New(gcsstorage.Config{
+disk, err := gcsstorage.New(gcsstorage.Config{
 	Bucket: "uploads",
 })
+if err != nil {
+	log.Fatal(err)
+}
+defer disk.(io.Closer).Close()
 ```
 
 ### <a id="googledrivestorage-new"></a>googledrivestorage.New
 
-New builds a disk that obtains a fresh bearer token for each request.
+New prepares a Google Drive disk that calls your token source for each request.
 
 ```go
-cfg := googledrivestorage.Config{
-		FolderID: "backup-folder-id",
-		TokenSource: func(context.Context) (string, error) {
-			return os.Getenv("GOOGLE_DRIVE_ACCESS_TOKEN"), nil
-		},
-	}
-disk, err := googledrivestorage.New(cfg)
+disk, err := googledrivestorage.New(googledrivestorage.Config{
+	FolderID: "backup-folder-id",
+	TokenSource: func(context.Context) (string, error) {
+		return os.Getenv("GOOGLE_DRIVE_ACCESS_TOKEN"), nil
+	},
+})
 if err != nil {
 	log.Fatal(err)
 }
@@ -1368,10 +912,13 @@ if err != nil {
 New constructs local storage rooted at cfg.Root with an optional prefix.
 
 ```go
-fs, _ := localstorage.New(localstorage.Config{
-	Root:   "/tmp/storage-local",
+disk, err := localstorage.New(localstorage.Config{
+	Root:   "./data",
 	Prefix: "sandbox",
 })
+if err != nil {
+	log.Fatal(err)
+}
 ```
 
 ### <a id="memorystorage-new"></a>memorystorage.New
@@ -1379,9 +926,10 @@ fs, _ := localstorage.New(localstorage.Config{
 New constructs in-memory storage.
 
 ```go
-fs, _ := memorystorage.New(memorystorage.Config{
-	Prefix: "sandbox",
-})
+disk, err := memorystorage.New(memorystorage.Config{})
+if err != nil {
+	log.Fatal(err)
+}
 ```
 
 ### <a id="onedrivestorage-new"></a>onedrivestorage.New
@@ -1389,13 +937,12 @@ fs, _ := memorystorage.New(memorystorage.Config{
 New prepares a disk using a caller-managed Graph credential.
 
 ```go
-cfg := onedrivestorage.Config{
-		DriveID: "document-library-id",
-		TokenSource: func(context.Context) (string, error) {
-			return os.Getenv("ONEDRIVE_ACCESS_TOKEN"), nil
-		},
-	}
-disk, err := onedrivestorage.New(cfg)
+disk, err := onedrivestorage.New(onedrivestorage.Config{
+	DriveID: "document-library-id",
+	TokenSource: func(context.Context) (string, error) {
+		return os.Getenv("ONEDRIVE_ACCESS_TOKEN"), nil
+	},
+})
 if err != nil {
 	log.Fatal(err)
 }
@@ -1403,29 +950,16 @@ if err != nil {
 
 ### <a id="rclonestorage-new"></a>rclonestorage.New
 
-New constructs an rclone-backed storage. All disks share a single config path.
-
-_Example: rclone storage_
+New opens an Rclone remote. All disks in a process share one Rclone configuration. Define the backups remote before opening this disk.
 
 ```go
-fs, _ := rclonestorage.New(rclonestorage.Config{
-	Remote: "local:",
-	Prefix: "sandbox",
+disk, err := rclonestorage.New(rclonestorage.Config{
+	Remote: "backups:archive",
 })
-```
-
-_Example: rclone storage with inline config_
-
-```go
-fs, _ := rclonestorage.New(rclonestorage.Config{
-	Remote: "localdisk:/tmp/storage",
-	RcloneConfigData: `
-
-[localdisk]
-type = local
-`,
-
-})
+if err != nil {
+	log.Fatal(err)
+}
+defer disk.(io.Closer).Close()
 ```
 
 ### <a id="redisstorage-new"></a>redisstorage.New
@@ -1433,33 +967,45 @@ type = local
 New constructs Redis-backed storage using go-redis.
 
 ```go
-fs, _ := redisstorage.New(redisstorage.Config{
+disk, err := redisstorage.New(redisstorage.Config{
 	Addr:   "127.0.0.1:6379",
 	Prefix: "scratch",
 })
+if err != nil {
+	log.Fatal(err)
+}
+defer disk.(io.Closer).Close()
 ```
 
 ### <a id="s3storage-new"></a>s3storage.New
 
-New constructs S3-backed storage using AWS SDK v2.
+New prepares an S3 disk for an existing bucket. This example uses the default AWS credential chain.
 
 ```go
-fs, _ := s3storage.New(s3storage.Config{
+disk, err := s3storage.New(s3storage.Config{
 	Bucket: "uploads",
 	Region: "us-east-1",
 })
+if err != nil {
+	log.Fatal(err)
+}
 ```
 
 ### <a id="sftpstorage-new"></a>sftpstorage.New
 
-New constructs SFTP-backed storage using ssh and pkg/sftp.
+New connects to an SFTP server and verifies its host key. Set SFTP_KEY_PATH to your private key file and SFTP_KNOWN_HOSTS to a known_hosts file that contains the server's key.
 
 ```go
-fs, _ := sftpstorage.New(sftpstorage.Config{
-	Host:     "127.0.0.1",
-	User:     "demo",
-	Password: "secret",
+disk, err := sftpstorage.New(sftpstorage.Config{
+	Host:           "files.example.com",
+	User:           "backups",
+	KeyPath:        os.Getenv("SFTP_KEY_PATH"),
+	KnownHostsPath: os.Getenv("SFTP_KNOWN_HOSTS"),
 })
+if err != nil {
+	log.Fatal(err)
+}
+defer disk.(io.Closer).Close()
 ```
 
 ### <a id="smbstorage-new"></a>smbstorage.New
@@ -1484,8 +1030,11 @@ defer disk.(io.Closer).Close()
 New prepares a WebDAV disk at an existing collection URL.
 
 ```go
-cfg := webdavstorage.Config{Endpoint: "https://files.example.com/remote.php/dav/files/backups/", User: "backups", Password: os.Getenv("WEBDAV_PASSWORD")}
-disk, err := webdavstorage.New(cfg)
+disk, err := webdavstorage.New(webdavstorage.Config{
+	Endpoint: "https://files.example.com/remote.php/dav/files/backups/",
+	User:     "backups",
+	Password: os.Getenv("WEBDAV_PASSWORD"),
+})
 if err != nil {
 	log.Fatal(err)
 }
@@ -1497,52 +1046,24 @@ if err != nil {
 
 LocalRemote defines a local backend configuration.
 
-```go
-remote := rclonestorage.LocalRemote{Name: "local"}
-fmt.Println(remote.Name)
-// Output: local
-```
-
 ### <a id="rclonestorage-mustrenderlocal"></a>rclonestorage.MustRenderLocal
 
 MustRenderLocal panics on error.
 
-```go
-cfg := rclonestorage.MustRenderLocal(rclonestorage.LocalRemote{Name: "local"})
-fmt.Println(cfg)
-// Output:
-// [local]
-// type = local
-```
-
 ### <a id="rclonestorage-mustrenders3"></a>rclonestorage.MustRenderS3
 
 MustRenderS3 panics on error.
-
-```go
-cfg := rclonestorage.MustRenderS3(rclonestorage.S3Remote{
-	Name:            "assets",
-	Region:          "us-east-1",
-	AccessKeyID:     "key",
-	SecretAccessKey: "secret",
-})
-fmt.Println(cfg)
-// Output:
-// [assets]
-// type = s3
-// provider = AWS
-// access_key_id = key
-// secret_access_key = secret
-// region = us-east-1
-```
 
 ### <a id="rclonestorage-renderlocal"></a>rclonestorage.RenderLocal
 
 RenderLocal returns ini-formatted rclone config for a local backend.
 
 ```go
-cfg, _ := rclonestorage.RenderLocal(rclonestorage.LocalRemote{Name: "local"})
-fmt.Println(cfg)
+cfg, err := rclonestorage.RenderLocal(rclonestorage.LocalRemote{Name: "local"})
+if err != nil {
+	log.Fatal(err)
+}
+fmt.Print(cfg)
 // Output:
 // [local]
 // type = local
@@ -1553,56 +1074,25 @@ fmt.Println(cfg)
 RenderS3 returns ini-formatted rclone config content for a single S3 remote.
 
 ```go
-cfg, _ := rclonestorage.RenderS3(rclonestorage.S3Remote{
+cfg, err := rclonestorage.RenderS3(rclonestorage.S3Remote{
 	Name:            "assets",
 	Region:          "us-east-1",
-	AccessKeyID:     "key",
-	SecretAccessKey: "secret",
+	AccessKeyID:     "example-key",
+	SecretAccessKey: "example-secret",
 })
-fmt.Println(cfg)
-// Output:
-// [assets]
-// type = s3
-// provider = AWS
-// access_key_id = key
-// secret_access_key = secret
-// region = us-east-1
+if err != nil {
+	log.Fatal(err)
+}
+
+// Show the remote name without logging credentials.
+header, _, _ := strings.Cut(cfg, "\n")
+fmt.Println(header)
+// Output: [assets]
 ```
 
 ### <a id="rclonestorage-s3remote"></a>rclonestorage.S3Remote
 
 S3Remote defines parameters for constructing an rclone S3 remote.
-
-_Example: define an s3 remote_
-
-```go
-remote := rclonestorage.S3Remote{
-	Name:            "assets",
-	Region:          "us-east-1",
-	AccessKeyID:     "key",
-	SecretAccessKey: "secret",
-}
-fmt.Println(remote.Name)
-// Output: assets
-```
-
-_Example: define an s3 remote with all fields_
-
-```go
-remote := rclonestorage.S3Remote{
-	Name:               "assets",
-	Endpoint:           "http://localhost:9000", // default: ""
-	Region:             "us-east-1",
-	AccessKeyID:        "key",
-	SecretAccessKey:    "secret",
-	Provider:           "AWS",    // default: "AWS"
-	PathStyle:          false,    // default: false
-	BucketACL:          "private", // default: ""
-	UseUnsignedPayload: false,    // default: false
-}
-fmt.Println(remote.Name)
-// Output: assets
-```
 <!-- api:embed:end -->
 
 ## Development
@@ -1613,6 +1103,7 @@ make test-examples                # Test the examples module
 make test-integration             # Test all driver fixtures with Docker
 make test-integration gcs         # Test GCS with its emulator
 make test-coverage                # Generate combined coverage
+go run ./docs/examplegen/main.go  # Regenerate the runnable examples
 go run ./docs/readme/main.go      # Regenerate the API reference
 make docs-watch                   # Regenerate docs and examples as code changes
 ```

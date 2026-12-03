@@ -49,24 +49,6 @@ type driver struct {
 //
 // All disks in a process share one rclone configuration. Define the remotes together and select each by name. Rclone 1.76 blocks HTTPS-to-HTTP redirects by default.
 // @group Driver Config
-//
-// Example: define rclone storage config
-//
-//	cfg := rclonestorage.Config{
-//		Remote: "local:",
-//		Prefix: "sandbox",
-//	}
-//	_ = cfg
-//
-// Example: define rclone storage config with all fields
-//
-//	cfg := rclonestorage.Config{
-//		Remote:           "local:",
-//		Prefix:           "sandbox",                  // default: ""
-//		RcloneConfigPath: "/path/to/rclone.conf",     // default: ""
-//		RcloneConfigData: "[local]\ntype = local\n",  // default: ""
-//	}
-//	_ = cfg
 type Config struct {
 	Remote           string
 	Prefix           string
@@ -100,29 +82,18 @@ var (
 	newRcloneFS        = fs.NewFs
 )
 
-// New constructs an rclone-backed storage. All disks share a single config path.
+// New opens an Rclone remote. All disks in a process share one Rclone configuration. Define the backups remote before opening this disk.
 // @group Driver Constructors
 //
 // Example: rclone storage
 //
-//	fs, _ := rclonestorage.New(rclonestorage.Config{
-//		Remote: "local:",
-//		Prefix: "sandbox",
+//	disk, err := rclonestorage.New(rclonestorage.Config{
+//		Remote: "backups:archive",
 //	})
-//	_ = fs
-//
-// Example: rclone storage with inline config
-//
-//	fs, _ := rclonestorage.New(rclonestorage.Config{
-//		Remote: "localdisk:/tmp/storage",
-//		RcloneConfigData: `
-//
-// [localdisk]
-// type = local
-// `,
-//
-//	})
-//	_ = fs
+//	if err != nil {
+//		log.Fatal(err)
+//	}
+//	defer disk.(io.Closer).Close()
 func New(cfg Config) (storagecore.Storage, error) {
 	return newFromDiskConfig(context.Background(), cfg.ResolvedConfig())
 }

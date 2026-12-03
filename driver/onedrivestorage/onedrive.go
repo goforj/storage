@@ -21,16 +21,6 @@ import (
 //
 // Provide a Microsoft Graph token source. For SharePoint files, use the document library's drive ID. Uploads and copies are limited to 250 MB.
 // @group Driver Config
-//
-// Example: configure OneDrive
-//
-//	cfg := onedrivestorage.Config{
-//			DriveID: "document-library-id",
-//			TokenSource: func(context.Context) (string, error) {
-//				return os.Getenv("ONEDRIVE_ACCESS_TOKEN"), nil
-//			},
-//		}
-//	_ = cfg
 type Config struct {
 	DriveID     string
 	FolderID    string
@@ -40,20 +30,10 @@ type Config struct {
 
 // DriverName identifies the OneDrive driver.
 // @group Driver Config
-//
-// Example: identify the registered driver
-//
-//	fmt.Println((onedrivestorage.Config{}).DriverName())
-//	// Output: onedrive
 func (Config) DriverName() string { return "onedrive" }
 
 // ResolvedConfig carries the Graph drive, folder, and token source to the factory.
 // @group Driver Config
-//
-// Example: inspect the resolved driver name
-//
-//	fmt.Println((onedrivestorage.Config{}).ResolvedConfig().Driver)
-//	// Output: onedrive
 func (c Config) ResolvedConfig() storagecore.ResolvedConfig {
 	return storagecore.ResolvedConfig{
 		Driver: c.DriverName(), OneDriveID: c.DriveID, OneDriveFolderID: c.FolderID,
@@ -69,13 +49,12 @@ func init() { storagecore.RegisterDriver((Config{}).DriverName(), open) }
 //
 // Example: initialize OneDrive
 //
-//	cfg := onedrivestorage.Config{
-//			DriveID: "document-library-id",
-//			TokenSource: func(context.Context) (string, error) {
-//				return os.Getenv("ONEDRIVE_ACCESS_TOKEN"), nil
-//			},
-//		}
-//	disk, err := onedrivestorage.New(cfg)
+//	disk, err := onedrivestorage.New(onedrivestorage.Config{
+//		DriveID: "document-library-id",
+//		TokenSource: func(context.Context) (string, error) {
+//			return os.Getenv("ONEDRIVE_ACCESS_TOKEN"), nil
+//		},
+//	})
 //	if err != nil {
 //		log.Fatal(err)
 //	}

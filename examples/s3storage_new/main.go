@@ -3,16 +3,22 @@
 // Command s3storage_new is generated so this documented storage example remains directly runnable.
 package main
 
-import "github.com/goforj/storage/driver/s3storage"
+import (
+	"github.com/goforj/storage/driver/s3storage"
+	"log"
+)
 
 // main keeps this generated storage example executable so documentation drift fails during compilation.
 func main() {
-	// New constructs S3-backed storage using AWS SDK v2.
+	// New prepares an S3 disk for an existing bucket. This example uses the default AWS credential chain.
 
 	// Example: s3 storage
-	fs, _ := s3storage.New(s3storage.Config{
+	disk, err := s3storage.New(s3storage.Config{
 		Bucket: "uploads",
 		Region: "us-east-1",
 	})
-	_ = fs
+	if err != nil {
+		log.Fatal(err)
+	}
+	_ = disk
 }

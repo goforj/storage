@@ -6,7 +6,7 @@ package main
 import (
 	"fmt"
 	"github.com/goforj/storage"
-	"github.com/goforj/storage/driver/localstorage"
+	"github.com/goforj/storage/driver/memorystorage"
 	"log"
 )
 
@@ -15,11 +15,9 @@ func main() {
 	// Delete removes the object at path.
 
 	// Example: delete an object
-	disk, err := storage.Build(localstorage.Config{
-		Root: "/tmp/storage-delete",
-	})
+	disk, err := storage.Build(memorystorage.Config{})
 	if err != nil {
-		log.Fatalf("build local disk: %v", err)
+		log.Fatal(err)
 	}
 	const path = "docs/readme.txt"
 	if err := disk.Put(path, []byte("hello")); err != nil {

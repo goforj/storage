@@ -75,28 +75,6 @@ func useUnsignedPayload(stack *middleware.Stack) error {
 
 // Config defines an S3-backed storage disk.
 // @group Driver Config
-//
-// Example: define s3 storage config
-//
-//	cfg := s3storage.Config{
-//		Bucket: "uploads",
-//		Region: "us-east-1",
-//	}
-//	_ = cfg
-//
-// Example: define s3 storage config with all fields
-//
-//	cfg := s3storage.Config{
-//		Bucket:          "storage-demo",
-//		Endpoint:        "http://localhost:19000", // default: ""
-//		Region:          "us-east-1",
-//		AccessKeyID:     "storage-demo",           // default: ""
-//		SecretAccessKey: "storage-demo-password",  // default: ""
-//		UsePathStyle:    true,                     // default: false
-//		UnsignedPayload: false,                    // default: false
-//		Prefix:          "assets",                 // default: ""
-//	}
-//	_ = cfg
 type Config struct {
 	Bucket          string
 	Endpoint        string
@@ -126,16 +104,19 @@ func (c Config) ResolvedConfig() storagecore.ResolvedConfig {
 	}
 }
 
-// New constructs S3-backed storage using AWS SDK v2.
+// New prepares an S3 disk for an existing bucket. This example uses the default AWS credential chain.
 // @group Driver Constructors
 //
 // Example: s3 storage
 //
-//	fs, _ := s3storage.New(s3storage.Config{
+//	disk, err := s3storage.New(s3storage.Config{
 //		Bucket: "uploads",
 //		Region: "us-east-1",
 //	})
-//	_ = fs
+//	if err != nil {
+//		log.Fatal(err)
+//	}
+//	_ = disk
 func New(cfg Config) (storagecore.Storage, error) {
 	return newFromDiskConfig(context.Background(), cfg.ResolvedConfig())
 }

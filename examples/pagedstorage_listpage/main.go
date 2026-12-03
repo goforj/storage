@@ -17,18 +17,36 @@ func main() {
 	// Most drivers fetch the full current listing on each call. On S3, use
 	// WalkObjectsContext to process one provider page at a time.
 
-	// Example: list the first child of a directory
-	disk, _ := storage.Build(memorystorage.Config{})
-	_ = disk.Put("docs/a.txt", []byte("a"))
-	_ = disk.Put("docs/b.txt", []byte("b"))
+	// Example: list one child at a time
+	disk, err := storage.Build(memorystorage.Config{})
+	if err != nil {
+		log.Fatal(err)
+	}
+	if err := disk.Put("docs/a.txt", []byte("a")); err != nil {
+		log.Fatal(err)
+	}
+	if err := disk.Put("docs/b.txt", []byte("b")); err != nil {
+		log.Fatal(err)
+	}
 	paged, ok := disk.(storage.PagedStorage)
 	if !ok {
 		log.Fatal("disk does not support pagination")
 	}
-	page, err := paged.ListPage("docs", 0, 1)
-	if err != nil {
-		log.Fatalf("list directory page: %v", err)
+
+	for offset := 0; ; {
+		page, err := paged.ListPage("docs", offset, 1)
+		if err != nil {
+			log.Fatal(err)
+		}
+		for _, entry := range page.Entries {
+			fmt.Println(entry.Path)
+			// Output:
+			// docs/a.txt
+			// docs/b.txt
+		}
+		if !page.HasMore {
+			break
+		}
+		offset += len(page.Entries)
 	}
-	fmt.Println(page.Entries[0].Path, page.HasMore)
-	// Output: docs/a.txt true
 }

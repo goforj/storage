@@ -6,7 +6,8 @@ package main
 import (
 	"fmt"
 	"github.com/goforj/storage"
-	"github.com/goforj/storage/driver/localstorage"
+	"github.com/goforj/storage/driver/memorystorage"
+	"log"
 )
 
 // main keeps this generated storage example executable so documentation drift fails during compilation.
@@ -17,14 +18,20 @@ func main() {
 	// recursive traversal.
 
 	// Example: count files on a disk
-	disk, _ := storage.Build(localstorage.Config{
-		Root: "/tmp/storage-count-files",
-	})
-	_ = disk.MakeDir("docs/archive")
-	_ = disk.Put("docs/readme.txt", []byte("hello"))
-	_ = disk.Put("docs/archive/guide.txt", []byte("guide"))
-
-	total, _ := storage.CountFiles(disk, "docs")
+	disk, err := storage.Build(memorystorage.Config{})
+	if err != nil {
+		log.Fatal(err)
+	}
+	if err := disk.Put("docs/readme.txt", []byte("hello")); err != nil {
+		log.Fatal(err)
+	}
+	if err := disk.Put("docs/archive/guide.txt", []byte("guide")); err != nil {
+		log.Fatal(err)
+	}
+	total, err := storage.CountFiles(disk, "docs")
+	if err != nil {
+		log.Fatal(err)
+	}
 	fmt.Println(total)
 	// Output: 2
 }

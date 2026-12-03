@@ -10,16 +10,6 @@ import (
 
 // Manager holds named storage disks.
 // @group Manager
-//
-// Example: keep a manager for later disk lookups
-//
-//	mgr, _ := storage.New(storage.Config{
-//		Default: "local",
-//		Disks: map[storage.DiskName]storage.DriverConfig{
-//			"local": localstorage.Config{Root: "/tmp/storage-manager"},
-//		},
-//	})
-//	_ = mgr
 type Manager struct {
 	defaultDisk DiskName
 	disks       map[DiskName]Storage
@@ -33,14 +23,35 @@ type Manager struct {
 //
 // Example: build a manager with named disks
 //
-//	mgr, _ := storage.New(storage.Config{
-//		Default: "local",
+//	manager, err := storage.New(storage.Config{
+//		Default: "scratch",
 //		Disks: map[storage.DiskName]storage.DriverConfig{
-//			"local":  localstorage.Config{Root: "/tmp/storage-local"},
-//			"assets": localstorage.Config{Root: "/tmp/storage-assets", Prefix: "public"},
+//			"scratch": memorystorage.Config{},
+//			"uploads": memorystorage.Config{},
 //		},
 //	})
-//	_ = mgr
+//	if err != nil {
+//		log.Fatal(err)
+//	}
+//	uploads, err := manager.Disk("uploads")
+//	if err != nil {
+//		log.Fatal(err)
+//	}
+//
+//	if err := uploads.Put("notes/hello.txt", []byte("hello")); err != nil {
+//		log.Fatal(err)
+//	}
+//	// Both disks use the same path without sharing files.
+//	exists, err := manager.Default().Exists("notes/hello.txt")
+//	if err != nil {
+//		log.Fatal(err)
+//	}
+//	fmt.Println("On the default disk:", exists)
+//	// Output: On the default disk: false
+//
+//	if err := manager.Close(); err != nil {
+//		log.Fatal(err)
+//	}
 func New(cfg Config) (*Manager, error) {
 	if cfg.Default == "" {
 		return nil, fmt.Errorf("storage: default disk is required")
@@ -102,23 +113,6 @@ func New(cfg Config) (*Manager, error) {
 
 // Close releases all initialized disks once in reverse deterministic construction order.
 // @group Manager
-//
-// Example: close a manager after use
-//
-//	manager, err := storage.New(storage.Config{
-//		Default: "scratch",
-//		Disks: map[storage.DiskName]storage.DriverConfig{
-//			"scratch": memorystorage.Config{},
-//		},
-//	})
-//	if err != nil {
-//		log.Fatalf("create storage manager: %v", err)
-//	}
-//	if err := manager.Close(); err != nil {
-//		log.Fatalf("close storage manager: %v", err)
-//	}
-//	fmt.Println("storage closed")
-//	// Output: storage closed
 func (m *Manager) Close() error {
 	if m == nil {
 		return nil
@@ -164,19 +158,6 @@ func joinManagerCleanup(initErr, cleanupErr error) error {
 
 // Default returns the default disk or panics if misconfigured.
 // @group Manager
-//
-// Example: get the default disk
-//
-//	mgr, _ := storage.New(storage.Config{
-//		Default: "local",
-//		Disks: map[storage.DiskName]storage.DriverConfig{
-//			"local": localstorage.Config{Root: "/tmp/storage-default"},
-//		},
-//	})
-//
-//	fs := mgr.Default()
-//	fmt.Println(fs != nil)
-//	// Output: true
 func (m *Manager) Default() Storage {
 	d, ok := m.disks[m.defaultDisk]
 	if !ok {
@@ -187,20 +168,6 @@ func (m *Manager) Default() Storage {
 
 // Disk returns a named disk or an error if it does not exist.
 // @group Manager
-//
-// Example: get a named disk
-//
-//	mgr, _ := storage.New(storage.Config{
-//		Default: "local",
-//		Disks: map[storage.DiskName]storage.DriverConfig{
-//			"local":   localstorage.Config{Root: "/tmp/storage-default"},
-//			"uploads": localstorage.Config{Root: "/tmp/storage-uploads"},
-//		},
-//	})
-//
-//	fs, _ := mgr.Disk("uploads")
-//	fmt.Println(fs != nil)
-//	// Output: true
 func (m *Manager) Disk(name DiskName) (Storage, error) {
 	d, ok := m.disks[name]
 	if !ok {

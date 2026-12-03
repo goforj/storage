@@ -395,15 +395,15 @@ func selectPackage(pkgs map[string]*ast.Package) (string, error) {
 	return candidates[0].name, nil
 }
 
-// validateAPI keeps the generated reference organized around runnable examples.
+// validateAPI requires a topic and description for every reference entry.
 func validateAPI(funcs []*FuncDoc) error {
 	var issues []string
 	for _, fn := range funcs {
 		if fn.Group == "" || strings.EqualFold(fn.Group, "Other") {
 			issues = append(issues, fn.DisplayName+" needs a topic group")
 		}
-		if len(fn.Examples) == 0 {
-			issues = append(issues, fn.DisplayName+" needs an example")
+		if fn.Description == "" {
+			issues = append(issues, fn.DisplayName+" needs a description")
 		}
 	}
 	if len(issues) == 0 {

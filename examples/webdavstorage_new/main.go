@@ -14,8 +14,11 @@ func main() {
 	// New prepares a WebDAV disk at an existing collection URL.
 
 	// Example: initialize WebDAV
-	cfg := webdavstorage.Config{Endpoint: "https://files.example.com/remote.php/dav/files/backups/", User: "backups", Password: os.Getenv("WEBDAV_PASSWORD")}
-	disk, err := webdavstorage.New(cfg)
+	disk, err := webdavstorage.New(webdavstorage.Config{
+		Endpoint: "https://files.example.com/remote.php/dav/files/backups/",
+		User:     "backups",
+		Password: os.Getenv("WEBDAV_PASSWORD"),
+	})
 	if err != nil {
 		log.Fatal(err)
 	}

@@ -3,16 +3,22 @@
 // Command localstorage_new is generated so this documented storage example remains directly runnable.
 package main
 
-import "github.com/goforj/storage/driver/localstorage"
+import (
+	"github.com/goforj/storage/driver/localstorage"
+	"log"
+)
 
 // main keeps this generated storage example executable so documentation drift fails during compilation.
 func main() {
 	// New constructs local storage rooted at cfg.Root with an optional prefix.
 
 	// Example: local storage
-	fs, _ := localstorage.New(localstorage.Config{
-		Root:   "/tmp/storage-local",
+	disk, err := localstorage.New(localstorage.Config{
+		Root:   "./data",
 		Prefix: "sandbox",
 	})
-	_ = fs
+	if err != nil {
+		log.Fatal(err)
+	}
+	_ = disk
 }

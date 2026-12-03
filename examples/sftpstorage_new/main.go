@@ -3,17 +3,26 @@
 // Command sftpstorage_new is generated so this documented storage example remains directly runnable.
 package main
 
-import "github.com/goforj/storage/driver/sftpstorage"
+import (
+	"github.com/goforj/storage/driver/sftpstorage"
+	"io"
+	"log"
+	"os"
+)
 
 // main keeps this generated storage example executable so documentation drift fails during compilation.
 func main() {
-	// New constructs SFTP-backed storage using ssh and pkg/sftp.
+	// New connects to an SFTP server and verifies its host key. Set SFTP_KEY_PATH to your private key file and SFTP_KNOWN_HOSTS to a known_hosts file that contains the server's key.
 
 	// Example: sftp storage
-	fs, _ := sftpstorage.New(sftpstorage.Config{
-		Host:     "127.0.0.1",
-		User:     "demo",
-		Password: "secret",
+	disk, err := sftpstorage.New(sftpstorage.Config{
+		Host:           "files.example.com",
+		User:           "backups",
+		KeyPath:        os.Getenv("SFTP_KEY_PATH"),
+		KnownHostsPath: os.Getenv("SFTP_KNOWN_HOSTS"),
 	})
-	_ = fs
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer disk.(io.Closer).Close()
 }

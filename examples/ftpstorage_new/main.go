@@ -3,17 +3,25 @@
 // Command ftpstorage_new is generated so this documented storage example remains directly runnable.
 package main
 
-import "github.com/goforj/storage/driver/ftpstorage"
+import (
+	"github.com/goforj/storage/driver/ftpstorage"
+	"io"
+	"log"
+	"os"
+)
 
 // main keeps this generated storage example executable so documentation drift fails during compilation.
 func main() {
-	// New constructs FTP-backed storage using jlaffaye/ftp.
+	// New connects to an existing FTP server using the supplied credentials.
 
 	// Example: ftp storage
-	fs, _ := ftpstorage.New(ftpstorage.Config{
-		Host:     "127.0.0.1",
-		User:     "demo",
-		Password: "secret",
+	disk, err := ftpstorage.New(ftpstorage.Config{
+		Host:     "files.example.com",
+		User:     "backups",
+		Password: os.Getenv("FTP_PASSWORD"),
 	})
-	_ = fs
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer disk.(io.Closer).Close()
 }

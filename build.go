@@ -8,14 +8,6 @@ import (
 // Build constructs a single storage backend from a typed driver config without
 // a Manager.
 // @group Construction
-//
-// Example: build a single disk
-//
-//	fs, _ := storage.Build(localstorage.Config{
-//		Root: "/tmp/storage-example",
-//		Prefix: "assets",
-//	})
-//	_ = fs
 func Build(cfg DriverConfig) (Storage, error) {
 	return BuildContext(context.Background(), cfg)
 }

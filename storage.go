@@ -26,79 +26,59 @@ import (
 //   - Unsupported operations should return ErrUnsupported.
 //
 // @group Files
-//
-// Example: use the storage interface
-//
-//	var disk storage.Storage
-//	disk, _ = storage.Build(localstorage.Config{
-//		Root: "/tmp/storage-interface",
-//	})
-//	_ = disk
 type Storage interface {
 	// WithContext returns a derived storage handle bound to ctx for subsequent operations. Closing a derived handle also closes the shared driver if it supports Close. Let the owner close the disk after all users finish.
 	// @group Context
 	//
-	// Example: bind a timeout to storage operations
+	// Example: observe cancellation during an operation
 	//
-	//	disk, _ := storage.Build(localstorage.Config{
-	//		Root: "/tmp/storage-with-context",
-	//	})
-	//	_ = disk.Put("docs/readme.txt", []byte("hello"))
+	//	disk, err := storage.Build(memorystorage.Config{})
+	//	if err != nil {
+	//		log.Fatal(err)
+	//	}
 	//
-	//	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
-	//	defer cancel()
+	//	ctx, cancel := context.WithCancel(context.Background())
+	//	cancel()
 	//
-	//	data, _ := disk.WithContext(ctx).Get("docs/readme.txt")
-	//	fmt.Println(string(data))
-	//	// Output: hello
+	//	_, err = disk.WithContext(ctx).Get("docs/readme.txt")
+	//	fmt.Println(errors.Is(err, context.Canceled))
+	//	// Output: true
 	WithContext(ctx context.Context) Storage
 
 	// Get reads the object at path.
-	//
-	// Example: read an object
-	//
-	//	disk, _ := storage.Build(localstorage.Config{
-	//		Root: "/tmp/storage-get",
-	//	})
-	//	_ = disk.Put("docs/readme.txt", []byte("hello"))
-	//
-	//	data, _ := disk.Get("docs/readme.txt")
-	//	fmt.Println(string(data))
-	//	// Output: hello
 	Get(p string) ([]byte, error)
 
 	// Put writes an object at path, overwriting any existing object.
 	//
 	// Example: write an object
 	//
-	//	disk, _ := storage.Build(localstorage.Config{
-	//		Root: "/tmp/storage-put",
-	//	})
-	//	_ = disk.Put("docs/readme.txt", []byte("hello"))
-	//	fmt.Println("stored")
-	//	// Output: stored
+	//	disk, err := storage.Build(memorystorage.Config{})
+	//	if err != nil {
+	//		log.Fatal(err)
+	//	}
+	//	if err := disk.Put("docs/readme.txt", []byte("hello")); err != nil {
+	//		log.Fatal(err)
+	//	}
+	//
+	//	entry, err := disk.Stat("docs/readme.txt")
+	//	if err != nil {
+	//		log.Fatal(err)
+	//	}
+	//	fmt.Println(entry.Path, entry.Size)
+	//	// Output: docs/readme.txt 5
 	Put(p string, contents []byte) error
 
 	// MakeDir creates a directory-like entry at path.
 	// @group Directories
-	//
-	// Example: create a directory
-	//
-	//	disk, _ := storage.Build(localstorage.Config{
-	//		Root: "/tmp/storage-mkdir",
-	//	})
-	//	_ = disk.MakeDir("docs/archive")
 	MakeDir(p string) error
 
 	// Delete removes the object at path.
 	//
 	// Example: delete an object
 	//
-	//	disk, err := storage.Build(localstorage.Config{
-	//		Root: "/tmp/storage-delete",
-	//	})
+	//	disk, err := storage.Build(memorystorage.Config{})
 	//	if err != nil {
-	//		log.Fatalf("build local disk: %v", err)
+	//		log.Fatal(err)
 	//	}
 	//	const path = "docs/readme.txt"
 	//	if err := disk.Put(path, []byte("hello")); err != nil {
@@ -117,31 +97,9 @@ type Storage interface {
 	Delete(p string) error
 
 	// Stat returns the entry at path.
-	//
-	// Example: stat an object
-	//
-	//	disk, _ := storage.Build(localstorage.Config{
-	//		Root: "/tmp/storage-stat",
-	//	})
-	//	_ = disk.Put("docs/readme.txt", []byte("hello"))
-	//
-	//	entry, _ := disk.Stat("docs/readme.txt")
-	//	fmt.Println(entry.Path, entry.Size)
-	//	// Output: docs/readme.txt 5
 	Stat(p string) (Entry, error)
 
 	// Exists reports whether an object exists at path.
-	//
-	// Example: check for an object
-	//
-	//	disk, _ := storage.Build(localstorage.Config{
-	//		Root: "/tmp/storage-exists",
-	//	})
-	//	_ = disk.Put("docs/readme.txt", []byte("hello"))
-	//
-	//	ok, _ := disk.Exists("docs/readme.txt")
-	//	fmt.Println(ok)
-	//	// Output: true
 	Exists(p string) (bool, error)
 
 	// List returns the immediate children under path.
@@ -149,50 +107,49 @@ type Storage interface {
 	//
 	// Example: list a directory
 	//
-	//	disk, _ := storage.Build(localstorage.Config{
-	//		Root: "/tmp/storage-list",
-	//	})
-	//	_ = disk.Put("docs/readme.txt", []byte("hello"))
+	//	disk, err := storage.Build(memorystorage.Config{})
+	//	if err != nil {
+	//		log.Fatal(err)
+	//	}
+	//	if err := disk.Put("docs/readme.txt", []byte("hello")); err != nil {
+	//		log.Fatal(err)
+	//	}
 	//
-	//	entries, _ := disk.List("docs")
-	//	fmt.Println(entries[0].Path)
+	//	entries, err := disk.List("docs")
+	//	if err != nil {
+	//		log.Fatal(err)
+	//	}
+	//	for _, entry := range entries {
+	//		fmt.Println(entry.Path)
+	//	}
 	//	// Output: docs/readme.txt
 	List(p string) ([]Entry, error)
 
 	// Walk visits entries recursively in deterministic path order.
 	// @group Directories
 	//
-	// Example: walk a local directory
+	// Example: walk a directory tree
 	//
-	//	disk, _ := storage.Build(localstorage.Config{
-	//		Root: "/tmp/storage-walk",
-	//	})
-	//	_ = disk.Put("docs/readme.txt", []byte("hello"))
+	//	disk, err := storage.Build(memorystorage.Config{})
+	//	if err != nil {
+	//		log.Fatal(err)
+	//	}
+	//	if err := disk.Put("docs/archive/guide.txt", []byte("hello")); err != nil {
+	//		log.Fatal(err)
+	//	}
 	//
-	//	err := disk.Walk("", func(entry storage.Entry) error {
+	//	if err := disk.Walk("docs", func(entry storage.Entry) error {
 	//		fmt.Println(entry.Path)
+	//		// Output:
+	//		// docs/archive
+	//		// docs/archive/guide.txt
 	//		return nil
-	//	})
-	//	fmt.Println(err == nil)
-	//	// Output:
-	//	// docs
-	//	// docs/readme.txt
-	//	// true
+	//	}); err != nil {
+	//		log.Fatal(err)
+	//	}
 	Walk(p string, fn func(Entry) error) error
 
 	// Copy copies the object at src to dst.
-	//
-	// Example: copy an object
-	//
-	//	disk, _ := storage.Build(localstorage.Config{
-	//		Root: "/tmp/storage-copy",
-	//	})
-	//	_ = disk.Put("docs/readme.txt", []byte("hello"))
-	//	_ = disk.Copy("docs/readme.txt", "docs/copy.txt")
-	//
-	//	data, _ := disk.Get("docs/copy.txt")
-	//	fmt.Println(string(data))
-	//	// Output: hello
 	Copy(src, dst string) error
 
 	// Move moves the object or directory tree at src to dst.
@@ -207,103 +164,91 @@ type Storage interface {
 	//
 	// Example: move an object
 	//
-	//	disk, _ := storage.Build(localstorage.Config{
-	//		Root: "/tmp/storage-move",
-	//	})
-	//	_ = disk.Put("docs/readme.txt", []byte("hello"))
-	//	_ = disk.Move("docs/readme.txt", "docs/archive.txt")
+	//	disk, err := storage.Build(memorystorage.Config{})
+	//	if err != nil {
+	//		log.Fatal(err)
+	//	}
+	//	if err := disk.Put("docs/readme.txt", []byte("hello")); err != nil {
+	//		log.Fatal(err)
+	//	}
 	//
-	//	ok, _ := disk.Exists("docs/readme.txt")
-	//	fmt.Println(ok)
-	//	// Output: false
-	//
-	// Example: move a directory tree
-	//
-	//	disk, _ := storage.Build(localstorage.Config{
-	//		Root: "/tmp/storage-move-dir",
-	//	})
-	//	_ = disk.MakeDir("docs/archive")
-	//	_ = disk.Put("docs/archive/readme.txt", []byte("hello"))
-	//	_ = disk.Move("docs/archive", "docs/published")
-	//
-	//	entry, _ := disk.Stat("docs/published")
-	//	fmt.Println(entry.IsDir)
-	//	// Output: true
+	//	if err := disk.Move("docs/readme.txt", "archive/readme.txt"); err != nil {
+	//		log.Fatal(err)
+	//	}
+	//	data, err := disk.Get("archive/readme.txt")
+	//	if err != nil {
+	//		log.Fatal(err)
+	//	}
+	//	fmt.Println(string(data))
+	//	// Output: hello
 	Move(src, dst string) error
 
 	// URL returns a usable access URL when the driver supports it.
 	//
-	// Example: request an object url
-	//
-	//	disk, _ := storage.Build(s3storage.Config{
-	//		Bucket: "uploads",
-	//		Region: "us-east-1",
-	//	})
-	//
-	//	url, _ := disk.URL("docs/readme.txt")
-	//	_ = url
-	//
 	// Example: handle unsupported url generation
 	//
-	//	disk, _ := storage.Build(localstorage.Config{
-	//		Root: "/tmp/storage-url",
-	//	})
+	//	disk, err := storage.Build(memorystorage.Config{})
+	//	if err != nil {
+	//		log.Fatal(err)
+	//	}
 	//
-	//	_, err := disk.URL("docs/readme.txt")
-	//	fmt.Println(errors.Is(err, storage.ErrUnsupported))
-	//	// Output: true
+	//	if err := disk.Put("docs/readme.txt", []byte("hello")); err != nil {
+	//		log.Fatal(err)
+	//	}
+	//
+	//	_, err = disk.URL("docs/readme.txt")
+	//	fmt.Println("URL unsupported:", errors.Is(err, storage.ErrUnsupported))
+	//	// Output: URL unsupported: true
 	URL(p string) (string, error)
 }
 
 // ListPageResult describes a paginated one-level directory listing.
 // @group Directories
-//
-// Example: find the offset for the next page
-//
-//	page := storage.ListPageResult{
-//		Entries: []storage.Entry{{Path: "notes.txt"}},
-//		Offset:  0,
-//		Limit:   1,
-//		HasMore: true,
-//	}
-//	if page.HasMore {
-//		fmt.Println("Next offset:", page.Offset+len(page.Entries))
-//		// Output: Next offset: 1
-//	}
 type ListPageResult = storagecore.ListPageResult
 
 // PagedStorage exposes paginated one-level listing when a backend can support it.
 // Use Storage for the common path and type-assert to PagedStorage when you need
 // backend-driven pagination.
 // @group Directories
-//
-// Example: discover pagination support on a disk
-//
-//	disk, _ := storage.Build(memorystorage.Config{})
-//	_, ok := disk.(storage.PagedStorage)
-//	fmt.Println("Pagination available:", ok)
-//	// Output: Pagination available: true
 type PagedStorage interface {
 	// ListPage returns one page of immediate children under path.
 	//
 	// Most drivers fetch the full current listing on each call. On S3, use
 	// WalkObjectsContext to process one provider page at a time.
 	//
-	// Example: list the first child of a directory
+	// Example: list one child at a time
 	//
-	//	disk, _ := storage.Build(memorystorage.Config{})
-	//	_ = disk.Put("docs/a.txt", []byte("a"))
-	//	_ = disk.Put("docs/b.txt", []byte("b"))
+	//	disk, err := storage.Build(memorystorage.Config{})
+	//	if err != nil {
+	//		log.Fatal(err)
+	//	}
+	//	if err := disk.Put("docs/a.txt", []byte("a")); err != nil {
+	//		log.Fatal(err)
+	//	}
+	//	if err := disk.Put("docs/b.txt", []byte("b")); err != nil {
+	//		log.Fatal(err)
+	//	}
 	//	paged, ok := disk.(storage.PagedStorage)
 	//	if !ok {
 	//		log.Fatal("disk does not support pagination")
 	//	}
-	//	page, err := paged.ListPage("docs", 0, 1)
-	//	if err != nil {
-	//		log.Fatalf("list directory page: %v", err)
+	//
+	//	for offset := 0; ; {
+	//		page, err := paged.ListPage("docs", offset, 1)
+	//		if err != nil {
+	//			log.Fatal(err)
+	//		}
+	//		for _, entry := range page.Entries {
+	//			fmt.Println(entry.Path)
+	//			// Output:
+	//			// docs/a.txt
+	//			// docs/b.txt
+	//		}
+	//		if !page.HasMore {
+	//			break
+	//		}
+	//		offset += len(page.Entries)
 	//	}
-	//	fmt.Println(page.Entries[0].Path, page.HasMore)
-	//	// Output: docs/a.txt true
 	ListPage(p string, offset, limit int) (ListPageResult, error)
 }
 
@@ -313,16 +258,6 @@ type PagedStorage interface {
 // Directory-like entries are listing artifacts, not a promise of POSIX-style
 // storage semantics.
 // @group Directories
-//
-// Example: inspect a listed entry
-//
-//	entry := storage.Entry{
-//		Path:  "docs/readme.txt",
-//		Size:  5,
-//		IsDir: false,
-//	}
-//	fmt.Println(entry.Path, entry.IsDir)
-//	// Output: docs/readme.txt false
 type Entry = storagecore.Entry
 
 var (
@@ -351,24 +286,11 @@ func PaginateEntries(entries []Entry, offset, limit int) ListPageResult {
 
 // DiskName is a typed identifier for configured disks.
 // @group Manager
-//
-// Example: declare a disk name
-//
-//	const uploads storage.DiskName = "uploads"
-//	fmt.Println(uploads)
-//	// Output: uploads
 type DiskName = storagecore.DiskName
 
-// DriverConfig is implemented by typed driver configs such as local.Config or
+// DriverConfig is implemented by typed driver configs such as localstorage.Config or
 // s3storage.Config. It is the public config boundary for Manager and Build.
 // @group Construction
-//
-// Example: pass a typed driver config
-//
-//	var cfg storage.DriverConfig = localstorage.Config{
-//		Root: "/tmp/storage-config",
-//	}
-//	_ = cfg
 type DriverConfig interface {
 	DriverName() string
 	ResolvedConfig() ResolvedConfig
@@ -376,16 +298,6 @@ type DriverConfig interface {
 
 // Config defines named disks using typed driver configs.
 // @group Manager
-//
-// Example: define manager config
-//
-//	cfg := storage.Config{
-//		Default: "local",
-//		Disks: map[storage.DiskName]storage.DriverConfig{
-//			"local": localstorage.Config{Root: "/tmp/storage-manager"},
-//		},
-//	}
-//	_ = cfg
 type Config struct {
 	Default DiskName
 	Disks   map[DiskName]DriverConfig
@@ -395,16 +307,6 @@ type Config struct {
 // Users should prefer typed driver configs and treat this as registry adapter
 // glue, not the primary construction API.
 // @group Construction
-//
-// Example: inspect a resolved config in a driver factory
-//
-//	factory := storage.DriverFactory(func(ctx context.Context, cfg storage.ResolvedConfig) (storage.Storage, error) {
-//		fmt.Println(cfg.Driver)
-//		// Output: memory
-//		return nil, nil
-//	})
-//
-//	_, _ = factory(context.Background(), storage.ResolvedConfig{Driver: "memory"})
 type ResolvedConfig = storagecore.ResolvedConfig
 
 // NormalizePath cleans a user path, normalizes separators, and rejects attempts
@@ -415,8 +317,11 @@ type ResolvedConfig = storagecore.ResolvedConfig
 //
 // Example: normalize a user path
 //
-//	p, _ := storage.NormalizePath(" /avatars//user-1.png ")
-//	fmt.Println(p)
+//	path, err := storage.NormalizePath(" /avatars//user-1.png ")
+//	if err != nil {
+//		log.Fatal(err)
+//	}
+//	fmt.Println(path)
 //	// Output: avatars/user-1.png
 func NormalizePath(p string) (string, error) {
 	return storagecore.NormalizePath(p)

@@ -53,24 +53,6 @@ return redis.call("HSTRLEN", KEYS[1], ARGV[1])
 //
 // When upgrading from v0.4.6 or earlier, stop all storage clients sharing a database and prefix, upgrade them together, then restart them. Older clients cannot read the v2 index written by newer clients.
 // @group Driver Config
-//
-// Example: define redis storage config
-//
-//	cfg := redisstorage.Config{
-//		Addr: "127.0.0.1:6379",
-//	}
-//	_ = cfg
-//
-// Example: define redis storage config with all fields
-//
-//	cfg := redisstorage.Config{
-//		Addr:     "127.0.0.1:6379",
-//		Username: "",
-//		Password: "",
-//		DB:       0,
-//		Prefix:   "scratch", // default: ""
-//	}
-//	_ = cfg
 type Config struct {
 	Addr     string
 	Username string
@@ -99,11 +81,14 @@ func (c Config) ResolvedConfig() storagecore.ResolvedConfig {
 //
 // Example: redis storage
 //
-//	fs, _ := redisstorage.New(redisstorage.Config{
+//	disk, err := redisstorage.New(redisstorage.Config{
 //		Addr:   "127.0.0.1:6379",
 //		Prefix: "scratch",
 //	})
-//	_ = fs
+//	if err != nil {
+//		log.Fatal(err)
+//	}
+//	defer disk.(io.Closer).Close()
 func New(cfg Config) (storagecore.Storage, error) {
 	return newFromDiskConfig(context.Background(), cfg.ResolvedConfig())
 }

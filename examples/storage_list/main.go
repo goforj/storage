@@ -6,7 +6,8 @@ package main
 import (
 	"fmt"
 	"github.com/goforj/storage"
-	"github.com/goforj/storage/driver/localstorage"
+	"github.com/goforj/storage/driver/memorystorage"
+	"log"
 )
 
 // main keeps this generated storage example executable so documentation drift fails during compilation.
@@ -14,12 +15,20 @@ func main() {
 	// List returns the immediate children under path.
 
 	// Example: list a directory
-	disk, _ := storage.Build(localstorage.Config{
-		Root: "/tmp/storage-list",
-	})
-	_ = disk.Put("docs/readme.txt", []byte("hello"))
+	disk, err := storage.Build(memorystorage.Config{})
+	if err != nil {
+		log.Fatal(err)
+	}
+	if err := disk.Put("docs/readme.txt", []byte("hello")); err != nil {
+		log.Fatal(err)
+	}
 
-	entries, _ := disk.List("docs")
-	fmt.Println(entries[0].Path)
+	entries, err := disk.List("docs")
+	if err != nil {
+		log.Fatal(err)
+	}
+	for _, entry := range entries {
+		fmt.Println(entry.Path)
+	}
 	// Output: docs/readme.txt
 }

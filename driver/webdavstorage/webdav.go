@@ -22,11 +22,6 @@ import (
 //
 // Copy and move require an unused destination. File deletion requires a strong ETag and a server that honors If-Match. Support for other operations depends on the server.
 // @group Driver Config
-//
-// Example: configure WebDAV
-//
-//	cfg := webdavstorage.Config{Endpoint: "https://files.example.com/remote.php/dav/files/backups/", User: "backups", Password: os.Getenv("WEBDAV_PASSWORD")}
-//	_ = cfg
 type Config struct {
 	Endpoint string
 	User     string
@@ -35,20 +30,10 @@ type Config struct {
 
 // DriverName identifies the WebDAV driver.
 // @group Driver Config
-//
-// Example: identify the registered driver
-//
-//	fmt.Println((webdavstorage.Config{}).DriverName())
-//	// Output: webdav
 func (Config) DriverName() string { return "webdav" }
 
 // ResolvedConfig carries WebDAV settings to registry-based construction.
 // @group Driver Config
-//
-// Example: inspect the resolved driver name
-//
-//	fmt.Println((webdavstorage.Config{}).ResolvedConfig().Driver)
-//	// Output: webdav
 func (c Config) ResolvedConfig() storagecore.ResolvedConfig {
 	return storagecore.ResolvedConfig{Driver: c.DriverName(), RemoteEndpoint: c.Endpoint, WebDAVUser: c.User, WebDAVPassword: c.Password}
 }
@@ -61,8 +46,11 @@ func init() { storagecore.RegisterDriver((Config{}).DriverName(), open) }
 //
 // Example: initialize WebDAV
 //
-//	cfg := webdavstorage.Config{Endpoint: "https://files.example.com/remote.php/dav/files/backups/", User: "backups", Password: os.Getenv("WEBDAV_PASSWORD")}
-//	disk, err := webdavstorage.New(cfg)
+//	disk, err := webdavstorage.New(webdavstorage.Config{
+//		Endpoint: "https://files.example.com/remote.php/dav/files/backups/",
+//		User:     "backups",
+//		Password: os.Getenv("WEBDAV_PASSWORD"),
+//	})
 //	if err != nil {
 //		log.Fatal(err)
 //	}

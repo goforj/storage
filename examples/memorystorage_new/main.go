@@ -3,15 +3,19 @@
 // Command memorystorage_new is generated so this documented storage example remains directly runnable.
 package main
 
-import "github.com/goforj/storage/driver/memorystorage"
+import (
+	"github.com/goforj/storage/driver/memorystorage"
+	"log"
+)
 
 // main keeps this generated storage example executable so documentation drift fails during compilation.
 func main() {
 	// New constructs in-memory storage.
 
 	// Example: memory storage
-	fs, _ := memorystorage.New(memorystorage.Config{
-		Prefix: "sandbox",
-	})
-	_ = fs
+	disk, err := memorystorage.New(memorystorage.Config{})
+	if err != nil {
+		log.Fatal(err)
+	}
+	_ = disk
 }

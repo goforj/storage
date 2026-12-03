@@ -6,7 +6,8 @@ package main
 import (
 	"fmt"
 	"github.com/goforj/storage"
-	"github.com/goforj/storage/driver/localstorage"
+	"github.com/goforj/storage/driver/memorystorage"
+	"log"
 )
 
 // main keeps this generated storage example executable so documentation drift fails during compilation.
@@ -14,10 +15,18 @@ func main() {
 	// Put writes an object at path, overwriting any existing object.
 
 	// Example: write an object
-	disk, _ := storage.Build(localstorage.Config{
-		Root: "/tmp/storage-put",
-	})
-	_ = disk.Put("docs/readme.txt", []byte("hello"))
-	fmt.Println("stored")
-	// Output: stored
+	disk, err := storage.Build(memorystorage.Config{})
+	if err != nil {
+		log.Fatal(err)
+	}
+	if err := disk.Put("docs/readme.txt", []byte("hello")); err != nil {
+		log.Fatal(err)
+	}
+
+	entry, err := disk.Stat("docs/readme.txt")
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(entry.Path, entry.Size)
+	// Output: docs/readme.txt 5
 }

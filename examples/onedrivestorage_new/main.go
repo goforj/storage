@@ -15,13 +15,12 @@ func main() {
 	// New prepares a disk using a caller-managed Graph credential.
 
 	// Example: initialize OneDrive
-	cfg := onedrivestorage.Config{
+	disk, err := onedrivestorage.New(onedrivestorage.Config{
 		DriveID: "document-library-id",
 		TokenSource: func(context.Context) (string, error) {
 			return os.Getenv("ONEDRIVE_ACCESS_TOKEN"), nil
 		},
-	}
-	disk, err := onedrivestorage.New(cfg)
+	})
 	if err != nil {
 		log.Fatal(err)
 	}

@@ -12,16 +12,15 @@ import (
 
 // main keeps this generated storage example executable so documentation drift fails during compilation.
 func main() {
-	// New builds a disk that obtains a fresh bearer token for each request.
+	// New prepares a Google Drive disk that calls your token source for each request.
 
 	// Example: initialize Google Drive
-	cfg := googledrivestorage.Config{
+	disk, err := googledrivestorage.New(googledrivestorage.Config{
 		FolderID: "backup-folder-id",
 		TokenSource: func(context.Context) (string, error) {
 			return os.Getenv("GOOGLE_DRIVE_ACCESS_TOKEN"), nil
 		},
-	}
-	disk, err := googledrivestorage.New(cfg)
+	})
 	if err != nil {
 		log.Fatal(err)
 	}

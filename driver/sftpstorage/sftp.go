@@ -71,29 +71,6 @@ type realSFTPClient struct {
 //
 // If you cancel a write, let cleanup finish before closing the disk. A .storage-tmp- file may remain if cleanup cannot reach the server.
 // @group Driver Config
-//
-// Example: define sftp storage config
-//
-//	cfg := sftpstorage.Config{
-//		Host:     "127.0.0.1",
-//		User:     "demo",
-//		Password: "secret",
-//	}
-//	_ = cfg
-//
-// Example: define sftp storage config with all fields
-//
-//	cfg := sftpstorage.Config{
-//		Host:                  "127.0.0.1",
-//		Port:                  22,            // default: 22
-//		User:                  "demo",        // default: "root"
-//		Password:              "secret",      // default: ""
-//		KeyPath:               "/path/id_ed25519",      // default: ""
-//		KnownHostsPath:        "/path/known_hosts",     // default: ""
-//		InsecureIgnoreHostKey: false,         // default: false
-//		Prefix:                "uploads",     // default: ""
-//	}
-//	_ = cfg
 type Config struct {
 	Host                  string
 	Port                  int
@@ -123,17 +100,21 @@ func (c Config) ResolvedConfig() storagecore.ResolvedConfig {
 	}
 }
 
-// New constructs SFTP-backed storage using ssh and pkg/sftp.
+// New connects to an SFTP server and verifies its host key. Set SFTP_KEY_PATH to your private key file and SFTP_KNOWN_HOSTS to a known_hosts file that contains the server's key.
 // @group Driver Constructors
 //
 // Example: sftp storage
 //
-//	fs, _ := sftpstorage.New(sftpstorage.Config{
-//		Host:     "127.0.0.1",
-//		User:     "demo",
-//		Password: "secret",
+//	disk, err := sftpstorage.New(sftpstorage.Config{
+//		Host:           "files.example.com",
+//		User:           "backups",
+//		KeyPath:        os.Getenv("SFTP_KEY_PATH"),
+//		KnownHostsPath: os.Getenv("SFTP_KNOWN_HOSTS"),
 //	})
-//	_ = fs
+//	if err != nil {
+//		log.Fatal(err)
+//	}
+//	defer disk.(io.Closer).Close()
 func New(cfg Config) (storagecore.Storage, error) {
 	return newFromDiskConfig(context.Background(), cfg.ResolvedConfig())
 }

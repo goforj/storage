@@ -52,18 +52,18 @@ func TestRenderAPIKeepsLinksReadable(t *testing.T) {
 	}
 }
 
-// TestValidateAPI checks that every entry needs an example and a topic group.
+// TestValidateAPI checks that entries need a topic group and description.
 func TestValidateAPI(t *testing.T) {
-	examples := []Example{{Code: "fmt.Println(1)"}}
+	const description = "Build constructs a disk."
 	for _, tt := range []struct {
 		name string
 		doc  FuncDoc
 		want string
 	}{
-		{"complete", FuncDoc{DisplayName: "Build", Group: "Construction", Examples: examples}, ""},
-		{"no group", FuncDoc{DisplayName: "Build", Examples: examples}, "Build needs a topic group"},
-		{"catch-all group", FuncDoc{DisplayName: "Build", Group: "Other", Examples: examples}, "Build needs a topic group"},
-		{"no example", FuncDoc{DisplayName: "Build", Group: "Construction"}, "Build needs an example"},
+		{"complete", FuncDoc{DisplayName: "Build", Group: "Construction", Description: description}, ""},
+		{"no group", FuncDoc{DisplayName: "Build", Description: description}, "Build needs a topic group"},
+		{"catch-all group", FuncDoc{DisplayName: "Build", Group: "Other", Description: description}, "Build needs a topic group"},
+		{"no description", FuncDoc{DisplayName: "Build", Group: "Construction"}, "Build needs a description"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			err := validateAPI([]*FuncDoc{&tt.doc})

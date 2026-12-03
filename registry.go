@@ -9,23 +9,10 @@ import (
 
 // DriverFactory constructs a Storage for a given normalized disk configuration.
 // @group Construction
-//
-// Example: declare a driver factory
-//
-//	factory := storage.DriverFactory(func(ctx context.Context, cfg storage.ResolvedConfig) (storage.Storage, error) {
-//		return nil, nil
-//	})
-//	_ = factory
 type DriverFactory func(ctx context.Context, cfg ResolvedConfig) (Storage, error)
 
 // RegisterDriver makes a driver available to the Manager. It panics on duplicate registrations.
 // @group Manager
-//
-// Example: register a custom driver
-//
-//	storage.RegisterDriver("memory", func(ctx context.Context, cfg storage.ResolvedConfig) (storage.Storage, error) {
-//		return nil, nil
-//	})
 func RegisterDriver(name string, factory DriverFactory) {
 	if factory == nil {
 		panic(fmt.Sprintf("storage: driver %q factory is nil", name))
