@@ -10,6 +10,8 @@ import (
 
 // Storage defines the synchronous object and directory operations implemented by every driver.
 type Storage interface {
+	// Close releases driver-owned resources. It returns nil when there is nothing to release.
+	Close() error
 	Get(p string) ([]byte, error)
 	Put(p string, contents []byte) error
 	MakeDir(p string) error

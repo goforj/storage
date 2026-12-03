@@ -24,9 +24,9 @@ type storageContextBinder interface {
 }
 
 type storageLifecycle struct {
-	once   sync.Once
-	closer interface{ Close() error }
-	err    error
+	once sync.Once
+	disk storagecore.Storage
+	err  error
 }
 
 // wrapStorage discovers optional driver capabilities and creates a shared close lifecycle.
@@ -36,14 +36,10 @@ func wrapStorage(inner storagecore.Storage) Storage {
 
 // wrapStorageWithLifecycle preserves one underlying closer across context-bound handles.
 func wrapStorageWithLifecycle(inner storagecore.Storage, lifecycle *storageLifecycle) Storage {
-	wrapped := &boundStorage{
-		inner: inner,
+	if lifecycle == nil {
+		lifecycle = &storageLifecycle{disk: inner}
 	}
-	if lifecycle != nil {
-		wrapped.lifecycle = lifecycle
-	} else if closer, ok := inner.(interface{ Close() error }); ok {
-		wrapped.lifecycle = &storageLifecycle{closer: closer}
-	}
+	wrapped := &boundStorage{inner: inner, lifecycle: lifecycle}
 	if binder, ok := inner.(storageContextBinder); ok {
 		wrapped.binder = binder
 	}
@@ -61,11 +57,11 @@ func wrapStorageWithLifecycle(inner storagecore.Storage, lifecycle *storageLifec
 
 // Close releases the underlying driver's resources once across all context-bound clones.
 func (s *boundStorage) Close() error {
-	if s == nil || s.lifecycle == nil || s.lifecycle.closer == nil {
+	if s == nil {
 		return nil
 	}
 	s.lifecycle.once.Do(func() {
-		s.lifecycle.err = s.lifecycle.closer.Close()
+		s.lifecycle.err = s.lifecycle.disk.Close()
 	})
 	return s.lifecycle.err
 }

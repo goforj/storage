@@ -60,6 +60,9 @@ func (c Config) ResolvedConfig() storagecore.ResolvedConfig {
 	}
 }
 
+// Close returns nil because the memory driver owns no external resources.
+func (d *driver) Close() error { return nil }
+
 // New constructs in-memory storage.
 // @group Driver Constructors
 //

@@ -10,8 +10,9 @@ import (
 
 type binderOnlyStorage struct {
 	stubFS
-	ctx    context.Context
-	closes *atomic.Int32
+	ctx      context.Context
+	closes   *atomic.Int32
+	closeErr error
 }
 
 // WithContext is the only context-aware surface exposed by binderOnlyStorage.
@@ -32,7 +33,7 @@ func (s *binderOnlyStorage) Get(string) ([]byte, error) {
 // Close records lifecycle delegation across context-derived handles.
 func (s *binderOnlyStorage) Close() error {
 	s.closes.Add(1)
-	return nil
+	return s.closeErr
 }
 
 type nilBinderStorage struct{ stubFS }
@@ -78,6 +79,9 @@ func (coreStub) Copy(string, string) error { return nil }
 
 // Move accepts core relocation.
 func (coreStub) Move(string, string) error { return nil }
+
+// Close releases no resources for this test disk.
+func (s coreStub) Close() error { return nil }
 
 // URL returns an empty core address.
 func (coreStub) URL(string) (string, error) { return "", nil }
@@ -194,12 +198,21 @@ func (w contextCounterWalker) WalkContext(ctx context.Context, _ string, fn func
 	return nil
 }
 
+// TestBoundStorageCloseNil verifies cleanup is safe with a nil wrapped disk.
+func TestBoundStorageCloseNil(t *testing.T) {
+	var disk *boundStorage
+	if err := disk.Close(); err != nil {
+		t.Fatalf("Close on nil disk: %v", err)
+	}
+}
+
 // TestRegisteredPublicContextBinderIsPreserved verifies custom binding and one shared Close survive registry adaptation.
 func TestRegisteredPublicContextBinderIsPreserved(t *testing.T) {
 	name := uniqueTestDriverName("binder-only")
 	var closes atomic.Int32
+	closeErr := errors.New("driver close failed")
 	RegisterDriver(name, func(context.Context, ResolvedConfig) (Storage, error) {
-		return &binderOnlyStorage{closes: &closes}, nil
+		return &binderOnlyStorage{closes: &closes, closeErr: closeErr}, nil
 	})
 	store, err := Build(fakeDriverConfig{name: name})
 	if err != nil {
@@ -211,11 +224,13 @@ func TestRegisteredPublicContextBinderIsPreserved(t *testing.T) {
 	if _, err := derived.Get("file.txt"); !errors.Is(err, context.Canceled) {
 		t.Fatalf("derived Get error = %v", err)
 	}
-	if err := derived.(interface{ Close() error }).Close(); err != nil {
-		t.Fatalf("derived Close: %v", err)
-	}
-	if err := store.(interface{ Close() error }).Close(); err != nil {
-		t.Fatalf("store Close: %v", err)
+	results := make(chan error, 2)
+	go func() { results <- derived.Close() }()
+	go func() { results <- store.Close() }()
+	for range 2 {
+		if err := <-results; !errors.Is(err, closeErr) {
+			t.Errorf("Close error = %v, want %v", err, closeErr)
+		}
 	}
 	if got := closes.Load(); got != 1 {
 		t.Fatalf("underlying Close calls = %d want 1", got)

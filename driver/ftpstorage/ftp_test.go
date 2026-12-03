@@ -167,7 +167,7 @@ func TestFTPWithEmbeddedServer(t *testing.T) {
 		t.Fatalf("New: %v", err)
 	}
 
-	t.Cleanup(func() { _ = disk.(io.Closer).Close() })
+	t.Cleanup(func() { _ = disk.Close() })
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	fs := disk.(storagecore.ContextStorage)

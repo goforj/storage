@@ -59,7 +59,7 @@ func testFTPCanceledOverwrite(t *testing.T, tlsConfig *tls.Config, shutdown, ref
 		t.Fatal(err)
 	}
 	storage := disk.(storagecore.ContextStorage)
-	t.Cleanup(func() { _ = disk.(io.Closer).Close() })
+	t.Cleanup(func() { _ = disk.Close() })
 	testCtx, stop := context.WithTimeout(context.Background(), 5*time.Second)
 	defer stop()
 	ctx, cancel := context.WithCancel(testCtx)
@@ -79,7 +79,7 @@ func testFTPCanceledOverwrite(t *testing.T, tlsConfig *tls.Config, shutdown, ref
 	}
 	if shutdown {
 		closed := make(chan error, 1)
-		go func() { closed <- disk.(io.Closer).Close() }()
+		go func() { closed <- disk.Close() }()
 		select {
 		case err := <-closed:
 			if err != nil {
@@ -95,7 +95,7 @@ func testFTPCanceledOverwrite(t *testing.T, tlsConfig *tls.Config, shutdown, ref
 		if err != nil {
 			t.Fatal(err)
 		}
-		t.Cleanup(func() { _ = newDisk.(io.Closer).Close() })
+		t.Cleanup(func() { _ = newDisk.Close() })
 		storage = newDisk.(storagecore.ContextStorage)
 	} else {
 		if refuseReconnect {
@@ -164,7 +164,7 @@ func TestFTPWriteCompatibility(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			t.Cleanup(func() { _ = disk.(io.Closer).Close() })
+			t.Cleanup(func() { _ = disk.Close() })
 			store := disk.(storagecore.ContextStorage)
 			if err := store.PutContext(ctx, "new", []byte("created")); err != nil {
 				t.Fatalf("direct create: %v", err)
@@ -184,7 +184,7 @@ func TestFTPWriteCompatibility(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			t.Cleanup(func() { _ = staged.(io.Closer).Close() })
+			t.Cleanup(func() { _ = staged.Close() })
 			stagedStore := staged.(storagecore.ContextStorage)
 			if err := stagedStore.PutContext(ctx, "existing", []byte("must not publish")); !errors.Is(err, storagecore.ErrForbidden) {
 				t.Fatalf("rejected rename: %v", err)
@@ -362,7 +362,7 @@ func TestFTPSetupCancellation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer disk.(io.Closer).Close()
+	defer disk.Close()
 	limit, deadline := context.WithTimeout(context.Background(), 5*time.Second)
 	defer deadline()
 	ctx, cancel := context.WithCancel(limit)

@@ -23,6 +23,9 @@ type boundContractMemoryStorage struct {
 	ctx   context.Context
 }
 
+// Close delegates to the underlying test disk shared across contexts.
+func (s *boundContractMemoryStorage) Close() error { return s.inner.Close() }
+
 // newContractMemoryStorage creates the minimal deterministic backend used to exercise the shared suite itself.
 func newContractMemoryStorage() *contractMemoryStorage {
 	return &contractMemoryStorage{
@@ -260,6 +263,9 @@ func (s *contractMemoryStorage) Move(src, dst string) error {
 	}
 	return s.Delete(src)
 }
+
+// Close releases no resources for this test disk.
+func (s *contractMemoryStorage) Close() error { return nil }
 
 // URL returns a deterministic synthetic URL only for an existing file.
 func (s *contractMemoryStorage) URL(p string) (string, error) {
@@ -519,6 +525,9 @@ func (s unsupportedStorage) Walk(string, func(storage.Entry) error) error {
 	return storage.ErrUnsupported
 }
 
+// Close releases no resources for this test disk.
+func (s unsupportedStorage) Close() error { return nil }
+
 // URL returns ErrUnsupported so the shared suite exercises its optional-operation branch.
 func (s unsupportedStorage) URL(string) (string, error) {
 	return "", storage.ErrUnsupported
@@ -575,6 +584,9 @@ func (s boundUnsupportedStorage) Walk(string, func(storage.Entry) error) error {
 	}
 	return storage.ErrUnsupported
 }
+
+// Close releases no resources for this test disk.
+func (s boundUnsupportedStorage) Close() error { return nil }
 
 // URL gives cancellation precedence before returning the optional-operation sentinel.
 func (s boundUnsupportedStorage) URL(string) (string, error) {

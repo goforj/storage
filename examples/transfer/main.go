@@ -131,9 +131,7 @@ func runDriver(ctx context.Context, name string, total, objectSize int64, root, 
 	if err != nil {
 		return err
 	}
-	if closer, ok := disk.(io.Closer); ok {
-		defer func() { err = errors.Join(err, closer.Close()) }()
-	}
+	defer func() { err = errors.Join(err, disk.Close()) }()
 
 	mode := "byte slices"
 	if stream {

@@ -55,6 +55,9 @@ func (stubFS) Copy(string, string) error { return nil }
 // Move accepts relocation without retaining fixture state.
 func (stubFS) Move(string, string) error { return nil }
 
+// Close releases no resources for this test disk.
+func (s stubFS) Close() error { return nil }
+
 // URL returns no address because the manager fixture has no public endpoint.
 func (stubFS) URL(string) (string, error) { return "", nil }
 

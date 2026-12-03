@@ -68,7 +68,7 @@ func TestSFTPWithEmbeddedServer(t *testing.T) {
 	if err != nil {
 		t.Fatalf("build: %v", err)
 	}
-	t.Cleanup(func() { _ = fs.(io.Closer).Close() })
+	t.Cleanup(func() { _ = fs.Close() })
 	cancel()
 
 	if err := fs.Put("hello.txt", []byte("sftp")); err != nil {
@@ -88,7 +88,7 @@ func TestSFTPWithEmbeddedServer(t *testing.T) {
 	exerciseSFTPPoolRecovery(t, fs.(*driver), accepted)
 
 	// The embedded server leaves the channel open when it finishes serving.
-	if err := fs.(io.Closer).Close(); err != nil {
+	if err := fs.Close(); err != nil {
 		t.Fatalf("Close: %v", err)
 	}
 }
@@ -472,7 +472,7 @@ func testSFTPCanceledOverwrite(t *testing.T, stallOpen, shutdown bool) {
 		t.Fatal(err)
 	}
 	storage := disk.(storagecore.ContextStorage)
-	t.Cleanup(func() { _ = disk.(io.Closer).Close() })
+	t.Cleanup(func() { _ = disk.Close() })
 	sessions := disk.(*driver).sessions
 	dial := sessions.dial
 	var dials atomic.Int32
@@ -500,7 +500,7 @@ func testSFTPCanceledOverwrite(t *testing.T, stallOpen, shutdown bool) {
 	}
 	if shutdown {
 		beforeClose := dials.Load()
-		if err := disk.(io.Closer).Close(); err != nil {
+		if err := disk.Close(); err != nil {
 			t.Fatal(err)
 		}
 		select {
@@ -518,7 +518,7 @@ func testSFTPCanceledOverwrite(t *testing.T, stallOpen, shutdown bool) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer newDisk.(io.Closer).Close()
+		defer newDisk.Close()
 		if body, err := newDisk.Get("file"); err != nil || string(body) != "original" {
 			t.Fatalf("read after shutdown = %q, %v", body, err)
 		}
