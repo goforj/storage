@@ -48,11 +48,13 @@ import (
 )
 
 func main() {
+	// The local driver creates the root directory if needed.
 	disk, err := storage.Build(localstorage.Config{Root: "./data"})
 	if err != nil {
 		log.Fatalf("open local disk: %v", err)
 	}
 
+	// Paths are relative to the disk root, so this file lives under ./data.
 	const path = "notes/hello.txt"
 	if err := disk.Put(path, []byte("hello from storage")); err != nil {
 		log.Fatalf("write %s: %v", path, err)
