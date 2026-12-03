@@ -112,7 +112,7 @@ go get github.com/goforj/storage github.com/goforj/storage/driver/s3storage
 
 ## Driver Matrix
 
-All drivers read and write byte slices. S3 and Azure Blob also support [streaming objects](#objects).
+All drivers read and write byte slices. S3 and Azure Blob also support [streaming objects](#objects). Select a driver badge for its configuration reference.
 
 | Driver | Use it for | File copy | File or directory move | Access URL |
 | ---: | --- | --- | --- | --- |
@@ -133,13 +133,11 @@ All drivers read and write byte slices. S3 and Azure Blob also support [streamin
 
 <a id="directories-and-access"></a>
 
-**Directory deletion.** Dropbox, Google Drive, OneDrive, and WebDAV return `ErrUnsupported`. S3, GCS, and Azure Blob delete empty directory markers only. The other drivers delete empty directories, subject to remote support for Rclone.
+**Directory deletion**
 
-All drivers provide `Stat`, `Exists`, `List`, `ListPage`, and `Walk` for logical paths. See the [integration fixtures](integration/README.md#fixtures) for how each driver is tested.
-
-Select a driver badge for its Go package documentation, including the full `Config` field list.
-
-See [FTP writes](#ftpstorage-config), [SFTP connections](#sftpstorage-config), and [S3 transfers](driver/s3storage/doc.go) for driver-specific behavior. For shared operations, see [directory moves](#storage-move) and [listing pages](#pagedstorage-listpage).
+- Dropbox, Google Drive, OneDrive, and WebDAV return `ErrUnsupported`.
+- S3, GCS, and Azure Blob delete only empty directory markers.
+- Other drivers delete empty directories. Rclone depends on the remote.
 
 ## Testing with fakes
 
