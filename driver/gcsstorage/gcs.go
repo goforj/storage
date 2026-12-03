@@ -88,7 +88,7 @@ type realGCSObjectIterator struct {
 }
 
 // Config defines a GCS-backed storage disk.
-// @group Driver Config
+// @group GoDoc
 type Config struct {
 	Bucket          string
 	CredentialsJSON string

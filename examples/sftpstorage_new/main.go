@@ -12,6 +12,8 @@ import (
 // main keeps this generated storage example executable so documentation drift fails during compilation.
 func main() {
 	// New connects to an SFTP server and verifies its host key. Set SFTP_KEY_PATH to your private key file and SFTP_KNOWN_HOSTS to a known_hosts file that contains the server's key.
+	//
+	// After canceling a write, let cleanup finish before closing the disk. A `.storage-tmp-` file may remain if cleanup cannot reach the server.
 
 	// Example: sftp storage
 	disk, err := sftpstorage.New(sftpstorage.Config{

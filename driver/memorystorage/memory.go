@@ -32,7 +32,7 @@ type driver struct {
 }
 
 // Config defines an in-memory storage disk.
-// @group Driver Config
+// @group GoDoc
 type Config struct {
 	Prefix string
 }

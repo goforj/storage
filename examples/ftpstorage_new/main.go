@@ -12,6 +12,8 @@ import (
 // main keeps this generated storage example executable so documentation drift fails during compilation.
 func main() {
 	// New connects to an existing FTP server using the supplied credentials.
+	//
+	// Enable `StagedWrites` to publish uploads by rename. This requires server support and rename permission. Interrupted direct uploads can leave a partial file.
 
 	// Example: ftp storage
 	disk, err := ftpstorage.New(ftpstorage.Config{

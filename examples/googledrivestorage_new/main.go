@@ -13,6 +13,8 @@ import (
 // main keeps this generated storage example executable so documentation drift fails during compilation.
 func main() {
 	// New prepares a Google Drive disk that calls your token source for each request.
+	//
+	// Set `SharedDriveID` for a Shared Drive. Reuse one disk handle to coordinate writes to the same path, or coordinate writers across separate handles in your application.
 
 	// Example: initialize Google Drive
 	disk, err := googledrivestorage.New(googledrivestorage.Config{

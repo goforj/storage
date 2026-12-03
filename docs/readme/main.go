@@ -437,7 +437,6 @@ func renderAPI(funcs []*FuncDoc) string {
 		"Context":             6,
 		"Streaming":           5,
 		"Paths":               4,
-		"Driver Config":       3,
 		"Driver Constructors": 2,
 		"Rclone Config":       1,
 	}
@@ -488,9 +487,8 @@ func renderAPI(funcs []*FuncDoc) string {
 
 // apiIndexLabel leaves out qualifiers that the index row already supplies.
 func apiIndexLabel(fn *FuncDoc) string {
-	suffix := map[string]string{"Driver Config": ".Config", "Driver Constructors": ".New"}[fn.Group]
-	if suffix != "" {
-		if pkg, ok := strings.CutSuffix(fn.DisplayName, suffix); ok && !strings.Contains(pkg, ".") {
+	if fn.Group == "Driver Constructors" {
+		if pkg, ok := strings.CutSuffix(fn.DisplayName, ".New"); ok && !strings.Contains(pkg, ".") {
 			return strings.TrimSuffix(pkg, "storage")
 		}
 	}

@@ -224,7 +224,6 @@ Use `storagetest.FakeManager` when the code under test selects a disk by name.
 | **Context** | [BuildContext](#buildcontext) · [CountFilesContext](#countfilescontext) · [WithContext](#storage-withcontext) |
 | **Streaming** | [Objects](#objects) |
 | **Paths** | [JoinPrefix](#joinprefix) · [NormalizePath](#normalizepath) |
-| **Driver Config** | [azureblob](#azureblobstorage-config) · [dropbox](#dropboxstorage-config) · [ftp](#ftpstorage-config) · [gcs](#gcsstorage-config) · [googledrive](#googledrivestorage-config) · [local](#localstorage-config) · [memory](#memorystorage-config) · [onedrive](#onedrivestorage-config) · [rclone](#rclonestorage-config) · [redis](#redisstorage-config) · [s3](#s3storage-config) · [sftp](#sftpstorage-config) · [smb](#smbstorage-config) · [webdav](#webdavstorage-config) |
 | **Driver Constructors** | [azureblob](#azureblobstorage-new) · [dropbox](#dropboxstorage-new) · [ftp](#ftpstorage-new) · [gcs](#gcsstorage-new) · [googledrive](#googledrivestorage-new) · [local](#localstorage-new) · [memory](#memorystorage-new) · [onedrive](#onedrivestorage-new) · [rclone](#rclonestorage-new) · [redis](#redisstorage-new) · [s3](#s3storage-new) · [s3storage.PrepareBucketContext](#s3storage-preparebucketcontext) · [sftp](#sftpstorage-new) · [smb](#smbstorage-new) · [webdav](#webdavstorage-new) |
 | **Rclone Config** | [LocalRemote](#rclonestorage-localremote) · [MustRenderLocal](#rclonestorage-mustrenderlocal) · [MustRenderS3](#rclonestorage-mustrenders3) · [RenderLocal](#rclonestorage-renderlocal) · [RenderS3](#rclonestorage-renders3) · [S3Remote](#rclonestorage-s3remote) |
 
@@ -714,101 +713,13 @@ fmt.Println(path)
 // Output: avatars/user-1.png
 ```
 
-## Driver Config
-
-### <a id="azureblobstorage-config"></a>azureblobstorage.Config
-
-Config selects a container and either an Entra-authenticated account URL or
-a connection string. The container must already exist.
-
-Set AccountURL to use Azure Identity. Use ConnectionString for account-key authentication or Azurite. Signed read URLs require a connection string with an account key. Streaming uploads support blobs up to 3.05 TiB.
-
-### <a id="dropboxstorage-config"></a>dropboxstorage.Config
-
-Config defines a Dropbox-backed storage disk.
-
-### <a id="ftpstorage-config"></a>ftpstorage.Config
-
-Config defines an FTP-backed storage disk.
-
-Uploads write directly by default. An interruption can leave a partial file.
-Enable StagedWrites to upload to a temporary file and publish it by rename.
-Replacing a file this way requires rename permission and server support.
-
-Copy always stages the upload and uses two concurrent sessions. If the
-server rejects the rename, the existing destination stays in place.
-
-### <a id="gcsstorage-config"></a>gcsstorage.Config
-
-Config defines a GCS-backed storage disk.
-
-### <a id="googledrivestorage-config"></a>googledrivestorage.Config
-
-Config scopes the disk to a Google Drive folder or Shared Drive.
-
-Provide a token source and the folder or Shared Drive ID. Duplicate names within a folder return ErrConflict. Share one disk handle to coordinate concurrent writes to the same path. Coordinate writers that use separate handles or processes in your application. Workspace documents and shortcuts need provider-specific handling.
-
-### <a id="localstorage-config"></a>localstorage.Config
-
-Config defines local storage rooted at a filesystem path.
-
-Enable BufferedWrites for scratch files, caches, or other data you can recreate. Put and Copy still replace files atomically. By default they sync file data before replacement. Buffered writes let the OS flush later, so a crash can lose a write that already returned successfully.
-
-### <a id="memorystorage-config"></a>memorystorage.Config
-
-Config defines an in-memory storage disk.
-
-### <a id="onedrivestorage-config"></a>onedrivestorage.Config
-
-Config scopes Graph operations to one drive and optionally an existing folder.
-An empty DriveID selects the signed-in user's OneDrive.
-
-Provide a Microsoft Graph token source. For SharePoint files, use the document library's drive ID. Uploads and copies are limited to 250 MB.
-
-### <a id="rclonestorage-config"></a>rclonestorage.Config
-
-Config defines an rclone-backed storage disk.
-
-All disks in a process share one rclone configuration. Define the remotes together and select each by name. Rclone 1.76 blocks HTTPS-to-HTTP redirects by default.
-
-### <a id="redisstorage-config"></a>redisstorage.Config
-
-Config defines a Redis-backed storage disk for distributed temporary blobs.
-
-When upgrading from v0.4.6 or earlier, stop all storage clients sharing a database and prefix, upgrade them together, then restart them. Older clients cannot read the v2 index written by newer clients.
-
-### <a id="s3storage-config"></a>s3storage.Config
-
-Config defines an S3-backed storage disk.
-
-### <a id="sftpstorage-config"></a>sftpstorage.Config
-
-Config defines an SFTP-backed storage disk.
-
-Set KnownHostsPath to verify the server's host key. Use InsecureIgnoreHostKey only in controlled tests.
-
-Each disk pools up to eight connections and allows two SSH handshakes at a time. Buffered reads retry once after a dropped connection while the context is active.
-
-If you cancel a write, let cleanup finish before closing the disk. A .storage-tmp- file may remain if cleanup cannot reach the server.
-
-### <a id="smbstorage-config"></a>smbstorage.Config
-
-Config defines an authenticated SMB disk rooted at a share.
-
-The driver uses NTLM credentials over SMB 2 or 3 and requires signing. Set permissions on the share and filesystem. Enforce encryption on the server if your network requires it.
-
-### <a id="webdavstorage-config"></a>webdavstorage.Config
-
-Config selects a WebDAV collection and optional basic authentication credentials.
-Use the full collection endpoint, such as a Nextcloud user's files URL.
-
-Copy and move require an unused destination. File deletion requires a strong ETag and a server that honors If-Match. Support for other operations depends on the server.
-
 ## Driver Constructors
 
 ### <a id="azureblobstorage-new"></a>azureblobstorage.New
 
 New prepares a client without contacting Azure or creating a container.
+
+The container must already exist. Use `AccountURL` for Azure Identity or `ConnectionString` for Azurite or account-key authentication. Signed read URLs require an account key.
 
 ```go
 disk, err := azureblobstorage.New(azureblobstorage.Config{
@@ -838,6 +749,8 @@ defer disk.Close()
 ### <a id="ftpstorage-new"></a>ftpstorage.New
 
 New connects to an existing FTP server using the supplied credentials.
+
+Enable `StagedWrites` to publish uploads by rename. This requires server support and rename permission. Interrupted direct uploads can leave a partial file.
 
 ```go
 disk, err := ftpstorage.New(ftpstorage.Config{
@@ -869,6 +782,8 @@ defer disk.Close()
 
 New prepares a Google Drive disk that calls your token source for each request.
 
+Set `SharedDriveID` for a Shared Drive. Reuse one disk handle to coordinate writes to the same path, or coordinate writers across separate handles in your application.
+
 ```go
 disk, err := googledrivestorage.New(googledrivestorage.Config{
 	FolderID: "backup-folder-id",
@@ -885,6 +800,8 @@ defer disk.Close()
 ### <a id="localstorage-new"></a>localstorage.New
 
 New constructs local storage rooted at cfg.Root with an optional prefix.
+
+Use `BufferedWrites` for data you can recreate. Replacement stays atomic, but a crash can lose a write that already returned successfully.
 
 ```go
 disk, err := localstorage.New(localstorage.Config{
@@ -912,6 +829,8 @@ defer disk.Close()
 ### <a id="onedrivestorage-new"></a>onedrivestorage.New
 
 New prepares a disk using a caller-managed Graph credential.
+
+Use the document library's drive ID for SharePoint. An empty `DriveID` selects the signed-in user's OneDrive. Uploads and copies are limited to 250 MB.
 
 ```go
 disk, err := onedrivestorage.New(onedrivestorage.Config{
@@ -943,6 +862,8 @@ defer disk.Close()
 ### <a id="redisstorage-new"></a>redisstorage.New
 
 New constructs Redis-backed storage using go-redis.
+
+When upgrading from v0.4.6 or earlier, stop all clients sharing a database and prefix, upgrade them together, then restart them. Older clients cannot read the new index.
 
 ```go
 disk, err := redisstorage.New(redisstorage.Config{
@@ -999,6 +920,8 @@ fmt.Println("bucket ready")
 
 New connects to an SFTP server and verifies its host key. Set SFTP_KEY_PATH to your private key file and SFTP_KNOWN_HOSTS to a known_hosts file that contains the server's key.
 
+After canceling a write, let cleanup finish before closing the disk. A `.storage-tmp-` file may remain if cleanup cannot reach the server.
+
 ```go
 disk, err := sftpstorage.New(sftpstorage.Config{
 	Host:           "files.example.com",
@@ -1016,6 +939,8 @@ defer disk.Close()
 
 New opens a signed SMB session. Close the returned disk when it is no longer needed.
 
+The server must support signing over SMB 2 or 3. Grant the account access on both the share and the filesystem.
+
 ```go
 disk, err := smbstorage.New(smbstorage.Config{
 	Address:  "fileserver.example.com",
@@ -1032,6 +957,8 @@ defer disk.Close()
 ### <a id="webdavstorage-new"></a>webdavstorage.New
 
 New prepares a WebDAV disk at an existing collection URL.
+
+Copy and move require an unused destination. File deletion requires a strong ETag and support for `If-Match`.
 
 ```go
 disk, err := webdavstorage.New(webdavstorage.Config{

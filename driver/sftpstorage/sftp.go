@@ -70,7 +70,7 @@ type realSFTPClient struct {
 // Each disk pools up to eight connections and allows two SSH handshakes at a time. Buffered reads retry once after a dropped connection while the context is active.
 //
 // If you cancel a write, let cleanup finish before closing the disk. A .storage-tmp- file may remain if cleanup cannot reach the server.
-// @group Driver Config
+// @group GoDoc
 type Config struct {
 	Host                  string
 	Port                  int
@@ -101,6 +101,8 @@ func (c Config) ResolvedConfig() storagecore.ResolvedConfig {
 }
 
 // New connects to an SFTP server and verifies its host key. Set SFTP_KEY_PATH to your private key file and SFTP_KNOWN_HOSTS to a known_hosts file that contains the server's key.
+//
+// After canceling a write, let cleanup finish before closing the disk. A `.storage-tmp-` file may remain if cleanup cannot reach the server.
 // @group Driver Constructors
 //
 // Example: sftp storage

@@ -41,7 +41,7 @@ type dropboxClient interface {
 }
 
 // Config defines a Dropbox-backed storage disk.
-// @group Driver Config
+// @group GoDoc
 type Config struct {
 	Token  string
 	Prefix string

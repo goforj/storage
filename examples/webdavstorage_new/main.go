@@ -12,6 +12,8 @@ import (
 // main keeps this generated storage example executable so documentation drift fails during compilation.
 func main() {
 	// New prepares a WebDAV disk at an existing collection URL.
+	//
+	// Copy and move require an unused destination. File deletion requires a strong ETag and support for `If-Match`.
 
 	// Example: initialize WebDAV
 	disk, err := webdavstorage.New(webdavstorage.Config{

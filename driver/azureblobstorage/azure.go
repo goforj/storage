@@ -33,7 +33,7 @@ var (
 // a connection string. The container must already exist.
 //
 // Set AccountURL to use Azure Identity. Use ConnectionString for account-key authentication or Azurite. Signed read URLs require a connection string with an account key. Streaming uploads support blobs up to 3.05 TiB.
-// @group Driver Config
+// @group GoDoc
 type Config struct {
 	AccountURL       string
 	Container        string
@@ -70,6 +70,8 @@ func init() { storagecore.RegisterDriver((Config{}).DriverName(), open) }
 func (d *driver) Close() error { return nil }
 
 // New prepares a client without contacting Azure or creating a container.
+//
+// The container must already exist. Use `AccountURL` for Azure Identity or `ConnectionString` for Azurite or account-key authentication. Signed read URLs require an account key.
 // @group Driver Constructors
 //
 // Example: open a disk

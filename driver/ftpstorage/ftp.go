@@ -79,7 +79,7 @@ type realFTPConn struct {
 //
 // Copy always stages the upload and uses two concurrent sessions. If the
 // server rejects the rename, the existing destination stays in place.
-// @group Driver Config
+// @group GoDoc
 type Config struct {
 	Host     string
 	Port     int
@@ -112,6 +112,8 @@ func (c Config) ResolvedConfig() storagecore.ResolvedConfig {
 }
 
 // New connects to an existing FTP server using the supplied credentials.
+//
+// Enable `StagedWrites` to publish uploads by rename. This requires server support and rename permission. Interrupted direct uploads can leave a partial file.
 // @group Driver Constructors
 //
 // Example: ftp storage

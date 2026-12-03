@@ -74,7 +74,7 @@ func useUnsignedPayload(stack *middleware.Stack) error {
 }
 
 // Config defines an S3-backed storage disk.
-// @group Driver Config
+// @group GoDoc
 type Config struct {
 	Bucket          string
 	Endpoint        string

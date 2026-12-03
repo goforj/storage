@@ -13,19 +13,21 @@ func TestRenderAPIKeepsLinksReadable(t *testing.T) {
 	funcs := []*FuncDoc{
 		{DisplayName: "Storage.Get", Anchor: "storage-get", Group: "Files"},
 		{DisplayName: "Storage.List", Anchor: "storage-list", Group: "Directories"},
-		{DisplayName: "s3storage.Config", Anchor: "s3storage-config", Group: "Driver Config"},
 		{DisplayName: "localstorage.New", Anchor: "localstorage-new", Group: "Driver Constructors"},
-		{DisplayName: "Config.DriverName", Anchor: "config-drivername", Group: "Driver Config"},
 		{DisplayName: "rclonestorage.RenderLocal", Anchor: "rclonestorage-renderlocal", Group: "Rclone Config"},
 		{DisplayName: "Custom", Anchor: "custom", Group: "Other Topic"},
 	}
 	for _, fn := range funcs {
 		fn.Examples = []Example{{Code: "fmt.Println(1)"}}
 	}
-	godocOnly := &FuncDoc{DisplayName: "DriverFactory", Anchor: "driverfactory", Group: "GoDoc"}
-	page := renderAPI(append(funcs, godocOnly))
-	if strings.Contains(page, godocOnly.Anchor) || strings.Contains(page, godocOnly.DisplayName) {
-		t.Fatal("GoDoc-only entries should be omitted from the README")
+	page := renderAPI(append(funcs,
+		&FuncDoc{DisplayName: "DriverFactory", Anchor: "driverfactory", Group: "GoDoc"},
+		&FuncDoc{DisplayName: "s3storage.Config", Anchor: "s3storage-config", Group: "GoDoc"},
+	))
+	for _, omitted := range []string{"driverfactory", "s3storage-config", "Driver Config"} {
+		if strings.Contains(page, omitted) {
+			t.Fatalf("GoDoc-only entry %q appeared in the README", omitted)
+		}
 	}
 	index, reference, ok := strings.Cut(page, "\n\n\n")
 	if !ok {
@@ -35,7 +37,6 @@ func TestRenderAPIKeepsLinksReadable(t *testing.T) {
 	for _, row := range []string{
 		"**Files** | [Get](#storage-get)",
 		"**Directories** | [List](#storage-list)",
-		"**Driver Config** | [Config.DriverName](#config-drivername) · [s3](#s3storage-config)",
 		"**Driver Constructors** | [local](#localstorage-new)",
 		"**Rclone Config** | [RenderLocal](#rclonestorage-renderlocal)",
 		"**Other Topic** | [Custom](#custom)",

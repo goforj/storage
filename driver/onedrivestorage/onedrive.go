@@ -20,7 +20,7 @@ import (
 // An empty DriveID selects the signed-in user's OneDrive.
 //
 // Provide a Microsoft Graph token source. For SharePoint files, use the document library's drive ID. Uploads and copies are limited to 250 MB.
-// @group Driver Config
+// @group GoDoc
 type Config struct {
 	DriveID     string
 	FolderID    string
@@ -45,6 +45,8 @@ func (c Config) ResolvedConfig() storagecore.ResolvedConfig {
 func init() { storagecore.RegisterDriver((Config{}).DriverName(), open) }
 
 // New prepares a disk using a caller-managed Graph credential.
+//
+// Use the document library's drive ID for SharePoint. An empty `DriveID` selects the signed-in user's OneDrive. Uploads and copies are limited to 250 MB.
 // @group Driver Constructors
 //
 // Example: initialize OneDrive

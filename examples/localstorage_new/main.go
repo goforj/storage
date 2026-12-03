@@ -11,6 +11,8 @@ import (
 // main keeps this generated storage example executable so documentation drift fails during compilation.
 func main() {
 	// New constructs local storage rooted at cfg.Root with an optional prefix.
+	//
+	// Use `BufferedWrites` for data you can recreate. Replacement stays atomic, but a crash can lose a write that already returned successfully.
 
 	// Example: local storage
 	disk, err := localstorage.New(localstorage.Config{

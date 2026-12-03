@@ -52,7 +52,7 @@ return redis.call("HSTRLEN", KEYS[1], ARGV[1])
 // Config defines a Redis-backed storage disk for distributed temporary blobs.
 //
 // When upgrading from v0.4.6 or earlier, stop all storage clients sharing a database and prefix, upgrade them together, then restart them. Older clients cannot read the v2 index written by newer clients.
-// @group Driver Config
+// @group GoDoc
 type Config struct {
 	Addr     string
 	Username string
@@ -77,6 +77,8 @@ func (c Config) ResolvedConfig() storagecore.ResolvedConfig {
 }
 
 // New constructs Redis-backed storage using go-redis.
+//
+// When upgrading from v0.4.6 or earlier, stop all clients sharing a database and prefix, upgrade them together, then restart them. Older clients cannot read the new index.
 // @group Driver Constructors
 //
 // Example: redis storage

@@ -13,6 +13,8 @@ import (
 // main keeps this generated storage example executable so documentation drift fails during compilation.
 func main() {
 	// New prepares a disk using a caller-managed Graph credential.
+	//
+	// Use the document library's drive ID for SharePoint. An empty `DriveID` selects the signed-in user's OneDrive. Uploads and copies are limited to 250 MB.
 
 	// Example: initialize OneDrive
 	disk, err := onedrivestorage.New(onedrivestorage.Config{

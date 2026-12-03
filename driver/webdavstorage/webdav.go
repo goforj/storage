@@ -21,7 +21,7 @@ import (
 // Use the full collection endpoint, such as a Nextcloud user's files URL.
 //
 // Copy and move require an unused destination. File deletion requires a strong ETag and a server that honors If-Match. Support for other operations depends on the server.
-// @group Driver Config
+// @group GoDoc
 type Config struct {
 	Endpoint string
 	User     string
@@ -42,6 +42,8 @@ func (c Config) ResolvedConfig() storagecore.ResolvedConfig {
 func init() { storagecore.RegisterDriver((Config{}).DriverName(), open) }
 
 // New prepares a WebDAV disk at an existing collection URL.
+//
+// Copy and move require an unused destination. File deletion requires a strong ETag and support for `If-Match`.
 // @group Driver Constructors
 //
 // Example: initialize WebDAV

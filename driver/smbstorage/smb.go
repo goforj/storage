@@ -31,7 +31,7 @@ var (
 // Config defines an authenticated SMB disk rooted at a share.
 //
 // The driver uses NTLM credentials over SMB 2 or 3 and requires signing. Set permissions on the share and filesystem. Enforce encryption on the server if your network requires it.
-// @group Driver Config
+// @group GoDoc
 type Config struct {
 	Address  string
 	Share    string
@@ -67,6 +67,8 @@ type driver struct {
 func init() { storagecore.RegisterDriver((Config{}).DriverName(), open) }
 
 // New opens a signed SMB session. Close the returned disk when it is no longer needed.
+//
+// The server must support signing over SMB 2 or 3. Grant the account access on both the share and the filesystem.
 // @group Driver Constructors
 //
 // Example: open a disk

@@ -23,7 +23,7 @@ import (
 // Config scopes the disk to a Google Drive folder or Shared Drive.
 //
 // Provide a token source and the folder or Shared Drive ID. Duplicate names within a folder return ErrConflict. Share one disk handle to coordinate concurrent writes to the same path. Coordinate writers that use separate handles or processes in your application. Workspace documents and shortcuts need provider-specific handling.
-// @group Driver Config
+// @group GoDoc
 type Config struct {
 	FolderID      string
 	SharedDriveID string
@@ -48,6 +48,8 @@ func (c Config) ResolvedConfig() storagecore.ResolvedConfig {
 func init() { storagecore.RegisterDriver((Config{}).DriverName(), open) }
 
 // New prepares a Google Drive disk that calls your token source for each request.
+//
+// Set `SharedDriveID` for a Shared Drive. Reuse one disk handle to coordinate writes to the same path, or coordinate writers across separate handles in your application.
 // @group Driver Constructors
 //
 // Example: initialize Google Drive
