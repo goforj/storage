@@ -8,7 +8,7 @@ import (
 )
 
 // DriverFactory constructs a Storage for a given normalized disk configuration.
-// @group Construction
+// @group GoDoc
 type DriverFactory func(ctx context.Context, cfg ResolvedConfig) (Storage, error)
 
 // RegisterDriver makes a driver available to the Manager. It panics on duplicate registrations.

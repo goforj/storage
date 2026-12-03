@@ -42,11 +42,11 @@ type Config struct {
 }
 
 // DriverName returns the name used to look up the driver in the registry.
-// @group Driver Config
+// @group GoDoc
 func (Config) DriverName() string { return "azureblob" }
 
 // ResolvedConfig translates the typed config into the settings the driver factory receives.
-// @group Driver Config
+// @group GoDoc
 func (c Config) ResolvedConfig() storagecore.ResolvedConfig {
 	return storagecore.ResolvedConfig{
 		Driver: c.DriverName(), Prefix: c.Prefix,

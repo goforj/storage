@@ -20,7 +20,7 @@ type bucketAPI interface {
 
 // PrepareBucketContext creates a missing bucket using the same configuration and credentials as the driver.
 // Existing buckets are unchanged. Permission failures never trigger a creation attempt.
-// @group Construction
+// @group Driver Constructors
 //
 // Example: prepare a bucket on the RustFS instance from the backup demo
 //

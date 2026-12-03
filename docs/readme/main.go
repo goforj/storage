@@ -417,6 +417,9 @@ func validateAPI(funcs []*FuncDoc) error {
 func renderAPI(funcs []*FuncDoc) string {
 	byGroup := map[string][]*FuncDoc{}
 	for _, fd := range funcs {
+		if fd.Group == "GoDoc" {
+			continue
+		}
 		byGroup[fd.Group] = append(byGroup[fd.Group], fd)
 	}
 

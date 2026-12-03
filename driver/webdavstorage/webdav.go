@@ -29,11 +29,11 @@ type Config struct {
 }
 
 // DriverName identifies the WebDAV driver.
-// @group Driver Config
+// @group GoDoc
 func (Config) DriverName() string { return "webdav" }
 
 // ResolvedConfig carries WebDAV settings to registry-based construction.
-// @group Driver Config
+// @group GoDoc
 func (c Config) ResolvedConfig() storagecore.ResolvedConfig {
 	return storagecore.ResolvedConfig{Driver: c.DriverName(), RemoteEndpoint: c.Endpoint, WebDAVUser: c.User, WebDAVPassword: c.Password}
 }

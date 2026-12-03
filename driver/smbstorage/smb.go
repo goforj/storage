@@ -43,11 +43,11 @@ type Config struct {
 }
 
 // DriverName identifies the SMB driver in the registry.
-// @group Driver Config
+// @group GoDoc
 func (Config) DriverName() string { return "smb" }
 
 // ResolvedConfig carries SMB settings to registry-based construction.
-// @group Driver Config
+// @group GoDoc
 func (c Config) ResolvedConfig() storagecore.ResolvedConfig {
 	return storagecore.ResolvedConfig{
 		Driver: c.DriverName(), Prefix: c.Prefix,

@@ -47,11 +47,11 @@ type Config struct {
 }
 
 // DriverName returns the registry name for local storage.
-// @group Driver Config
+// @group GoDoc
 func (Config) DriverName() string { return "local" }
 
 // ResolvedConfig translates Config into the shared driver boundary.
-// @group Driver Config
+// @group GoDoc
 func (c Config) ResolvedConfig() storagecore.ResolvedConfig {
 	return storagecore.ResolvedConfig{
 		Driver:              "local",

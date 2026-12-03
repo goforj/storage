@@ -218,13 +218,13 @@ Use `storagetest.FakeManager` when the code under test selects a disk by name.
 |------:|-----------|
 | **Files** | [Storage](#storage) · [Copy](#storage-copy) · [Delete](#storage-delete) · [Exists](#storage-exists) · [Get](#storage-get) · [Move](#storage-move) · [Put](#storage-put) · [Stat](#storage-stat) · [URL](#storage-url) |
 | **Directories** | [CountFiles](#countfiles) · [Entry](#entry) · [ListPageResult](#listpageresult) · [PagedStorage](#pagedstorage) · [PagedStorage.ListPage](#pagedstorage-listpage) · [PaginateEntries](#paginateentries) · [List](#storage-list) · [MakeDir](#storage-makedir) · [Walk](#storage-walk) |
-| **Construction** | [Build](#build) · [DriverConfig](#driverconfig) · [DriverFactory](#driverfactory) · [ResolvedConfig](#resolvedconfig) · [s3storage.PrepareBucketContext](#s3storage-preparebucketcontext) |
+| **Construction** | [Build](#build) |
 | **Manager** | [Config](#config) · [DiskName](#diskname) · [Manager](#manager) · [Manager.Close](#manager-close) · [Manager.Default](#manager-default) · [Manager.Disk](#manager-disk) · [New](#new) · [RegisterDriver](#registerdriver) |
 | **Context** | [BuildContext](#buildcontext) · [CountFilesContext](#countfilescontext) · [WithContext](#storage-withcontext) |
 | **Streaming** | [Objects](#objects) |
 | **Paths** | [JoinPrefix](#joinprefix) · [NormalizePath](#normalizepath) |
-| **Driver Config** | [Config.DriverName](#config-drivername) · [Config.ResolvedConfig](#config-resolvedconfig) · [azureblob](#azureblobstorage-config) · [dropbox](#dropboxstorage-config) · [ftp](#ftpstorage-config) · [gcs](#gcsstorage-config) · [googledrive](#googledrivestorage-config) · [local](#localstorage-config) · [memory](#memorystorage-config) · [onedrive](#onedrivestorage-config) · [rclone](#rclonestorage-config) · [redis](#redisstorage-config) · [s3](#s3storage-config) · [sftp](#sftpstorage-config) · [smb](#smbstorage-config) · [webdav](#webdavstorage-config) |
-| **Driver Constructors** | [azureblob](#azureblobstorage-new) · [dropbox](#dropboxstorage-new) · [ftp](#ftpstorage-new) · [gcs](#gcsstorage-new) · [googledrive](#googledrivestorage-new) · [local](#localstorage-new) · [memory](#memorystorage-new) · [onedrive](#onedrivestorage-new) · [rclone](#rclonestorage-new) · [redis](#redisstorage-new) · [s3](#s3storage-new) · [sftp](#sftpstorage-new) · [smb](#smbstorage-new) · [webdav](#webdavstorage-new) |
+| **Driver Config** | [azureblob](#azureblobstorage-config) · [dropbox](#dropboxstorage-config) · [ftp](#ftpstorage-config) · [gcs](#gcsstorage-config) · [googledrive](#googledrivestorage-config) · [local](#localstorage-config) · [memory](#memorystorage-config) · [onedrive](#onedrivestorage-config) · [rclone](#rclonestorage-config) · [redis](#redisstorage-config) · [s3](#s3storage-config) · [sftp](#sftpstorage-config) · [smb](#smbstorage-config) · [webdav](#webdavstorage-config) |
+| **Driver Constructors** | [azureblob](#azureblobstorage-new) · [dropbox](#dropboxstorage-new) · [ftp](#ftpstorage-new) · [gcs](#gcsstorage-new) · [googledrive](#googledrivestorage-new) · [local](#localstorage-new) · [memory](#memorystorage-new) · [onedrive](#onedrivestorage-new) · [rclone](#rclonestorage-new) · [redis](#redisstorage-new) · [s3](#s3storage-new) · [s3storage.PrepareBucketContext](#s3storage-preparebucketcontext) · [sftp](#sftpstorage-new) · [smb](#smbstorage-new) · [webdav](#webdavstorage-new) |
 | **Rclone Config** | [LocalRemote](#rclonestorage-localremote) · [MustRenderLocal](#rclonestorage-mustrenderlocal) · [MustRenderS3](#rclonestorage-mustrenders3) · [RenderLocal](#rclonestorage-renderlocal) · [RenderS3](#rclonestorage-renders3) · [S3Remote](#rclonestorage-s3remote) |
 
 
@@ -522,46 +522,6 @@ if err := disk.Walk("docs", func(entry storage.Entry) error {
 Build constructs a single storage backend from a typed driver config without
 a Manager.
 
-### <a id="driverconfig"></a>DriverConfig
-
-DriverConfig is implemented by typed driver configs such as localstorage.Config or
-s3storage.Config. It is the public config boundary for Manager and Build.
-
-### <a id="driverfactory"></a>DriverFactory
-
-DriverFactory constructs a Storage for a given normalized disk configuration.
-
-### <a id="resolvedconfig"></a>ResolvedConfig
-
-ResolvedConfig is the normalized internal config passed to registered drivers.
-Users should prefer typed driver configs and treat this as registry adapter
-glue, not the primary construction API.
-
-### <a id="s3storage-preparebucketcontext"></a>s3storage.PrepareBucketContext
-
-PrepareBucketContext creates a missing bucket using the same configuration and credentials as the driver.
-Existing buckets are unchanged. Permission failures never trigger a creation attempt.
-
-```go
-// Start the backup demo's RustFS container before running this example.
-ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-defer cancel()
-
-cfg := s3storage.Config{
-	Bucket:          "storage-demo",
-	Region:          "us-east-1",
-	Endpoint:        "http://127.0.0.1:19000",
-	UsePathStyle:    true,
-	AccessKeyID:     "storage-demo",
-	SecretAccessKey: "storage-demo-password",
-}
-if err := s3storage.PrepareBucketContext(ctx, cfg); err != nil {
-	log.Fatalf("prepare S3 bucket: %v", err)
-}
-fmt.Println("bucket ready")
-// Output: bucket ready
-```
-
 ## Manager
 
 ### <a id="config"></a>Config
@@ -735,14 +695,6 @@ fmt.Println(path)
 ```
 
 ## Driver Config
-
-### <a id="config-drivername"></a>Config.DriverName
-
-DriverName returns the name used to look up the driver in the registry.
-
-### <a id="config-resolvedconfig"></a>Config.ResolvedConfig
-
-ResolvedConfig translates the typed config into the settings the driver factory receives.
 
 ### <a id="azureblobstorage-config"></a>azureblobstorage.Config
 
@@ -989,6 +941,31 @@ disk, err := s3storage.New(s3storage.Config{
 if err != nil {
 	log.Fatal(err)
 }
+```
+
+### <a id="s3storage-preparebucketcontext"></a>s3storage.PrepareBucketContext
+
+PrepareBucketContext creates a missing bucket using the same configuration and credentials as the driver.
+Existing buckets are unchanged. Permission failures never trigger a creation attempt.
+
+```go
+// Start the backup demo's RustFS container before running this example.
+ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+defer cancel()
+
+cfg := s3storage.Config{
+	Bucket:          "storage-demo",
+	Region:          "us-east-1",
+	Endpoint:        "http://127.0.0.1:19000",
+	UsePathStyle:    true,
+	AccessKeyID:     "storage-demo",
+	SecretAccessKey: "storage-demo-password",
+}
+if err := s3storage.PrepareBucketContext(ctx, cfg); err != nil {
+	log.Fatalf("prepare S3 bucket: %v", err)
+}
+fmt.Println("bucket ready")
+// Output: bucket ready
 ```
 
 ### <a id="sftpstorage-new"></a>sftpstorage.New

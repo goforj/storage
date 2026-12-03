@@ -22,7 +22,11 @@ func TestRenderAPIKeepsLinksReadable(t *testing.T) {
 	for _, fn := range funcs {
 		fn.Examples = []Example{{Code: "fmt.Println(1)"}}
 	}
-	page := renderAPI(funcs)
+	godocOnly := &FuncDoc{DisplayName: "DriverFactory", Anchor: "driverfactory", Group: "GoDoc"}
+	page := renderAPI(append(funcs, godocOnly))
+	if strings.Contains(page, godocOnly.Anchor) || strings.Contains(page, godocOnly.DisplayName) {
+		t.Fatal("GoDoc-only entries should be omitted from the README")
+	}
 	index, reference, ok := strings.Cut(page, "\n\n\n")
 	if !ok {
 		t.Fatal("API index is missing its reference sections")

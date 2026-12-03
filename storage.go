@@ -290,7 +290,7 @@ type DiskName = storagecore.DiskName
 
 // DriverConfig is implemented by typed driver configs such as localstorage.Config or
 // s3storage.Config. It is the public config boundary for Manager and Build.
-// @group Construction
+// @group GoDoc
 type DriverConfig interface {
 	DriverName() string
 	ResolvedConfig() ResolvedConfig
@@ -306,7 +306,7 @@ type Config struct {
 // ResolvedConfig is the normalized internal config passed to registered drivers.
 // Users should prefer typed driver configs and treat this as registry adapter
 // glue, not the primary construction API.
-// @group Construction
+// @group GoDoc
 type ResolvedConfig = storagecore.ResolvedConfig
 
 // NormalizePath cleans a user path, normalizes separators, and rejects attempts

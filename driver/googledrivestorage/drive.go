@@ -32,11 +32,11 @@ type Config struct {
 }
 
 // DriverName identifies the Google Drive driver.
-// @group Driver Config
+// @group GoDoc
 func (Config) DriverName() string { return "googledrive" }
 
 // ResolvedConfig carries the configured root and token source to the factory.
-// @group Driver Config
+// @group GoDoc
 func (c Config) ResolvedConfig() storagecore.ResolvedConfig {
 	return storagecore.ResolvedConfig{
 		Driver: c.DriverName(), GoogleDriveFolderID: c.FolderID, GoogleSharedDriveID: c.SharedDriveID,

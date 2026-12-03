@@ -29,11 +29,11 @@ type Config struct {
 }
 
 // DriverName identifies the OneDrive driver.
-// @group Driver Config
+// @group GoDoc
 func (Config) DriverName() string { return "onedrive" }
 
 // ResolvedConfig carries the Graph drive, folder, and token source to the factory.
-// @group Driver Config
+// @group GoDoc
 func (c Config) ResolvedConfig() storagecore.ResolvedConfig {
 	return storagecore.ResolvedConfig{
 		Driver: c.DriverName(), OneDriveID: c.DriveID, OneDriveFolderID: c.FolderID,
