@@ -290,47 +290,28 @@ func RunStorageContractTests(t *testing.T, fsys storage.Storage) {
 	t.Run("context-handling", func(t *testing.T) {
 		canceled, cancel := context.WithCancel(context.Background())
 		cancel()
-		if _, err := fsys.Get(canceled, "ctx/file.txt"); !errors.Is(err, context.Canceled) {
-			t.Fatalf("Get error = %v, want context.Canceled", err)
-		}
-		if err := fsys.Put(canceled, "ctx/file.txt", []byte("x")); !errors.Is(err, context.Canceled) {
-			t.Fatalf("Put error = %v, want context.Canceled", err)
-		}
-		if err := fsys.MakeDir(canceled, "ctx/dir"); !errors.Is(err, context.Canceled) {
-			t.Fatalf("MakeDir error = %v, want context.Canceled", err)
-		}
-		if err := fsys.Delete(canceled, "ctx/file.txt"); !errors.Is(err, context.Canceled) {
-			t.Fatalf("Delete error = %v, want context.Canceled", err)
-		}
-		if _, err := fsys.Stat(canceled, "ctx/file.txt"); !errors.Is(err, context.Canceled) {
-			t.Fatalf("Stat error = %v, want context.Canceled", err)
-		}
-		if _, err := fsys.Exists(canceled, "ctx/file.txt"); !errors.Is(err, context.Canceled) {
-			t.Fatalf("Exists error = %v, want context.Canceled", err)
-		}
-		if _, err := fsys.List(canceled, "ctx"); !errors.Is(err, context.Canceled) {
-			t.Fatalf("List error = %v, want context.Canceled", err)
-		}
+		_, err := fsys.Get(canceled, "ctx/file.txt")
+		requireErrorIs(t, err, context.Canceled, "Get")
+		requireErrorIs(t, fsys.Put(canceled, "ctx/file.txt", []byte("x")), context.Canceled, "Put")
+		requireErrorIs(t, fsys.MakeDir(canceled, "ctx/dir"), context.Canceled, "MakeDir")
+		requireErrorIs(t, fsys.Delete(canceled, "ctx/file.txt"), context.Canceled, "Delete")
+		_, err = fsys.Stat(canceled, "ctx/file.txt")
+		requireErrorIs(t, err, context.Canceled, "Stat")
+		_, err = fsys.Exists(canceled, "ctx/file.txt")
+		requireErrorIs(t, err, context.Canceled, "Exists")
+		_, err = fsys.List(canceled, "ctx")
+		requireErrorIs(t, err, context.Canceled, "List")
 		if paged, ok := fsys.(storage.PagedStorage); ok {
-			if _, err := paged.ListPage(canceled, "ctx", 0, 2); !errors.Is(err, context.Canceled) {
-				t.Fatalf("ListPage error = %v, want context.Canceled", err)
-			}
+			_, err := paged.ListPage(canceled, "ctx", 0, 2)
+			requireErrorIs(t, err, context.Canceled, "ListPage")
 		}
-		if err := fsys.Walk(canceled, "ctx", func(storage.Entry) error { return nil }); !errors.Is(err, context.Canceled) {
-			t.Fatalf("Walk error = %v, want context.Canceled", err)
-		}
-		if _, err := storage.CountFiles(canceled, fsys, "ctx"); !errors.Is(err, context.Canceled) {
-			t.Fatalf("CountFiles error = %v, want context.Canceled", err)
-		}
-		if err := fsys.Copy(canceled, "ctx/file.txt", "ctx/file-copy.txt"); !errors.Is(err, context.Canceled) {
-			t.Fatalf("Copy error = %v, want context.Canceled", err)
-		}
-		if err := fsys.Move(canceled, "ctx/file.txt", "ctx/file-move.txt"); !errors.Is(err, context.Canceled) {
-			t.Fatalf("Move error = %v, want context.Canceled", err)
-		}
-		if _, err := fsys.URL(canceled, "ctx/file.txt"); !errors.Is(err, context.Canceled) {
-			t.Fatalf("URL error = %v, want context.Canceled", err)
-		}
+		requireErrorIs(t, fsys.Walk(canceled, "ctx", func(storage.Entry) error { return nil }), context.Canceled, "Walk")
+		_, err = storage.CountFiles(canceled, fsys, "ctx")
+		requireErrorIs(t, err, context.Canceled, "CountFiles")
+		requireErrorIs(t, fsys.Copy(canceled, "ctx/file.txt", "ctx/file-copy.txt"), context.Canceled, "Copy")
+		requireErrorIs(t, fsys.Move(canceled, "ctx/file.txt", "ctx/file-move.txt"), context.Canceled, "Move")
+		_, err = fsys.URL(canceled, "ctx/file.txt")
+		requireErrorIs(t, err, context.Canceled, "URL")
 
 		live := t.Context()
 		const path = "ctx/live.txt"
