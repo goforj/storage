@@ -171,16 +171,13 @@ Use `storagetest.FakeManager` when the code under test selects a disk by name.
 
 ## Benchmarks
 
-Reading an 8 MiB object from RustFS with the S3 streaming API allocated about
-**31 KiB**, down from **20 MiB** with `Get`. See the
-[benchmark results](docs/bench/README.md) for copy timings, the local Rclone
-tradeoff, and how to reproduce the measurements.
-
-The [100 GB transfer run](examples/transfer/README.md#recorded-run) verified
-100 GB in each direction per fixture across eight fixtures, with a SHA-256
-check on every object.
+- **Streaming reads.** An 8 MiB read from RustFS allocated about **31 KiB** with the S3 streaming API and **20 MiB** with `Get`. [Benchmark results and reproduction steps](docs/bench/README.md)
+- **Transfer integrity.** Each of eight fixtures uploaded and downloaded **100 GB**, with a SHA-256 check on every object. [Recorded transfer run](examples/transfer/README.md#recorded-run)
 
 <!-- bench:embed:start -->
+
+<details>
+<summary>Copy results and benchmark charts</summary>
 
 **8 MiB copy on local benchmark fixtures**
 
@@ -195,9 +192,6 @@ check on every object.
 | gcs | 12.036 | 16791.0 | 1208.4 |
 | s3 | 32.221 | 78.6 | 934.4 |
 | rclone_s3 | 67.041 | 126.9 | 1573.0 |
-
-<details>
-<summary>Latency, allocated bytes, allocations, and iteration charts</summary>
 
 ![Storage benchmark latency chart](docs/bench/benchmarks_ns.svg?t=dba88acd5e3c)
 
