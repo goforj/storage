@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -59,6 +60,9 @@ func TestStorageContract_AllDrivers(t *testing.T) {
 			case "local", "s3", "gcs", "azureblob":
 				verifyStreamReads(t, store, fx.name == "local")
 			}
+			if fx.name == "s3" {
+				verifyCursorListing(t, store)
+			}
 		})
 	}
 }
@@ -84,6 +88,44 @@ func verifyStreamReads(t *testing.T, disk storage.Storage, canWriteStream bool) 
 	if got, err := storage.GetWithLimit(ctx, disk, path, 1); got != nil || !errors.Is(err, storage.ErrTooLarge) {
 		t.Fatalf("GetWithLimit overflow = %q, %v", got, err)
 	}
+}
+
+// verifyCursorListing checks continuation and directory grouping against the RustFS fixture.
+func verifyCursorListing(t *testing.T, disk storage.Storage) {
+	t.Helper()
+	ctx := t.Context()
+	pager, ok := disk.(storage.CursorStorage)
+	if !ok {
+		t.Fatal("S3 disk does not expose cursor listing")
+	}
+	const path = "cursor-contract"
+	if err := disk.MakeDir(ctx, path); err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []string{path + "/a.txt", path + "/folder/b.txt"} {
+		if err := disk.Put(ctx, key, []byte("x")); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	var entries []storage.Entry
+	cursor := ""
+	for range 5 {
+		page, err := pager.ListCursorPage(ctx, path, cursor, 1)
+		if err != nil || len(page.Entries) > 1 {
+			t.Fatalf("cursor page = %+v, %v", page, err)
+		}
+		entries = append(entries, page.Entries...)
+		cursor = page.NextCursor
+		if cursor == "" {
+			want := []storage.Entry{{Path: path + "/a.txt", Size: 1}, {Path: path + "/folder", IsDir: true}}
+			if !slices.Equal(entries, want) {
+				t.Fatalf("listed %+v, want %+v", entries, want)
+			}
+			return
+		}
+	}
+	t.Fatal("listing did not finish")
 }
 
 // TestOperationCancellation_AllDrivers ensures a pre-canceled scope prevents backend I/O consistently.
