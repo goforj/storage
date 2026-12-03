@@ -13,7 +13,7 @@ import (
 
 // main keeps this generated storage example executable so documentation drift fails during compilation.
 func main() {
-	// WithContext returns a derived storage handle bound to ctx for subsequent operations.
+	// WithContext returns a derived storage handle bound to ctx for subsequent operations. Closing a derived handle also closes the shared driver if it supports Close. Let the owner close the disk after all users finish.
 
 	// Example: bind a timeout to storage operations
 	disk, _ := storage.Build(localstorage.Config{

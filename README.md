@@ -106,6 +106,16 @@ if err := disk.Delete("archive/hello.txt"); err != nil {
 }
 ```
 
+## Install
+
+Add the Storage module and the driver you use. For S3, run the following command in your Go module.
+
+```sh
+go get github.com/goforj/storage github.com/goforj/storage/driver/s3storage
+```
+
+Check the [Go version required by your driver](#go-compatibility).
+
 ## Driver Matrix
 
 Install the driver modules you use. Each driver has its own dependencies and
@@ -203,14 +213,6 @@ All drivers provide `Stat`, `Exists`, `List`, `ListPage`, and `Walk` for logical
 
 </details>
 
-## Install
-
-Add the root module and the driver you plan to use. This example adds S3.
-
-```sh
-go get github.com/goforj/storage github.com/goforj/storage/driver/s3storage
-```
-
 ## Go compatibility
 
 | Modules | Minimum Go version |
@@ -229,7 +231,7 @@ go get github.com/goforj/storage github.com/goforj/storage/driver/s3storage
 | Several named disks | [`storage.New(cfg)`](#new) and [`manager.Disk(name)`](#manager-disk). See the [backup example](examples/backup/README.md). |
 | Cancellation or a deadline for disk operations | [`disk.WithContext(ctx)`](#storage-withcontext) |
 
-Call [`manager.Close()`](#manager-close) at shutdown. The owner of a standalone disk that implements `io.Closer` should close it after all users finish. Closing a handle created with `disk.WithContext(ctx)` also closes the shared driver if it supports closing.
+Call [`manager.Close()`](#manager-close) at shutdown. If you open a standalone disk that implements `io.Closer`, close it after all users finish. See [how context-bound handles share the driver](#storage-withcontext).
 
 <details>
 <summary>Setup context and direct driver handles</summary>
@@ -266,43 +268,20 @@ to each call.
 
 </details>
 
-### Azure Blob and SMB
+<a id="azure-blob-and-smb"></a>
+<a id="google-drive-onedrive-and-webdav"></a>
+<a id="rclone"></a>
 
-- **Azure Blob** uses an existing container. Set `AccountURL` to use the
-  Azure Identity credential chain or `ConnectionString` for account-key
-  authentication and Azurite. `URL` requires a connection string with an
-  account key. Streaming uploads support up to 3.05 TiB per blob with bounded
-  buffers. See [Azure Blob configuration](#azureblobstorage-config).
-- **SMB** connects to a share over SMB 2 or 3 using NTLM credentials and
-  requires signing. Close the disk at shutdown. Restrict access with the
-  server's share and filesystem permissions. Configure the server to enforce
-  encryption if your network requires it. See [SMB configuration](#smbstorage-config).
+### Driver requirements and limits
 
-### Google Drive, OneDrive, and WebDAV
+- [Azure Blob configuration](#azureblobstorage-config) requires an existing container. Use `AccountURL` for Azure Identity or `ConnectionString` for account-key authentication and Azurite. Signed URLs require a connection string with an account key. Streaming uploads support blobs up to 3.05 TiB.
+- [SMB configuration](#smbstorage-config) uses NTLM credentials and requires signing over SMB 2 or 3. Set access permissions on the share and filesystem. Enforce encryption on the server if your network requires it.
+- [Google Drive configuration](#googledrivestorage-config) takes a token source and a folder or Shared Drive ID. Duplicate sibling names return `ErrConflict`. Share a disk handle to coordinate concurrent writes to the same path. If writers use separate handles or processes, coordinate them in your application. Workspace documents and shortcuts need provider-specific handling.
+- [OneDrive configuration](#onedrivestorage-config) takes a Microsoft Graph token source and a drive ID. For SharePoint files, use the document library's drive ID. Uploads and copies are limited to 250 MB.
+- [WebDAV configuration](#webdavstorage-config) takes the full collection URL and optional credentials. Copy and move require an unused destination. File deletion requires a strong ETag and a server that honors `If-Match`. Other operations depend on server support.
+- [Rclone disks](#rclonestorage-new) share one config per process. Define the remotes together and select each by name. Rclone 1.76 blocks HTTPS-to-HTTP redirects by default.
 
-- [**Google Drive**](#googledrivestorage-config) accepts a token source and a
-  folder or Shared Drive ID. Duplicate sibling names return `ErrConflict`.
-  Share one disk handle across concurrent writers so it can coordinate
-  changes to the same path. Coordinate writes across separate handles or
-  processes if they share a folder. Workspace documents and shortcuts
-  require provider-specific handling.
-- [**OneDrive**](#onedrivestorage-config) uses a Microsoft Graph token source
-  and a drive ID. Use the drive ID of a SharePoint document library for
-  SharePoint files. Uploads and copies through this driver are limited to
-  250 MB.
-- [**WebDAV**](#webdavstorage-config) takes the full collection URL and
-  optional credentials. Copy and move require an unused destination.
-  File deletion relies on the server honoring `If-Match` with a strong ETag.
-  Server support determines which other WebDAV methods are available.
-
-These drivers expose file deletion. Folder deletion through their provider
-APIs can remove descendants, so the drivers return `ErrUnsupported` for it.
-
-### Rclone
-
-Use [`rclonestorage.New`](#rclonestorage-new) to open an Rclone remote. All
-Rclone disks in a process share one config. Define your remotes together and
-select each by name. Rclone 1.76 blocks HTTPS-to-HTTP redirects by default.
+Google Drive, OneDrive, and WebDAV return `ErrUnsupported` for folder deletion because the provider can delete descendants.
 
 ### Testing with fakes
 
@@ -363,7 +342,6 @@ check on every object.
 - SFTP configurations must provide `KnownHostsPath` unless `InsecureIgnoreHostKey` is explicitly enabled. The insecure option should be limited to controlled test environments.
 - Dropbox `Delete` supports files only and uses revision-conditional deletion. Directory deletion returns `storage.ErrUnsupported` because recursive `DeleteV2` could otherwise remove children created after an empty-directory preflight.
 - Empty and root-like paths identify a disk's logical root; the root cannot be mutated or aliased as an object by `Put`, `Delete`, `Copy`, or `Move`.
-- Resource-backed disks should be closed when they implement `interface{ Close() error }`. Always call `Manager.Close()` when a manager is no longer needed so its initialized disks are released.
 
 ## API reference
 
@@ -392,20 +370,8 @@ The API section below is autogenerated; do not edit between the markers.
 
 LocalRemote defines a local backend configuration.
 
-_Example: define a local remote_
-
 ```go
 remote := rclonestorage.LocalRemote{Name: "local"}
-fmt.Println(remote.Name)
-// Output: local
-```
-
-_Example: define a local remote with all fields_
-
-```go
-remote := rclonestorage.LocalRemote{
-	Name: "local",
-}
 fmt.Println(remote.Name)
 // Output: local
 ```
@@ -780,14 +746,25 @@ fmt.Println(string(data))
 Delete removes the object at path.
 
 ```go
-disk, _ := storage.Build(localstorage.Config{
+disk, err := storage.Build(localstorage.Config{
 	Root: "/tmp/storage-delete",
 })
-_ = disk.Put("docs/readme.txt", []byte("hello"))
-_ = disk.Delete("docs/readme.txt")
+if err != nil {
+	panic(err)
+}
+const path = "docs/readme.txt"
+if err := disk.Put(path, []byte("hello")); err != nil {
+	panic(err)
+}
+if err := disk.Delete(path); err != nil {
+	panic(err)
+}
 
-ok, _ := disk.Exists("docs/readme.txt")
-fmt.Println(ok)
+exists, err := disk.Exists(path)
+if err != nil {
+	panic(err)
+}
+fmt.Println(exists)
 // Output: false
 ```
 

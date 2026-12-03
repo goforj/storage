@@ -92,14 +92,25 @@ type Storage interface {
 	//
 	// Example: delete an object
 	//
-	//	disk, _ := storage.Build(localstorage.Config{
+	//	disk, err := storage.Build(localstorage.Config{
 	//		Root: "/tmp/storage-delete",
 	//	})
-	//	_ = disk.Put("docs/readme.txt", []byte("hello"))
-	//	_ = disk.Delete("docs/readme.txt")
+	//	if err != nil {
+	//		panic(err)
+	//	}
+	//	const path = "docs/readme.txt"
+	//	if err := disk.Put(path, []byte("hello")); err != nil {
+	//		panic(err)
+	//	}
+	//	if err := disk.Delete(path); err != nil {
+	//		panic(err)
+	//	}
 	//
-	//	ok, _ := disk.Exists("docs/readme.txt")
-	//	fmt.Println(ok)
+	//	exists, err := disk.Exists(path)
+	//	if err != nil {
+	//		panic(err)
+	//	}
+	//	fmt.Println(exists)
 	//	// Output: false
 	Delete(p string) error
 
