@@ -4,6 +4,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"github.com/goforj/storage"
 	"github.com/goforj/storage/driver/memorystorage"
@@ -14,7 +15,7 @@ func main() {
 	// Close releases all initialized disks once in reverse deterministic construction order.
 
 	// Example: close a manager after use
-	manager, err := storage.New(storage.Config{
+	manager, err := storage.New(context.Background(), storage.Config{
 		Default: "scratch",
 		Disks: map[storage.DiskName]storage.DriverConfig{
 			"scratch": memorystorage.Config{},

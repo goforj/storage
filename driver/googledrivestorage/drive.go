@@ -76,13 +76,13 @@ func init() { storagecore.RegisterDriver((Config{}).DriverName(), open) }
 //				return os.Getenv("GOOGLE_DRIVE_ACCESS_TOKEN"), nil
 //			},
 //		}
-//	disk, err := googledrivestorage.New(cfg)
+//	disk, err := googledrivestorage.New(context.Background(), cfg)
 //	if err != nil {
 //		log.Fatal(err)
 //	}
 //	_ = disk
-func New(cfg Config) (storagecore.Storage, error) {
-	return open(context.Background(), cfg.ResolvedConfig())
+func New(ctx context.Context, cfg Config) (storagecore.Storage, error) {
+	return open(ctx, cfg.ResolvedConfig())
 }
 
 // open scopes requests to the selected folder or the drive root.

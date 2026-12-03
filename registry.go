@@ -38,10 +38,7 @@ func RegisterDriver(name string, factory DriverFactory) {
 		if isNil(store) {
 			return nil, fmt.Errorf("storage: driver %q returned a nil store", name)
 		}
-		if coreStore, ok := store.(storagecore.Storage); ok {
-			return coreStore, nil
-		}
-		return nil, ErrUnsupported
+		return store, nil
 	})
 }
 
@@ -60,6 +57,6 @@ func lookupDriver(name string) (DriverFactory, bool) {
 		if isNil(store) {
 			return nil, fmt.Errorf("storage: driver %q returned a nil store", name)
 		}
-		return wrapStorage(store), nil
+		return store, nil
 	}, true
 }

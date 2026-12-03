@@ -4,6 +4,7 @@
 package main
 
 import (
+	"context"
 	"github.com/goforj/storage"
 	"github.com/goforj/storage/driver/localstorage"
 )
@@ -13,7 +14,7 @@ func main() {
 	// Manager holds named storage disks.
 
 	// Example: keep a manager for later disk lookups
-	mgr, _ := storage.New(storage.Config{
+	mgr, _ := storage.New(context.Background(), storage.Config{
 		Default: "local",
 		Disks: map[storage.DiskName]storage.DriverConfig{
 			"local": localstorage.Config{Root: "/tmp/storage-manager"},

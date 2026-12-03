@@ -30,147 +30,129 @@ import (
 // Example: use the storage interface
 //
 //	var disk storage.Storage
-//	disk, _ = storage.Build(localstorage.Config{
+//	disk, _ = storage.Build(context.Background(), localstorage.Config{
 //		Root: "/tmp/storage-interface",
 //	})
 //	_ = disk
 type Storage interface {
 	// Close releases the resources owned by a disk. Close the manager for disks it opened.
-	// Handles returned by WithContext share the same underlying disk.
 	//
 	// Example: close a standalone disk
 	//
-	//	disk, err := storage.Build(memorystorage.Config{})
+	//	disk, err := storage.Build(context.Background(), memorystorage.Config{})
 	//	if err != nil {
 	//		log.Fatal(err)
 	//	}
 	//	defer disk.Close()
 	//
-	//	if err := disk.Put("notes/hello.txt", []byte("hello")); err != nil {
+	//	if err := disk.Put(context.Background(), "notes/hello.txt", []byte("hello")); err != nil {
 	//		log.Fatal(err)
 	//	}
 	Close() error
-
-	// WithContext returns a derived storage handle bound to ctx for subsequent operations.
-	//
-	// Example: bind a timeout to storage operations
-	//
-	//	disk, _ := storage.Build(localstorage.Config{
-	//		Root: "/tmp/storage-with-context",
-	//	})
-	//	_ = disk.Put("docs/readme.txt", []byte("hello"))
-	//
-	//	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
-	//	defer cancel()
-	//
-	//	data, _ := disk.WithContext(ctx).Get("docs/readme.txt")
-	//	fmt.Println(string(data))
-	//	// Output: hello
-	WithContext(ctx context.Context) Storage
 
 	// Get reads the object at path.
 	//
 	// Example: read an object
 	//
-	//	disk, _ := storage.Build(localstorage.Config{
+	//	disk, _ := storage.Build(context.Background(), localstorage.Config{
 	//		Root: "/tmp/storage-get",
 	//	})
-	//	_ = disk.Put("docs/readme.txt", []byte("hello"))
+	//	_ = disk.Put(context.Background(), "docs/readme.txt", []byte("hello"))
 	//
-	//	data, _ := disk.Get("docs/readme.txt")
+	//	data, _ := disk.Get(context.Background(), "docs/readme.txt")
 	//	fmt.Println(string(data))
 	//	// Output: hello
-	Get(p string) ([]byte, error)
+	Get(ctx context.Context, p string) ([]byte, error)
 
 	// Put writes an object at path, overwriting any existing object.
 	//
 	// Example: write an object
 	//
-	//	disk, _ := storage.Build(localstorage.Config{
+	//	disk, _ := storage.Build(context.Background(), localstorage.Config{
 	//		Root: "/tmp/storage-put",
 	//	})
-	//	_ = disk.Put("docs/readme.txt", []byte("hello"))
+	//	_ = disk.Put(context.Background(), "docs/readme.txt", []byte("hello"))
 	//	fmt.Println("stored")
 	//	// Output: stored
-	Put(p string, contents []byte) error
+	Put(ctx context.Context, p string, contents []byte) error
 
 	// MakeDir creates a directory-like entry at path.
 	//
 	// Example: create a directory
 	//
-	//	disk, _ := storage.Build(localstorage.Config{
+	//	disk, _ := storage.Build(context.Background(), localstorage.Config{
 	//		Root: "/tmp/storage-mkdir",
 	//	})
-	//	_ = disk.MakeDir("docs/archive")
-	MakeDir(p string) error
+	//	_ = disk.MakeDir(context.Background(), "docs/archive")
+	MakeDir(ctx context.Context, p string) error
 
 	// Delete removes the object at path.
 	//
 	// Example: delete an object
 	//
-	//	disk, _ := storage.Build(localstorage.Config{
+	//	disk, _ := storage.Build(context.Background(), localstorage.Config{
 	//		Root: "/tmp/storage-delete",
 	//	})
-	//	_ = disk.Put("docs/readme.txt", []byte("hello"))
-	//	_ = disk.Delete("docs/readme.txt")
+	//	_ = disk.Put(context.Background(), "docs/readme.txt", []byte("hello"))
+	//	_ = disk.Delete(context.Background(), "docs/readme.txt")
 	//
-	//	ok, _ := disk.Exists("docs/readme.txt")
+	//	ok, _ := disk.Exists(context.Background(), "docs/readme.txt")
 	//	fmt.Println(ok)
 	//	// Output: false
-	Delete(p string) error
+	Delete(ctx context.Context, p string) error
 
 	// Stat returns the entry at path.
 	//
 	// Example: stat an object
 	//
-	//	disk, _ := storage.Build(localstorage.Config{
+	//	disk, _ := storage.Build(context.Background(), localstorage.Config{
 	//		Root: "/tmp/storage-stat",
 	//	})
-	//	_ = disk.Put("docs/readme.txt", []byte("hello"))
+	//	_ = disk.Put(context.Background(), "docs/readme.txt", []byte("hello"))
 	//
-	//	entry, _ := disk.Stat("docs/readme.txt")
+	//	entry, _ := disk.Stat(context.Background(), "docs/readme.txt")
 	//	fmt.Println(entry.Path, entry.Size)
 	//	// Output: docs/readme.txt 5
-	Stat(p string) (Entry, error)
+	Stat(ctx context.Context, p string) (Entry, error)
 
 	// Exists reports whether an object exists at path.
 	//
 	// Example: check for an object
 	//
-	//	disk, _ := storage.Build(localstorage.Config{
+	//	disk, _ := storage.Build(context.Background(), localstorage.Config{
 	//		Root: "/tmp/storage-exists",
 	//	})
-	//	_ = disk.Put("docs/readme.txt", []byte("hello"))
+	//	_ = disk.Put(context.Background(), "docs/readme.txt", []byte("hello"))
 	//
-	//	ok, _ := disk.Exists("docs/readme.txt")
+	//	ok, _ := disk.Exists(context.Background(), "docs/readme.txt")
 	//	fmt.Println(ok)
 	//	// Output: true
-	Exists(p string) (bool, error)
+	Exists(ctx context.Context, p string) (bool, error)
 
 	// List returns the immediate children under path.
 	//
 	// Example: list a directory
 	//
-	//	disk, _ := storage.Build(localstorage.Config{
+	//	disk, _ := storage.Build(context.Background(), localstorage.Config{
 	//		Root: "/tmp/storage-list",
 	//	})
-	//	_ = disk.Put("docs/readme.txt", []byte("hello"))
+	//	_ = disk.Put(context.Background(), "docs/readme.txt", []byte("hello"))
 	//
-	//	entries, _ := disk.List("docs")
+	//	entries, _ := disk.List(context.Background(), "docs")
 	//	fmt.Println(entries[0].Path)
 	//	// Output: docs/readme.txt
-	List(p string) ([]Entry, error)
+	List(ctx context.Context, p string) ([]Entry, error)
 
 	// Walk visits entries recursively in deterministic path order.
 	//
 	// Example: walk a local directory
 	//
-	//	disk, _ := storage.Build(localstorage.Config{
+	//	disk, _ := storage.Build(context.Background(), localstorage.Config{
 	//		Root: "/tmp/storage-walk",
 	//	})
-	//	_ = disk.Put("docs/readme.txt", []byte("hello"))
+	//	_ = disk.Put(context.Background(), "docs/readme.txt", []byte("hello"))
 	//
-	//	err := disk.Walk("", func(entry storage.Entry) error {
+	//	err := disk.Walk(context.Background(), "", func(entry storage.Entry) error {
 	//		fmt.Println(entry.Path)
 	//		return nil
 	//	})
@@ -179,73 +161,73 @@ type Storage interface {
 	//	// docs
 	//	// docs/readme.txt
 	//	// true
-	Walk(p string, fn func(Entry) error) error
+	Walk(ctx context.Context, p string, fn func(Entry) error) error
 
 	// Copy copies the object at src to dst.
 	//
 	// Example: copy an object
 	//
-	//	disk, _ := storage.Build(localstorage.Config{
+	//	disk, _ := storage.Build(context.Background(), localstorage.Config{
 	//		Root: "/tmp/storage-copy",
 	//	})
-	//	_ = disk.Put("docs/readme.txt", []byte("hello"))
-	//	_ = disk.Copy("docs/readme.txt", "docs/copy.txt")
+	//	_ = disk.Put(context.Background(), "docs/readme.txt", []byte("hello"))
+	//	_ = disk.Copy(context.Background(), "docs/readme.txt", "docs/copy.txt")
 	//
-	//	data, _ := disk.Get("docs/copy.txt")
+	//	data, _ := disk.Get(context.Background(), "docs/copy.txt")
 	//	fmt.Println(string(data))
 	//	// Output: hello
-	Copy(src, dst string) error
+	Copy(ctx context.Context, src, dst string) error
 
 	// Move moves the object or directory tree at src to dst.
 	//
 	// Example: move an object
 	//
-	//	disk, _ := storage.Build(localstorage.Config{
+	//	disk, _ := storage.Build(context.Background(), localstorage.Config{
 	//		Root: "/tmp/storage-move",
 	//	})
-	//	_ = disk.Put("docs/readme.txt", []byte("hello"))
-	//	_ = disk.Move("docs/readme.txt", "docs/archive.txt")
+	//	_ = disk.Put(context.Background(), "docs/readme.txt", []byte("hello"))
+	//	_ = disk.Move(context.Background(), "docs/readme.txt", "docs/archive.txt")
 	//
-	//	ok, _ := disk.Exists("docs/readme.txt")
+	//	ok, _ := disk.Exists(context.Background(), "docs/readme.txt")
 	//	fmt.Println(ok)
 	//	// Output: false
 	//
 	// Example: move a directory tree
 	//
-	//	disk, _ := storage.Build(localstorage.Config{
+	//	disk, _ := storage.Build(context.Background(), localstorage.Config{
 	//		Root: "/tmp/storage-move-dir",
 	//	})
-	//	_ = disk.MakeDir("docs/archive")
-	//	_ = disk.Put("docs/archive/readme.txt", []byte("hello"))
-	//	_ = disk.Move("docs/archive", "docs/published")
+	//	_ = disk.MakeDir(context.Background(), "docs/archive")
+	//	_ = disk.Put(context.Background(), "docs/archive/readme.txt", []byte("hello"))
+	//	_ = disk.Move(context.Background(), "docs/archive", "docs/published")
 	//
-	//	entry, _ := disk.Stat("docs/published")
+	//	entry, _ := disk.Stat(context.Background(), "docs/published")
 	//	fmt.Println(entry.IsDir)
 	//	// Output: true
-	Move(src, dst string) error
+	Move(ctx context.Context, src, dst string) error
 
 	// URL returns a usable access URL when the driver supports it.
 	//
 	// Example: request an object url
 	//
-	//	disk, _ := storage.Build(s3storage.Config{
+	//	disk, _ := storage.Build(context.Background(), s3storage.Config{
 	//		Bucket: "uploads",
 	//		Region: "us-east-1",
 	//	})
 	//
-	//	url, _ := disk.URL("docs/readme.txt")
+	//	url, _ := disk.URL(context.Background(), "docs/readme.txt")
 	//	_ = url
 	//
 	// Example: handle unsupported url generation
 	//
-	//	disk, _ := storage.Build(localstorage.Config{
+	//	disk, _ := storage.Build(context.Background(), localstorage.Config{
 	//		Root: "/tmp/storage-url",
 	//	})
 	//
-	//	_, err := disk.URL("docs/readme.txt")
+	//	_, err := disk.URL(context.Background(), "docs/readme.txt")
 	//	fmt.Println(errors.Is(err, storage.ErrUnsupported))
 	//	// Output: true
-	URL(p string) (string, error)
+	URL(ctx context.Context, p string) (string, error)
 }
 
 // ListPageResult describes a paginated one-level directory listing.
@@ -272,7 +254,7 @@ type ListPageResult = storagecore.ListPageResult
 //
 // Example: discover pagination support on a disk
 //
-//	disk, _ := storage.Build(memorystorage.Config{})
+//	disk, _ := storage.Build(context.Background(), memorystorage.Config{})
 //	_, ok := disk.(storage.PagedStorage)
 //	fmt.Println("Pagination available:", ok)
 //	// Output: Pagination available: true
@@ -281,20 +263,20 @@ type PagedStorage interface {
 	//
 	// Example: list the first child of a directory
 	//
-	//	disk, _ := storage.Build(memorystorage.Config{})
-	//	_ = disk.Put("docs/a.txt", []byte("a"))
-	//	_ = disk.Put("docs/b.txt", []byte("b"))
+	//	disk, _ := storage.Build(context.Background(), memorystorage.Config{})
+	//	_ = disk.Put(context.Background(), "docs/a.txt", []byte("a"))
+	//	_ = disk.Put(context.Background(), "docs/b.txt", []byte("b"))
 	//	paged, ok := disk.(storage.PagedStorage)
 	//	if !ok {
 	//		panic("disk does not support pagination")
 	//	}
-	//	page, err := paged.ListPage("docs", 0, 1)
+	//	page, err := paged.ListPage(context.Background(), "docs", 0, 1)
 	//	if err != nil {
 	//		panic(err)
 	//	}
 	//	fmt.Println(page.Entries[0].Path, page.HasMore)
 	//	// Output: docs/a.txt true
-	ListPage(p string, offset, limit int) (ListPageResult, error)
+	ListPage(ctx context.Context, p string, offset, limit int) (ListPageResult, error)
 }
 
 // Entry represents an item returned by List.

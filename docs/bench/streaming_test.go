@@ -36,7 +36,7 @@ func BenchmarkS3Objects(b *testing.B) {
 	}
 
 	payload := make([]byte, transferSize)
-	if err := store.Put("source", payload); err != nil {
+	if err := store.Put(ctx, "source", payload); err != nil {
 		b.Fatal(err)
 	}
 
@@ -45,11 +45,11 @@ func BenchmarkS3Objects(b *testing.B) {
 		run  func() (int64, error)
 	}{
 		{"get_8mib", func() (int64, error) {
-			data, err := store.Get("source")
+			data, err := store.Get(ctx, "source")
 			return int64(len(data)), err
 		}},
 		{"open_8mib", func() (int64, error) {
-			object, err := objects.OpenObjectContext(ctx, "source", storagecore.OpenObjectOptions{})
+			object, err := objects.OpenObject(ctx, "source", storagecore.OpenObjectOptions{})
 			if err != nil {
 				return 0, err
 			}
@@ -57,10 +57,10 @@ func BenchmarkS3Objects(b *testing.B) {
 			return n, errors.Join(err, object.Close())
 		}},
 		{"put_8mib", func() (int64, error) {
-			return transferSize, store.Put("destination", payload)
+			return transferSize, store.Put(ctx, "destination", payload)
 		}},
 		{"upload_8mib", func() (int64, error) {
-			info, err := objects.PutObjectContext(ctx, "destination", bytes.NewReader(payload), storagecore.PutObjectOptions{Size: transferSize})
+			info, err := objects.PutObject(ctx, "destination", bytes.NewReader(payload), storagecore.PutObjectOptions{Size: transferSize})
 			return info.Size, err
 		}},
 	} {

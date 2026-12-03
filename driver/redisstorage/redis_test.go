@@ -64,7 +64,7 @@ func TestRedisClientOptionsPreserveConnectionDefaults(t *testing.T) {
 
 // TestNewRequiresAddr rejects configuration before attempting an unusable client connection.
 func TestNewRequiresAddr(t *testing.T) {
-	_, err := New(Config{})
+	_, err := New(context.Background(), Config{})
 	if err == nil || err.Error() != "storage: redis storage requires RedisAddr" {
 		t.Fatalf("New error = %v", err)
 	}
@@ -77,35 +77,35 @@ func TestContextCancellation(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 
-	if _, err := store.GetContext(ctx, "file.txt"); !errors.Is(err, context.Canceled) {
-		t.Fatalf("GetContext error = %v", err)
+	if _, err := store.Get(ctx, "file.txt"); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Get error = %v", err)
 	}
-	if err := store.PutContext(ctx, "file.txt", []byte("x")); !errors.Is(err, context.Canceled) {
-		t.Fatalf("PutContext error = %v", err)
+	if err := store.Put(ctx, "file.txt", []byte("x")); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Put error = %v", err)
 	}
-	if err := store.DeleteContext(ctx, "file.txt"); !errors.Is(err, context.Canceled) {
-		t.Fatalf("DeleteContext error = %v", err)
+	if err := store.Delete(ctx, "file.txt"); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Delete error = %v", err)
 	}
-	if _, err := store.StatContext(ctx, "file.txt"); !errors.Is(err, context.Canceled) {
-		t.Fatalf("StatContext error = %v", err)
+	if _, err := store.Stat(ctx, "file.txt"); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Stat error = %v", err)
 	}
-	if _, err := store.ExistsContext(ctx, "file.txt"); !errors.Is(err, context.Canceled) {
-		t.Fatalf("ExistsContext error = %v", err)
+	if _, err := store.Exists(ctx, "file.txt"); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Exists error = %v", err)
 	}
-	if _, err := store.ListContext(ctx, ""); !errors.Is(err, context.Canceled) {
-		t.Fatalf("ListContext error = %v", err)
+	if _, err := store.List(ctx, ""); !errors.Is(err, context.Canceled) {
+		t.Fatalf("List error = %v", err)
 	}
-	if err := store.WalkContext(ctx, "", func(storagecore.Entry) error { return nil }); !errors.Is(err, context.Canceled) {
-		t.Fatalf("WalkContext error = %v", err)
+	if err := store.Walk(ctx, "", func(storagecore.Entry) error { return nil }); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Walk error = %v", err)
 	}
-	if err := store.CopyContext(ctx, "a", "b"); !errors.Is(err, context.Canceled) {
-		t.Fatalf("CopyContext error = %v", err)
+	if err := store.Copy(ctx, "a", "b"); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Copy error = %v", err)
 	}
-	if err := store.MoveContext(ctx, "a", "b"); !errors.Is(err, context.Canceled) {
-		t.Fatalf("MoveContext error = %v", err)
+	if err := store.Move(ctx, "a", "b"); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Move error = %v", err)
 	}
-	if _, err := store.URLContext(ctx, "file.txt"); !errors.Is(err, context.Canceled) {
-		t.Fatalf("URLContext error = %v", err)
+	if _, err := store.URL(ctx, "file.txt"); !errors.Is(err, context.Canceled) {
+		t.Fatalf("URL error = %v", err)
 	}
 	if _, err := store.ModTime(ctx, "file.txt"); !errors.Is(err, context.Canceled) {
 		t.Fatalf("ModTime error = %v", err)
@@ -157,30 +157,30 @@ func TestRedisNamespace(t *testing.T) {
 func TestRedisInvalidPathsAndThinWrappers(t *testing.T) {
 	d := &driver{}
 	calls := []func() error{
-		func() error { _, err := d.GetContext(nil, "../bad"); return err },
-		func() error { return d.PutContext(nil, "../bad", nil) },
-		func() error { return d.MakeDirContext(nil, "../bad") },
-		func() error { return d.DeleteContext(nil, "../bad") },
-		func() error { _, err := d.StatContext(nil, "../bad"); return err },
-		func() error { _, err := d.ExistsContext(nil, "../bad"); return err },
-		func() error { _, err := d.ListContext(nil, "../bad"); return err },
-		func() error { _, err := d.ListPageContext(nil, "../bad", 0, 1); return err },
-		func() error { return d.WalkContext(nil, "../bad", func(storagecore.Entry) error { return nil }) },
-		func() error { return d.CopyContext(nil, "../bad", "dst") },
-		func() error { return d.CopyContext(nil, "src", "../bad") },
-		func() error { return d.MoveContext(nil, "../bad", "dst") },
-		func() error { return d.MoveContext(nil, "src", "../bad") },
-		func() error { _, err := d.URLContext(nil, "../bad"); return err },
+		func() error { _, err := d.Get(nil, "../bad"); return err },
+		func() error { return d.Put(nil, "../bad", nil) },
+		func() error { return d.MakeDir(nil, "../bad") },
+		func() error { return d.Delete(nil, "../bad") },
+		func() error { _, err := d.Stat(nil, "../bad"); return err },
+		func() error { _, err := d.Exists(nil, "../bad"); return err },
+		func() error { _, err := d.List(nil, "../bad"); return err },
+		func() error { _, err := d.ListPage(nil, "../bad", 0, 1); return err },
+		func() error { return d.Walk(nil, "../bad", func(storagecore.Entry) error { return nil }) },
+		func() error { return d.Copy(nil, "../bad", "dst") },
+		func() error { return d.Copy(nil, "src", "../bad") },
+		func() error { return d.Move(nil, "../bad", "dst") },
+		func() error { return d.Move(nil, "src", "../bad") },
+		func() error { _, err := d.URL(nil, "../bad"); return err },
 	}
 	for index, call := range calls {
 		if err := call(); !errors.Is(err, storagecore.ErrForbidden) {
 			t.Fatalf("invalid-path call %d error = %v", index, err)
 		}
 	}
-	if err := d.MakeDir("../bad"); !errors.Is(err, storagecore.ErrForbidden) {
+	if err := d.MakeDir(context.Background(), "../bad"); !errors.Is(err, storagecore.ErrForbidden) {
 		t.Fatalf("MakeDir invalid path error = %v", err)
 	}
-	if _, err := d.ListPage("../bad", 0, 1); !errors.Is(err, storagecore.ErrForbidden) {
+	if _, err := d.ListPage(context.Background(), "../bad", 0, 1); !errors.Is(err, storagecore.ErrForbidden) {
 		t.Fatalf("ListPage error = %v", err)
 	}
 }

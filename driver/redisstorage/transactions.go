@@ -165,8 +165,8 @@ func (d *driver) watchTransaction(ctx context.Context, keys []string, fn func(*r
 	}
 }
 
-// DeleteMoveDirectoryContext prevents move cleanup from redispatching to a newly created file.
-func (d *driver) DeleteMoveDirectoryContext(ctx context.Context, name string) error {
+// DeleteMoveDirectory prevents move cleanup from redispatching to a newly created file.
+func (d *driver) DeleteMoveDirectory(ctx context.Context, name string) error {
 	ctx = normalizeContext(ctx)
 	if err := d.closedError(); err != nil {
 		return err
@@ -185,8 +185,8 @@ func (d *driver) DeleteMoveDirectoryContext(ctx context.Context, name string) er
 	return err
 }
 
-// CopyMoveFileContext records the source revision together with its payload before writing the destination.
-func (d *driver) CopyMoveFileContext(ctx context.Context, src, dst string) (string, error) {
+// CopyMoveFile records the source revision together with its payload before writing the destination.
+func (d *driver) CopyMoveFile(ctx context.Context, src, dst string) (string, error) {
 	ctx = normalizeContext(ctx)
 	if err := d.closedError(); err != nil {
 		return "", err
@@ -205,14 +205,14 @@ func (d *driver) CopyMoveFileContext(ctx context.Context, src, dst string) (stri
 	if err != nil {
 		return "", err
 	}
-	if err := d.PutContext(ctx, dst, []byte(data)); err != nil {
+	if err := d.Put(ctx, dst, []byte(data)); err != nil {
 		return "", err
 	}
 	return revision, nil
 }
 
-// DeleteMoveFileContext uses the existing WATCH transaction to preserve a concurrently rewritten source.
-func (d *driver) DeleteMoveFileContext(ctx context.Context, src, revision string) error {
+// DeleteMoveFile uses the existing WATCH transaction to preserve a concurrently rewritten source.
+func (d *driver) DeleteMoveFile(ctx context.Context, src, revision string) error {
 	ctx = normalizeContext(ctx)
 	if err := d.closedError(); err != nil {
 		return err

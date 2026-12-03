@@ -122,14 +122,14 @@ func (c Config) ResolvedConfig() storagecore.ResolvedConfig {
 //
 // Example: sftp storage
 //
-//	fs, _ := sftpstorage.New(sftpstorage.Config{
+//	fs, _ := sftpstorage.New(context.Background(), sftpstorage.Config{
 //		Host:     "127.0.0.1",
 //		User:     "demo",
 //		Password: "secret",
 //	})
 //	_ = fs
-func New(cfg Config) (storagecore.Storage, error) {
-	return newFromDiskConfig(context.Background(), cfg.ResolvedConfig())
+func New(ctx context.Context, cfg Config) (storagecore.Storage, error) {
+	return newFromDiskConfig(ctx, cfg.ResolvedConfig())
 }
 
 // newFromDiskConfig validates authentication and host verification before dialing SSH.
@@ -256,16 +256,11 @@ func buildHostKeyCallback(cfg storagecore.ResolvedConfig) (ssh.HostKeyCallback, 
 	return nil, fmt.Errorf("storage: sftp requires KnownHostsPath unless InsecureIgnoreHostKey is explicitly enabled")
 }
 
-// Get retrieves an object using a background context.
-func (d *driver) Get(p string) ([]byte, error) {
-	return d.GetContext(context.Background(), p)
-}
-
-// GetContext reads one remote file and preserves both transfer and close failures.
-func (d *driver) GetContext(ctx context.Context, p string) ([]byte, error) {
+// Get reads one remote file and preserves both transfer and close failures.
+func (d *driver) Get(ctx context.Context, p string) ([]byte, error) {
 	if d.sessions != nil {
 		return runSFTPRead(ctx, d, func(session *driver) ([]byte, error) {
-			return session.GetContext(ctx, p)
+			return session.Get(ctx, p)
 		})
 	}
 	ctx = normalizeContext(ctx)
@@ -301,21 +296,11 @@ func (d *driver) GetContext(ctx context.Context, p string) ([]byte, error) {
 	return []byte(data.String()), nil
 }
 
-// Put stores an object using a background context.
-func (d *driver) Put(p string, contents []byte) error {
-	return d.PutContext(context.Background(), p, contents)
-}
-
-// MakeDir creates a remote directory using a background context.
-func (d *driver) MakeDir(p string) error {
-	return d.MakeDirContext(context.Background(), p)
-}
-
-// PutContext writes a unique sibling temporary and atomically renames it over the destination.
-func (d *driver) PutContext(ctx context.Context, p string, contents []byte) error {
+// Put writes a unique sibling temporary and atomically renames it over the destination.
+func (d *driver) Put(ctx context.Context, p string, contents []byte) error {
 	if d.sessions != nil {
 		return runSFTPCommand(ctx, d, func(session *driver) error {
-			return session.PutContext(ctx, p, contents)
+			return session.Put(ctx, p, contents)
 		})
 	}
 	ctx = normalizeContext(ctx)
@@ -380,11 +365,11 @@ func (d *driver) writeStaged(ctx context.Context, fp string, write func(io.Write
 	return nil
 }
 
-// MakeDirContext recursively creates a remote directory and treats the logical root as existing.
-func (d *driver) MakeDirContext(ctx context.Context, p string) error {
+// MakeDir recursively creates a remote directory and treats the logical root as existing.
+func (d *driver) MakeDir(ctx context.Context, p string) error {
 	if d.sessions != nil {
 		return runSFTPCommand(ctx, d, func(session *driver) error {
-			return session.MakeDirContext(ctx, p)
+			return session.MakeDir(ctx, p)
 		})
 	}
 	ctx = normalizeContext(ctx)
@@ -407,16 +392,11 @@ func (d *driver) MakeDirContext(ctx context.Context, p string) error {
 	return nil
 }
 
-// Delete removes one file or empty directory using a background context.
-func (d *driver) Delete(p string) error {
-	return d.DeleteContext(context.Background(), p)
-}
-
-// DeleteContext stats the path before selecting non-recursive file or directory removal.
-func (d *driver) DeleteContext(ctx context.Context, p string) error {
+// Delete stats the path before selecting non-recursive file or directory removal.
+func (d *driver) Delete(ctx context.Context, p string) error {
 	if d.sessions != nil {
 		return runSFTPCommand(ctx, d, func(session *driver) error {
-			return session.DeleteContext(ctx, p)
+			return session.Delete(ctx, p)
 		})
 	}
 	ctx = normalizeContext(ctx)
@@ -454,16 +434,11 @@ func (d *driver) DeleteContext(ctx context.Context, p string) error {
 	return nil
 }
 
-// Stat inspects a logical SFTP path using a background context.
-func (d *driver) Stat(p string) (storagecore.Entry, error) {
-	return d.StatContext(context.Background(), p)
-}
-
-// StatContext converts remote file metadata to the storage entry contract.
-func (d *driver) StatContext(ctx context.Context, p string) (storagecore.Entry, error) {
+// Stat converts remote file metadata to the storage entry contract.
+func (d *driver) Stat(ctx context.Context, p string) (storagecore.Entry, error) {
 	if d.sessions != nil {
 		return runSFTPRead(ctx, d, func(session *driver) (storagecore.Entry, error) {
-			return session.StatContext(ctx, p)
+			return session.Stat(ctx, p)
 		})
 	}
 	ctx = normalizeContext(ctx)
@@ -491,16 +466,11 @@ func (d *driver) StatContext(ctx context.Context, p string) (storagecore.Entry, 
 	return storagecore.Entry{Path: d.stripPrefix(fp), Size: size, IsDir: info.IsDir()}, nil
 }
 
-// Exists reports file presence using a background context.
-func (d *driver) Exists(p string) (bool, error) {
-	return d.ExistsContext(context.Background(), p)
-}
-
-// ExistsContext reports concrete files while treating directories and missing paths as absent.
-func (d *driver) ExistsContext(ctx context.Context, p string) (bool, error) {
+// Exists reports concrete files while treating directories and missing paths as absent.
+func (d *driver) Exists(ctx context.Context, p string) (bool, error) {
 	if d.sessions != nil {
 		return runSFTPRead(ctx, d, func(session *driver) (bool, error) {
-			return session.ExistsContext(ctx, p)
+			return session.Exists(ctx, p)
 		})
 	}
 	ctx = normalizeContext(ctx)
@@ -530,21 +500,11 @@ func (d *driver) ExistsContext(ctx context.Context, p string) (bool, error) {
 	return true, nil
 }
 
-// List returns immediate SFTP children using a background context.
-func (d *driver) List(p string) ([]storagecore.Entry, error) {
-	return d.ListContext(context.Background(), p)
-}
-
-// ListPage paginates immediate SFTP children using a background context.
-func (d *driver) ListPage(p string, offset, limit int) (storagecore.ListPageResult, error) {
-	return d.ListPageContext(context.Background(), p, offset, limit)
-}
-
-// ListContext returns sorted immediate remote children with directory sizes normalized to zero.
-func (d *driver) ListContext(ctx context.Context, p string) ([]storagecore.Entry, error) {
+// List returns sorted immediate remote children with directory sizes normalized to zero.
+func (d *driver) List(ctx context.Context, p string) ([]storagecore.Entry, error) {
 	if d.sessions != nil {
 		return runSFTPRead(ctx, d, func(session *driver) ([]storagecore.Entry, error) {
-			return session.ListContext(ctx, p)
+			return session.List(ctx, p)
 		})
 	}
 	ctx = normalizeContext(ctx)
@@ -600,22 +560,17 @@ func (d *driver) ListContext(ctx context.Context, p string) ([]storagecore.Entry
 	return entries, nil
 }
 
-// ListPageContext paginates the deterministic snapshot returned by ListContext.
-func (d *driver) ListPageContext(ctx context.Context, p string, offset, limit int) (storagecore.ListPageResult, error) {
-	entries, err := d.ListContext(ctx, p)
+// ListPage paginates the deterministic snapshot returned by ListContext.
+func (d *driver) ListPage(ctx context.Context, p string, offset, limit int) (storagecore.ListPageResult, error) {
+	entries, err := d.List(ctx, p)
 	if err != nil {
 		return storagecore.ListPageResult{}, err
 	}
 	return storagecore.PaginateEntries(entries, offset, limit), nil
 }
 
-// Walk traverses a logical SFTP subtree using a background context.
-func (d *driver) Walk(p string, fn func(storagecore.Entry) error) error {
-	return d.WalkContext(context.Background(), p, fn)
-}
-
-// WalkContext distinguishes a file root from a directory before recursive traversal.
-func (d *driver) WalkContext(ctx context.Context, p string, fn func(storagecore.Entry) error) error {
+// Walk distinguishes a file root from a directory before recursive traversal.
+func (d *driver) Walk(ctx context.Context, p string, fn func(storagecore.Entry) error) error {
 	ctx = normalizeContext(ctx)
 	if err := d.closedError(); err != nil {
 		return err
@@ -653,16 +608,11 @@ func (d *driver) WalkContext(ctx context.Context, p string, fn func(storagecore.
 	return d.walkDir(ctx, fp, fn)
 }
 
-// Copy duplicates an object using a background context.
-func (d *driver) Copy(src, dst string) error {
-	return d.CopyContext(context.Background(), src, dst)
-}
-
-// CopyContext streams the source into a sibling temporary before replacing the destination.
-func (d *driver) CopyContext(ctx context.Context, src, dst string) (err error) {
+// Copy streams the source into a sibling temporary before replacing the destination.
+func (d *driver) Copy(ctx context.Context, src, dst string) (err error) {
 	if d.sessions != nil {
 		return runSFTPCommand(ctx, d, func(session *driver) error {
-			return session.CopyContext(ctx, src, dst)
+			return session.Copy(ctx, src, dst)
 		})
 	}
 	ctx = normalizeContext(ctx)
@@ -707,16 +657,11 @@ func (d *driver) CopyContext(ctx context.Context, src, dst string) (err error) {
 	})
 }
 
-// Move relocates a remote path using a background context.
-func (d *driver) Move(src, dst string) error {
-	return d.MoveContext(context.Background(), src, dst)
-}
-
-// MoveContext validates the source, creates destination parents, and uses POSIX rename.
-func (d *driver) MoveContext(ctx context.Context, src, dst string) error {
+// Move validates the source, creates destination parents, and uses POSIX rename.
+func (d *driver) Move(ctx context.Context, src, dst string) error {
 	if d.sessions != nil {
 		return runSFTPCommand(ctx, d, func(session *driver) error {
-			return session.MoveContext(ctx, src, dst)
+			return session.Move(ctx, src, dst)
 		})
 	}
 	ctx = normalizeContext(ctx)
@@ -737,7 +682,7 @@ func (d *driver) MoveContext(ctx context.Context, src, dst string) error {
 	if srcLogical == "" || dstLogical == "" {
 		return fmt.Errorf("%w: logical root cannot be moved", storagecore.ErrForbidden)
 	}
-	if _, err := d.StatContext(ctx, src); err != nil {
+	if _, err := d.Stat(ctx, src); err != nil {
 		return err
 	}
 	if srcLogical == dstLogical {
@@ -754,13 +699,8 @@ func (d *driver) MoveContext(ctx context.Context, src, dst string) error {
 	return nil
 }
 
-// URL reports SFTP URL generation as unsupported using a background context.
-func (d *driver) URL(p string) (string, error) {
-	return d.URLContext(context.Background(), p)
-}
-
-// URLContext honors closure and cancellation before reporting unsupported URL generation.
-func (d *driver) URLContext(ctx context.Context, _ string) (string, error) {
+// URL honors closure and cancellation before reporting unsupported URL generation.
+func (d *driver) URL(ctx context.Context, _ string) (string, error) {
 	ctx = normalizeContext(ctx)
 	if err := d.closedError(); err != nil {
 		return "", err

@@ -49,9 +49,9 @@ type PutObjectOptions struct {
 // Existing Storage path semantics and buffered methods remain unchanged. Walk visits
 // objects page by page without synthesizing directories or accumulating the whole listing.
 type ObjectStorage interface {
-	WalkObjectsContext(ctx context.Context, prefix string, visit func(ObjectInfo) error) error
-	OpenObjectContext(ctx context.Context, key string, options OpenObjectOptions) (*ObjectReader, error)
-	PutObjectContext(ctx context.Context, key string, body io.Reader, options PutObjectOptions) (ObjectInfo, error)
+	WalkObjects(ctx context.Context, prefix string, visit func(ObjectInfo) error) error
+	OpenObject(ctx context.Context, key string, options OpenObjectOptions) (*ObjectReader, error)
+	PutObject(ctx context.Context, key string, body io.Reader, options PutObjectOptions) (ObjectInfo, error)
 }
 
 // Objects discovers optional streaming on direct driver handles and decorators.

@@ -4,6 +4,7 @@
 package main
 
 import (
+	"context"
 	"github.com/goforj/storage"
 	"github.com/goforj/storage/driver/s3storage"
 )
@@ -13,12 +14,12 @@ func main() {
 	// URL returns a usable access URL when the driver supports it.
 
 	// Example: request an object url
-	disk, _ := storage.Build(s3storage.Config{
+	disk, _ := storage.Build(context.Background(), s3storage.Config{
 		Bucket: "uploads",
 		Region: "us-east-1",
 	})
 
-	url, _ := disk.URL("docs/readme.txt")
+	url, _ := disk.URL(context.Background(), "docs/readme.txt")
 	_ = url
 
 }

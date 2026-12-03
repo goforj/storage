@@ -132,14 +132,14 @@ func (c Config) ResolvedConfig() storagecore.ResolvedConfig {
 //
 // Example: ftp storage
 //
-//	fs, _ := ftpstorage.New(ftpstorage.Config{
+//	fs, _ := ftpstorage.New(context.Background(), ftpstorage.Config{
 //		Host:     "127.0.0.1",
 //		User:     "demo",
 //		Password: "secret",
 //	})
 //	_ = fs
-func New(cfg Config) (storagecore.Storage, error) {
-	return newFromDiskConfig(context.Background(), cfg.ResolvedConfig())
+func New(ctx context.Context, cfg Config) (storagecore.Storage, error) {
+	return newFromDiskConfig(ctx, cfg.ResolvedConfig())
 }
 
 // newFromDiskConfig validates resolved FTP and TLS settings without opening a connection.
@@ -330,13 +330,8 @@ func (d *driver) Close() error {
 	return d.closeErr
 }
 
-// Get retrieves an object using a background context.
-func (d *driver) Get(p string) ([]byte, error) {
-	return d.GetContext(context.Background(), p)
-}
-
-// GetContext downloads one object, retrying a stale connection before returning any bytes.
-func (d *driver) GetContext(ctx context.Context, p string) ([]byte, error) {
+// Get downloads one object, retrying a stale connection before returning any bytes.
+func (d *driver) Get(ctx context.Context, p string) ([]byte, error) {
 	ctx = normalizeContext(ctx)
 	if err := d.closedError(); err != nil {
 		return nil, err
@@ -368,19 +363,9 @@ func (d *driver) GetContext(ctx context.Context, p string) ([]byte, error) {
 	return data, nil
 }
 
-// Put stores an object using a background context.
-func (d *driver) Put(p string, contents []byte) error {
-	return d.PutContext(context.Background(), p, contents)
-}
-
-// MakeDir creates a directory chain using a background context.
-func (d *driver) MakeDir(p string) error {
-	return d.MakeDirContext(context.Background(), p)
-}
-
-// PutContext creates missing parents and uploads the file.
+// Put creates missing parents and uploads the file.
 // With StagedWrites enabled, it publishes a fully uploaded sibling file by rename.
-func (d *driver) PutContext(ctx context.Context, p string, contents []byte) error {
+func (d *driver) Put(ctx context.Context, p string, contents []byte) error {
 	ctx = normalizeContext(ctx)
 	if err := d.closedError(); err != nil {
 		return err
@@ -413,8 +398,8 @@ func (d *driver) PutContext(ctx context.Context, p string, contents []byte) erro
 	}, false))
 }
 
-// MakeDirContext recursively creates a directory and treats the logical root as existing.
-func (d *driver) MakeDirContext(ctx context.Context, p string) error {
+// MakeDir recursively creates a directory and treats the logical root as existing.
+func (d *driver) MakeDir(ctx context.Context, p string) error {
 	ctx = normalizeContext(ctx)
 	if err := d.closedError(); err != nil {
 		return err
@@ -450,13 +435,8 @@ func ensureDirs(c ftpConn, dir string) error {
 	return nil
 }
 
-// Delete removes one object or empty directory using a background context.
-func (d *driver) Delete(p string) error {
-	return d.DeleteContext(context.Background(), p)
-}
-
-// DeleteContext identifies the path type before selecting FTP file or directory removal.
-func (d *driver) DeleteContext(ctx context.Context, p string) error {
+// Delete identifies the path type before selecting FTP file or directory removal.
+func (d *driver) Delete(ctx context.Context, p string) error {
 	ctx = normalizeContext(ctx)
 	if err := d.closedError(); err != nil {
 		return err
@@ -471,7 +451,7 @@ func (d *driver) DeleteContext(ctx context.Context, p string) error {
 	if d.stripPrefix(fp) == "" {
 		return fmt.Errorf("%w: logical root cannot be deleted", storagecore.ErrForbidden)
 	}
-	entry, err := d.StatContext(ctx, p)
+	entry, err := d.Stat(ctx, p)
 	if err != nil {
 		return err
 	}
@@ -483,13 +463,8 @@ func (d *driver) DeleteContext(ctx context.Context, p string) error {
 	}))
 }
 
-// Stat inspects a logical path using a background context.
-func (d *driver) Stat(p string) (storagecore.Entry, error) {
-	return d.StatContext(context.Background(), p)
-}
-
-// StatContext lists the parent directory because the FTP client has no portable stat command.
-func (d *driver) StatContext(ctx context.Context, p string) (storagecore.Entry, error) {
+// Stat lists the parent directory because the FTP client has no portable stat command.
+func (d *driver) Stat(ctx context.Context, p string) (storagecore.Entry, error) {
 	ctx = normalizeContext(ctx)
 	if err := d.closedError(); err != nil {
 		return storagecore.Entry{}, err
@@ -535,13 +510,8 @@ func (d *driver) StatContext(ctx context.Context, p string) (storagecore.Entry, 
 	return entry, nil
 }
 
-// Exists reports object presence using a background context.
-func (d *driver) Exists(p string) (bool, error) {
-	return d.ExistsContext(context.Background(), p)
-}
-
-// ExistsContext probes file size and reports missing objects without converting other failures.
-func (d *driver) ExistsContext(ctx context.Context, p string) (bool, error) {
+// Exists probes file size and reports missing objects without converting other failures.
+func (d *driver) Exists(ctx context.Context, p string) (bool, error) {
 	ctx = normalizeContext(ctx)
 	if err := d.closedError(); err != nil {
 		return false, err
@@ -570,18 +540,8 @@ func (d *driver) ExistsContext(ctx context.Context, p string) (bool, error) {
 	return true, nil
 }
 
-// List returns immediate children using a background context.
-func (d *driver) List(p string) ([]storagecore.Entry, error) {
-	return d.ListContext(context.Background(), p)
-}
-
-// ListPage paginates immediate children using a background context.
-func (d *driver) ListPage(p string, offset, limit int) (storagecore.ListPageResult, error) {
-	return d.ListPageContext(context.Background(), p, offset, limit)
-}
-
-// ListContext returns immediate FTP children in deterministic logical-path order.
-func (d *driver) ListContext(ctx context.Context, p string) ([]storagecore.Entry, error) {
+// List returns immediate FTP children in deterministic logical-path order.
+func (d *driver) List(ctx context.Context, p string) ([]storagecore.Entry, error) {
 	ctx = normalizeContext(ctx)
 	if err := d.closedError(); err != nil {
 		return nil, err
@@ -638,22 +598,17 @@ func (d *driver) ListContext(ctx context.Context, p string) ([]storagecore.Entry
 	return entries, nil
 }
 
-// ListPageContext paginates the deterministic snapshot returned by ListContext.
-func (d *driver) ListPageContext(ctx context.Context, p string, offset, limit int) (storagecore.ListPageResult, error) {
-	entries, err := d.ListContext(ctx, p)
+// ListPage paginates the deterministic snapshot returned by ListContext.
+func (d *driver) ListPage(ctx context.Context, p string, offset, limit int) (storagecore.ListPageResult, error) {
+	entries, err := d.List(ctx, p)
 	if err != nil {
 		return storagecore.ListPageResult{}, err
 	}
 	return storagecore.PaginateEntries(entries, offset, limit), nil
 }
 
-// Walk traverses a logical subtree using a background context.
-func (d *driver) Walk(p string, fn func(storagecore.Entry) error) error {
-	return d.WalkContext(context.Background(), p, fn)
-}
-
-// WalkContext snapshots an FTP subtree before invoking re-entrant user callbacks.
-func (d *driver) WalkContext(ctx context.Context, p string, fn func(storagecore.Entry) error) error {
+// Walk snapshots an FTP subtree before invoking re-entrant user callbacks.
+func (d *driver) Walk(ctx context.Context, p string, fn func(storagecore.Entry) error) error {
 	ctx = normalizeContext(ctx)
 	if err := d.closedError(); err != nil {
 		return err
@@ -707,13 +662,8 @@ func (d *driver) WalkContext(ctx context.Context, p string, fn func(storagecore.
 	return nil
 }
 
-// Copy duplicates an object using a background context.
-func (d *driver) Copy(src, dst string) error {
-	return d.CopyContext(context.Background(), src, dst)
-}
-
-// CopyContext streams between separate FTP sessions before publishing the destination by rename.
-func (d *driver) CopyContext(ctx context.Context, src, dst string) error {
+// Copy streams between separate FTP sessions before publishing the destination by rename.
+func (d *driver) Copy(ctx context.Context, src, dst string) error {
 	ctx = normalizeContext(ctx)
 	if err := d.closedError(); err != nil {
 		return err
@@ -828,13 +778,8 @@ func ignoreMissingFTP(err error) error {
 	return err
 }
 
-// Move relocates a path using a background context.
-func (d *driver) Move(src, dst string) error {
-	return d.MoveContext(context.Background(), src, dst)
-}
-
-// MoveContext validates the source, creates destination parents, and uses server-side rename.
-func (d *driver) MoveContext(ctx context.Context, src, dst string) error {
+// Move validates the source, creates destination parents, and uses server-side rename.
+func (d *driver) Move(ctx context.Context, src, dst string) error {
 	ctx = normalizeContext(ctx)
 	if err := d.closedError(); err != nil {
 		return err
@@ -853,7 +798,7 @@ func (d *driver) MoveContext(ctx context.Context, src, dst string) error {
 	if srcLogical == "" || dstLogical == "" {
 		return fmt.Errorf("%w: logical root cannot be moved", storagecore.ErrForbidden)
 	}
-	if _, err := d.StatContext(ctx, src); err != nil {
+	if _, err := d.Stat(ctx, src); err != nil {
 		return err
 	}
 	if srcLogical == dstLogical {
@@ -869,13 +814,8 @@ func (d *driver) MoveContext(ctx context.Context, src, dst string) error {
 	}))
 }
 
-// URL reports FTP URL generation as unsupported using a background context.
-func (d *driver) URL(p string) (string, error) {
-	return d.URLContext(context.Background(), p)
-}
-
-// URLContext honors closure and cancellation before reporting unsupported URL generation.
-func (d *driver) URLContext(ctx context.Context, _ string) (string, error) {
+// URL honors closure and cancellation before reporting unsupported URL generation.
+func (d *driver) URL(ctx context.Context, _ string) (string, error) {
 	ctx = normalizeContext(ctx)
 	if err := d.closedError(); err != nil {
 		return "", err

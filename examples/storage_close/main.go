@@ -4,6 +4,7 @@
 package main
 
 import (
+	"context"
 	"github.com/goforj/storage"
 	"github.com/goforj/storage/driver/memorystorage"
 	"log"
@@ -12,16 +13,15 @@ import (
 // main keeps this generated storage example executable so documentation drift fails during compilation.
 func main() {
 	// Close releases the resources owned by a disk. Close the manager for disks it opened.
-	// Handles returned by WithContext share the same underlying disk.
 
 	// Example: close a standalone disk
-	disk, err := storage.Build(memorystorage.Config{})
+	disk, err := storage.Build(context.Background(), memorystorage.Config{})
 	if err != nil {
 		log.Fatal(err)
 	}
 	defer disk.Close()
 
-	if err := disk.Put("notes/hello.txt", []byte("hello")); err != nil {
+	if err := disk.Put(context.Background(), "notes/hello.txt", []byte("hello")); err != nil {
 		log.Fatal(err)
 	}
 }

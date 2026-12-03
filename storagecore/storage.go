@@ -12,32 +12,17 @@ import (
 type Storage interface {
 	// Close releases driver-owned resources. It returns nil when there is nothing to release.
 	Close() error
-	Get(p string) ([]byte, error)
-	Put(p string, contents []byte) error
-	MakeDir(p string) error
-	Delete(p string) error
-	Stat(p string) (Entry, error)
-	Exists(p string) (bool, error)
-	List(p string) ([]Entry, error)
-	Walk(p string, fn func(Entry) error) error
-	Copy(src, dst string) error
-	Move(src, dst string) error
-	URL(p string) (string, error)
-}
-
-// ContextStorage mirrors Storage while allowing callers to cancel bounded work.
-type ContextStorage interface {
-	GetContext(ctx context.Context, p string) ([]byte, error)
-	PutContext(ctx context.Context, p string, contents []byte) error
-	MakeDirContext(ctx context.Context, p string) error
-	DeleteContext(ctx context.Context, p string) error
-	StatContext(ctx context.Context, p string) (Entry, error)
-	ExistsContext(ctx context.Context, p string) (bool, error)
-	ListContext(ctx context.Context, p string) ([]Entry, error)
-	WalkContext(ctx context.Context, p string, fn func(Entry) error) error
-	CopyContext(ctx context.Context, src, dst string) error
-	MoveContext(ctx context.Context, src, dst string) error
-	URLContext(ctx context.Context, p string) (string, error)
+	Get(ctx context.Context, p string) ([]byte, error)
+	Put(ctx context.Context, p string, contents []byte) error
+	MakeDir(ctx context.Context, p string) error
+	Delete(ctx context.Context, p string) error
+	Stat(ctx context.Context, p string) (Entry, error)
+	Exists(ctx context.Context, p string) (bool, error)
+	List(ctx context.Context, p string) ([]Entry, error)
+	Walk(ctx context.Context, p string, fn func(Entry) error) error
+	Copy(ctx context.Context, src, dst string) error
+	Move(ctx context.Context, src, dst string) error
+	URL(ctx context.Context, p string) (string, error)
 }
 
 // ListPageResult contains one deterministic window from a directory listing.
@@ -50,12 +35,7 @@ type ListPageResult struct {
 
 // PagedStorage is implemented by drivers that expose synchronous listing windows.
 type PagedStorage interface {
-	ListPage(p string, offset, limit int) (ListPageResult, error)
-}
-
-// ContextPagedStorage is implemented by drivers that expose cancellable listing windows.
-type ContextPagedStorage interface {
-	ListPageContext(ctx context.Context, p string, offset, limit int) (ListPageResult, error)
+	ListPage(ctx context.Context, p string, offset, limit int) (ListPageResult, error)
 }
 
 // normalizeContext keeps context methods nil-safe without changing the public compatibility surface.

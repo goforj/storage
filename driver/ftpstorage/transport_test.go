@@ -54,18 +54,18 @@ func testFTPCanceledOverwrite(t *testing.T, tlsConfig *tls.Config, shutdown, ref
 		Host: "127.0.0.1", Port: listener.Addr().(*net.TCPAddr).Port, User: "test",
 		TLS: tlsConfig != nil, InsecureSkipVerify: tlsConfig != nil, StagedWrites: true,
 	}
-	disk, err := New(cfg)
+	disk, err := New(context.Background(), cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
-	storage := disk.(storagecore.ContextStorage)
+	storage := disk
 	t.Cleanup(func() { _ = disk.Close() })
 	testCtx, stop := context.WithTimeout(context.Background(), 5*time.Second)
 	defer stop()
 	ctx, cancel := context.WithCancel(testCtx)
 	defer cancel()
 	done := make(chan error, 1)
-	go func() { done <- storage.PutContext(ctx, "file", []byte("interrupted")) }()
+	go func() { done <- storage.Put(ctx, "file", []byte("interrupted")) }()
 	select {
 	case <-server.staged:
 	case <-testCtx.Done():
@@ -74,7 +74,7 @@ func testFTPCanceledOverwrite(t *testing.T, tlsConfig *tls.Config, shutdown, ref
 
 	waitCtx, stopWaiting := context.WithTimeout(testCtx, 100*time.Millisecond)
 	defer stopWaiting()
-	if _, err := storage.GetContext(waitCtx, "file"); !errors.Is(err, context.DeadlineExceeded) {
+	if _, err := storage.Get(waitCtx, "file"); !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("operation waiting for FTP session = %v", err)
 	}
 	if shutdown {
@@ -88,15 +88,15 @@ func testFTPCanceledOverwrite(t *testing.T, tlsConfig *tls.Config, shutdown, ref
 		case <-testCtx.Done():
 			t.Fatal("Close stayed blocked on the server")
 		}
-		if _, err := storage.GetContext(testCtx, "file"); !errors.Is(err, fs.ErrClosed) {
+		if _, err := storage.Get(testCtx, "file"); !errors.Is(err, fs.ErrClosed) {
 			t.Fatalf("read after Close = %v", err)
 		}
-		newDisk, err := New(cfg)
+		newDisk, err := New(ctx, cfg)
 		if err != nil {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() { _ = newDisk.Close() })
-		storage = newDisk.(storagecore.ContextStorage)
+		storage = newDisk
 	} else {
 		if refuseReconnect {
 			if err := listener.Close(); err != nil {
@@ -126,7 +126,7 @@ func testFTPCanceledOverwrite(t *testing.T, tlsConfig *tls.Config, shutdown, ref
 		}
 		return
 	}
-	if body, err := storage.GetContext(testCtx, "file"); err != nil || string(body) != "original" {
+	if body, err := storage.Get(testCtx, "file"); err != nil || string(body) != "original" {
 		t.Fatalf("read after interruption = %q, %v", body, err)
 	}
 	server.mu.Lock()
@@ -135,10 +135,10 @@ func testFTPCanceledOverwrite(t *testing.T, tlsConfig *tls.Config, shutdown, ref
 	if fileCount != 1 {
 		t.Fatalf("server has %d files after cleanup, want 1", fileCount)
 	}
-	if err := storage.PutContext(testCtx, "file", []byte("replacement")); err != nil {
+	if err := storage.Put(testCtx, "file", []byte("replacement")); err != nil {
 		t.Fatal(err)
 	}
-	if body, err := storage.GetContext(testCtx, "file"); err != nil || string(body) != "replacement" {
+	if body, err := storage.Get(testCtx, "file"); err != nil || string(body) != "replacement" {
 		t.Fatalf("read after recovery = %q, %v", body, err)
 	}
 }
@@ -160,33 +160,33 @@ func TestFTPWriteCompatibility(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
 
-			disk, err := New(cfg)
+			disk, err := New(ctx, cfg)
 			if err != nil {
 				t.Fatal(err)
 			}
 			t.Cleanup(func() { _ = disk.Close() })
-			store := disk.(storagecore.ContextStorage)
-			if err := store.PutContext(ctx, "new", []byte("created")); err != nil {
+			store := disk
+			if err := store.Put(ctx, "new", []byte("created")); err != nil {
 				t.Fatalf("direct create: %v", err)
 			}
-			if err := store.PutContext(ctx, "existing", []byte("replacement")); err != nil {
+			if err := store.Put(ctx, "existing", []byte("replacement")); err != nil {
 				t.Fatalf("direct overwrite: %v", err)
 			}
 			for key, want := range map[string]string{"new": "created", "existing": "replacement"} {
-				got, err := store.GetContext(ctx, key)
+				got, err := store.Get(ctx, key)
 				if err != nil || string(got) != want {
 					t.Fatalf("read %s = %q, %v", key, got, err)
 				}
 			}
 
 			cfg.StagedWrites = true
-			staged, err := New(cfg)
+			staged, err := New(ctx, cfg)
 			if err != nil {
 				t.Fatal(err)
 			}
 			t.Cleanup(func() { _ = staged.Close() })
-			stagedStore := staged.(storagecore.ContextStorage)
-			if err := stagedStore.PutContext(ctx, "existing", []byte("must not publish")); !errors.Is(err, storagecore.ErrForbidden) {
+			stagedStore := staged
+			if err := stagedStore.Put(ctx, "existing", []byte("must not publish")); !errors.Is(err, storagecore.ErrForbidden) {
 				t.Fatalf("rejected rename: %v", err)
 			}
 			server.mu.Lock()
@@ -358,7 +358,7 @@ func TestFTPSetupCancellation(t *testing.T) {
 		_, _ = io.Copy(io.Discard, conn)
 	}()
 
-	disk, err := New(Config{Host: "127.0.0.1", Port: listener.Addr().(*net.TCPAddr).Port})
+	disk, err := New(context.Background(), Config{Host: "127.0.0.1", Port: listener.Addr().(*net.TCPAddr).Port})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -369,7 +369,7 @@ func TestFTPSetupCancellation(t *testing.T) {
 	defer cancel()
 	done := make(chan error, 1)
 	go func() {
-		_, err := disk.(storagecore.ContextStorage).GetContext(ctx, "file")
+		_, err := disk.Get(ctx, "file")
 		done <- err
 	}()
 	select {

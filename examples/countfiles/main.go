@@ -4,6 +4,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"github.com/goforj/storage"
 	"github.com/goforj/storage/driver/localstorage"
@@ -17,14 +18,14 @@ func main() {
 	// recursive traversal.
 
 	// Example: count files on a disk
-	disk, _ := storage.Build(localstorage.Config{
+	disk, _ := storage.Build(context.Background(), localstorage.Config{
 		Root: "/tmp/storage-count-files",
 	})
-	_ = disk.MakeDir("docs/archive")
-	_ = disk.Put("docs/readme.txt", []byte("hello"))
-	_ = disk.Put("docs/archive/guide.txt", []byte("guide"))
+	_ = disk.MakeDir(context.Background(), "docs/archive")
+	_ = disk.Put(context.Background(), "docs/readme.txt", []byte("hello"))
+	_ = disk.Put(context.Background(), "docs/archive/guide.txt", []byte("guide"))
 
-	total, _ := storage.CountFiles(disk, "docs")
+	total, _ := storage.CountFiles(context.Background(), disk, "docs")
 	fmt.Println(total)
 	// Output: 2
 }

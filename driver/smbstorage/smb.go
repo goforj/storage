@@ -23,9 +23,7 @@ import (
 )
 
 var (
-	_ storagecore.Storage             = (*driver)(nil)
-	_ storagecore.ContextStorage      = (*driver)(nil)
-	_ storagecore.ContextPagedStorage = (*driver)(nil)
+	_ storagecore.Storage = (*driver)(nil)
 )
 
 // Config defines an authenticated SMB disk rooted at a share.
@@ -92,7 +90,7 @@ func init() { storagecore.RegisterDriver((Config{}).DriverName(), open) }
 //
 // Example: open a disk
 //
-//	disk, err := smbstorage.New(smbstorage.Config{
+//	disk, err := smbstorage.New(context.Background(), smbstorage.Config{
 //		Address:  "fileserver.example.com",
 //		Share:    "backups",
 //		User:     "storage",
@@ -102,8 +100,8 @@ func init() { storagecore.RegisterDriver((Config{}).DriverName(), open) }
 //		log.Fatal(err)
 //	}
 //	defer disk.Close()
-func New(cfg Config) (storagecore.Storage, error) {
-	return open(context.Background(), cfg.ResolvedConfig())
+func New(ctx context.Context, cfg Config) (storagecore.Storage, error) {
+	return open(ctx, cfg.ResolvedConfig())
 }
 
 // open authenticates and mounts a single share using the setup context.
@@ -276,8 +274,8 @@ func makeDirs(share *smb2.Share, name string) error {
 	return nil
 }
 
-// GetContext reads a complete file through the mounted share.
-func (d *driver) GetContext(ctx context.Context, p string) ([]byte, error) {
+// Get reads a complete file through the mounted share.
+func (d *driver) Get(ctx context.Context, p string) ([]byte, error) {
 	share, name, _, err := d.target(ctx, p, false)
 	if err != nil {
 		return nil, err
@@ -293,8 +291,8 @@ func (d *driver) GetContext(ctx context.Context, p string) ([]byte, error) {
 	return data, wrapError(errors.Join(err, f.Close()))
 }
 
-// PutContext stages writes in the destination directory before replacing a file.
-func (d *driver) PutContext(ctx context.Context, p string, contents []byte) error {
+// Put stages writes in the destination directory before replacing a file.
+func (d *driver) Put(ctx context.Context, p string, contents []byte) error {
 	share, name, _, err := d.target(ctx, p, false)
 	if err != nil {
 		return err
@@ -331,8 +329,8 @@ func (d *driver) stage(ctx context.Context, share *smb2.Share, name string, body
 	return wrapError(share.Rename(temporary, name))
 }
 
-// MakeDirContext creates the directory and any missing parents.
-func (d *driver) MakeDirContext(ctx context.Context, p string) error {
+// MakeDir creates the directory and any missing parents.
+func (d *driver) MakeDir(ctx context.Context, p string) error {
 	share, name, _, err := d.target(ctx, p, true)
 	if err != nil {
 		return err
@@ -340,8 +338,8 @@ func (d *driver) MakeDirContext(ctx context.Context, p string) error {
 	return makeDirs(share, name)
 }
 
-// DeleteContext removes a file or an empty directory with one server operation.
-func (d *driver) DeleteContext(ctx context.Context, p string) error {
+// Delete removes a file or an empty directory with one server operation.
+func (d *driver) Delete(ctx context.Context, p string) error {
 	share, name, _, err := d.target(ctx, p, false)
 	if err != nil {
 		return err
@@ -352,8 +350,8 @@ func (d *driver) DeleteContext(ctx context.Context, p string) error {
 	return wrapError(share.Remove(name))
 }
 
-// StatContext returns file size or identifies a logical directory.
-func (d *driver) StatContext(ctx context.Context, p string) (storagecore.Entry, error) {
+// Stat returns file size or identifies a logical directory.
+func (d *driver) Stat(ctx context.Context, p string) (storagecore.Entry, error) {
 	share, name, logical, err := d.target(ctx, p, true)
 	if err != nil {
 		return storagecore.Entry{}, err
@@ -377,17 +375,17 @@ func entry(name string, info fs.FileInfo) storagecore.Entry {
 	return out
 }
 
-// ExistsContext distinguishes missing entries from permission and transport failures.
-func (d *driver) ExistsContext(ctx context.Context, p string) (bool, error) {
-	_, err := d.StatContext(ctx, p)
+// Exists distinguishes missing entries from permission and transport failures.
+func (d *driver) Exists(ctx context.Context, p string) (bool, error) {
+	_, err := d.Stat(ctx, p)
 	if errors.Is(err, storagecore.ErrNotFound) {
 		return false, nil
 	}
 	return err == nil, err
 }
 
-// ListContext returns the immediate children of a directory in path order.
-func (d *driver) ListContext(ctx context.Context, p string) ([]storagecore.Entry, error) {
+// List returns the immediate children of a directory in path order.
+func (d *driver) List(ctx context.Context, p string) ([]storagecore.Entry, error) {
 	share, name, logical, err := d.target(ctx, p, true)
 	if err != nil {
 		return nil, err
@@ -421,18 +419,18 @@ func (d *driver) ListContext(ctx context.Context, p string) ([]storagecore.Entry
 	return entries, nil
 }
 
-// ListPageContext applies the shared offset pagination to an SMB directory listing.
-func (d *driver) ListPageContext(ctx context.Context, p string, offset, limit int) (storagecore.ListPageResult, error) {
-	entries, err := d.ListContext(ctx, p)
+// ListPage applies the shared offset pagination to an SMB directory listing.
+func (d *driver) ListPage(ctx context.Context, p string, offset, limit int) (storagecore.ListPageResult, error) {
+	entries, err := d.List(ctx, p)
 	if err != nil {
 		return storagecore.ListPageResult{}, err
 	}
 	return storagecore.PaginateEntries(entries, offset, limit), nil
 }
 
-// WalkContext visits a file or the descendants of a directory.
-func (d *driver) WalkContext(ctx context.Context, p string, fn func(storagecore.Entry) error) error {
-	root, err := d.StatContext(ctx, p)
+// Walk visits a file or the descendants of a directory.
+func (d *driver) Walk(ctx context.Context, p string, fn func(storagecore.Entry) error) error {
+	root, err := d.Stat(ctx, p)
 	if err != nil {
 		return err
 	}
@@ -444,7 +442,7 @@ func (d *driver) WalkContext(ctx context.Context, p string, fn func(storagecore.
 
 // walkDir traverses one directory at a time so callbacks can stop further requests.
 func (d *driver) walkDir(ctx context.Context, p string, fn func(storagecore.Entry) error) error {
-	entries, err := d.ListContext(ctx, p)
+	entries, err := d.List(ctx, p)
 	if err != nil {
 		return err
 	}
@@ -464,8 +462,8 @@ func (d *driver) walkDir(ctx context.Context, p string, fn func(storagecore.Entr
 	return nil
 }
 
-// CopyContext transfers a file with bounded memory and stages its replacement.
-func (d *driver) CopyContext(ctx context.Context, src, dst string) error {
+// Copy transfers a file with bounded memory and stages its replacement.
+func (d *driver) Copy(ctx context.Context, src, dst string) error {
 	share, source, _, err := d.target(ctx, src, false)
 	if err != nil {
 		return err
@@ -499,8 +497,8 @@ func requireFile(share *smb2.Share, name string) error {
 	return nil
 }
 
-// MoveContext uses the server's same-share rename for files and directories.
-func (d *driver) MoveContext(ctx context.Context, src, dst string) error {
+// Move uses the server's same-share rename for files and directories.
+func (d *driver) Move(ctx context.Context, src, dst string) error {
 	share, source, _, err := d.target(ctx, src, false)
 	if err != nil {
 		return err
@@ -524,8 +522,8 @@ func (d *driver) MoveContext(ctx context.Context, src, dst string) error {
 	return wrapError(share.Rename(source, dest))
 }
 
-// URLContext reports that an SMB share has no HTTP access URL.
-func (d *driver) URLContext(ctx context.Context, p string) (string, error) {
+// URL reports that an SMB share has no HTTP access URL.
+func (d *driver) URL(ctx context.Context, p string) (string, error) {
 	if _, _, _, err := d.target(ctx, p, false); err != nil {
 		return "", err
 	}

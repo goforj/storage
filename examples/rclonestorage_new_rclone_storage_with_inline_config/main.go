@@ -3,14 +3,17 @@
 // Command rclonestorage_new_rclone_storage_with_inline_config is generated so this documented storage example remains directly runnable.
 package main
 
-import "github.com/goforj/storage/driver/rclonestorage"
+import (
+	"context"
+	"github.com/goforj/storage/driver/rclonestorage"
+)
 
 // main keeps this generated storage example executable so documentation drift fails during compilation.
 func main() {
 	// New constructs an rclone-backed storage. All disks share a single config path.
 
 	// Example: rclone storage with inline config
-	fs, _ := rclonestorage.New(rclonestorage.Config{
+	fs, _ := rclonestorage.New(context.Background(), rclonestorage.Config{
 		Remote: "localdisk:/tmp/storage",
 		RcloneConfigData: `
 

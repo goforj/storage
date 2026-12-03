@@ -59,8 +59,8 @@ func TestStorageContract_AllDrivers(t *testing.T) {
 	}
 }
 
-// TestWithContextCancellation_AllDrivers ensures a pre-canceled scope prevents backend I/O consistently.
-func TestWithContextCancellation_AllDrivers(t *testing.T) {
+// TestOperationCancellation_AllDrivers ensures a pre-canceled scope prevents backend I/O consistently.
+func TestOperationCancellation_AllDrivers(t *testing.T) {
 	fixtures := integrationFixtures(t)
 	if len(fixtures) == 0 {
 		t.Skip("no integration drivers selected")
@@ -74,18 +74,17 @@ func TestWithContextCancellation_AllDrivers(t *testing.T) {
 
 			canceled, cancel := context.WithCancel(context.Background())
 			cancel()
-			scoped := store.WithContext(canceled)
 
-			if _, err := scoped.Get("ctx/file.txt"); err == nil {
+			if _, err := store.Get(canceled, "ctx/file.txt"); err == nil {
 				t.Fatal("expected context cancellation from Get")
 			}
-			if err := scoped.Put("ctx/file.txt", []byte("x")); err == nil {
+			if err := store.Put(canceled, "ctx/file.txt", []byte("x")); err == nil {
 				t.Fatal("expected context cancellation from Put")
 			}
-			if _, err := scoped.Exists("ctx/file.txt"); err == nil {
+			if _, err := store.Exists(canceled, "ctx/file.txt"); err == nil {
 				t.Fatal("expected context cancellation from Exists")
 			}
-			if _, err := scoped.List("ctx"); err == nil {
+			if _, err := store.List(canceled, "ctx"); err == nil {
 				t.Fatal("expected context cancellation from List")
 			}
 		})
@@ -120,7 +119,7 @@ func integrationFixtures(t *testing.T) []storageFactory {
 			name: "local",
 			new: func(t *testing.T) (storage.Storage, func()) {
 				t.Helper()
-				store, err := storage.Build(localstorage.Config{Root: t.TempDir(), Prefix: "itest"})
+				store, err := storage.Build(context.Background(), localstorage.Config{Root: t.TempDir(), Prefix: "itest"})
 				if err != nil {
 					t.Fatalf("build local storage: %v", err)
 				}
@@ -134,7 +133,7 @@ func integrationFixtures(t *testing.T) []storageFactory {
 			name: "memory",
 			new: func(t *testing.T) (storage.Storage, func()) {
 				t.Helper()
-				store, err := storage.Build(memorystorage.Config{Prefix: "itest"})
+				store, err := storage.Build(context.Background(), memorystorage.Config{Prefix: "itest"})
 				if err != nil {
 					t.Fatalf("build memory storage: %v", err)
 				}
@@ -160,7 +159,7 @@ func integrationFixtures(t *testing.T) []storageFactory {
 					t.Fatalf("start fake gcs server: %v", err)
 				}
 				server.CreateBucketWithOpts(fakestorage.CreateBucketOpts{Name: "storage-itest"})
-				store, err := storage.Build(gcsstorage.Config{
+				store, err := storage.Build(context.Background(), gcsstorage.Config{
 					Bucket:   "storage-itest",
 					Endpoint: server.URL(),
 					Prefix:   "itest",
@@ -183,7 +182,7 @@ func integrationFixtures(t *testing.T) []storageFactory {
 				t.Helper()
 				ctx := context.Background()
 				container, addr := startRedisContainer(t, ctx)
-				store, err := storage.Build(redisstorage.Config{
+				store, err := storage.Build(ctx, redisstorage.Config{
 					Addr:   addr,
 					Prefix: "itest",
 				})
@@ -209,7 +208,7 @@ func integrationFixtures(t *testing.T) []storageFactory {
 				if err != nil {
 					t.Fatalf("render rclone local config: %v", err)
 				}
-				store, err := storage.Build(rclonestorage.Config{
+				store, err := storage.Build(context.Background(), rclonestorage.Config{
 					Remote:           "localdisk:" + root,
 					Prefix:           "itest",
 					RcloneConfigData: conf,
@@ -231,7 +230,7 @@ func integrationFixtures(t *testing.T) []storageFactory {
 				root := t.TempDir()
 				port := pickPort(t)
 				srv := startEmbeddedFTPServer(t, host, port, root)
-				store, err := storage.Build(ftpstorage.Config{
+				store, err := storage.Build(context.Background(), ftpstorage.Config{
 					Host:     host,
 					Port:     port,
 					User:     "ftpuser",
@@ -264,7 +263,7 @@ func integrationFixtures(t *testing.T) []storageFactory {
 					shutdownContainer(t, container)
 					t.Fatalf("create RustFS bucket: %v", err)
 				}
-				store, err := storage.Build(s3storage.Config{
+				store, err := storage.Build(ctx, s3storage.Config{
 					Bucket:          "storage-itest",
 					Region:          "us-east-1",
 					Endpoint:        endpoint,
@@ -306,7 +305,7 @@ func integrationFixtures(t *testing.T) []storageFactory {
 				)
 				deadline := time.Now().Add(10 * time.Second)
 				for {
-					store, err = storage.Build(cfg)
+					store, err = storage.Build(ctx, cfg)
 					if err == nil {
 						break
 					}
@@ -329,7 +328,7 @@ func verifyWalk(t *testing.T, store storage.Storage) {
 	t.Helper()
 
 	var walked []string
-	err := store.Walk("", func(entry storage.Entry) error {
+	err := store.Walk(context.Background(), "", func(entry storage.Entry) error {
 		walked = append(walked, entry.Path)
 		return nil
 	})

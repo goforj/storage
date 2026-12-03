@@ -20,7 +20,7 @@ func main() {
 	// Example: stream an upload into the RustFS bucket from the backup demo
 	// Run the RustFS backup demo first to create the bucket.
 	ctx := context.Background()
-	disk, err := storage.Build(s3storage.Config{
+	disk, err := storage.Build(context.Background(), s3storage.Config{
 		Bucket:          "storage-demo",
 		Region:          "us-east-1",
 		Endpoint:        "http://127.0.0.1:19000",
@@ -36,7 +36,7 @@ func main() {
 		panic(err)
 	}
 	body := strings.NewReader("hello from storage")
-	info, err := objects.PutObjectContext(ctx, "stream.txt", body, storagecore.PutObjectOptions{
+	info, err := objects.PutObject(ctx, "stream.txt", body, storagecore.PutObjectOptions{
 		Size: body.Size(),
 	})
 	if err != nil {

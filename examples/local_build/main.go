@@ -2,6 +2,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"os"
@@ -11,13 +12,14 @@ import (
 
 // main constructs an isolated local disk and demonstrates a write/read round trip.
 func main() {
+	ctx := context.Background()
 	root, err := os.MkdirTemp("", "storage-local-build-*")
 	if err != nil {
 		log.Fatalf("temp dir: %v", err)
 	}
 	defer os.RemoveAll(root)
 
-	disk, err := localstorage.New(localstorage.Config{
+	disk, err := localstorage.New(ctx, localstorage.Config{
 		Root:   root,
 		Prefix: "scratch",
 	})
@@ -25,11 +27,11 @@ func main() {
 		log.Fatalf("build disk: %v", err)
 	}
 
-	if err := disk.Put("hello.txt", []byte("hello from Build")); err != nil {
+	if err := disk.Put(ctx, "hello.txt", []byte("hello from Build")); err != nil {
 		log.Fatalf("put: %v", err)
 	}
 
-	data, err := disk.Get("hello.txt")
+	data, err := disk.Get(ctx, "hello.txt")
 	if err != nil {
 		log.Fatalf("get: %v", err)
 	}

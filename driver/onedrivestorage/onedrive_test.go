@@ -132,12 +132,12 @@ func TestGraphErrorPaths(t *testing.T) {
 // TestGraphSetup validates credentials and accepts default Microsoft endpoints without live I/O.
 func TestGraphSetup(t *testing.T) {
 	for _, cfg := range []Config{{}, {Endpoint: "http://private.example", TokenSource: testToken}} {
-		if _, err := New(cfg); !errors.Is(err, storagecore.ErrForbidden) {
+		if _, err := New(context.Background(), cfg); !errors.Is(err, storagecore.ErrForbidden) {
 			t.Fatalf("invalid setup = %v", err)
 		}
 	}
 	cfg := Config{TokenSource: testToken}
-	if _, err := New(cfg); err != nil {
+	if _, err := New(context.Background(), cfg); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())

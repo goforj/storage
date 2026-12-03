@@ -4,6 +4,7 @@
 package main
 
 import (
+	"context"
 	"github.com/goforj/storage/driver/azureblobstorage"
 	"log"
 	"os"
@@ -14,7 +15,7 @@ func main() {
 	// New prepares a client without contacting Azure or creating a container.
 
 	// Example: open a disk
-	disk, err := azureblobstorage.New(azureblobstorage.Config{
+	disk, err := azureblobstorage.New(context.Background(), azureblobstorage.Config{
 		Container:        "backups",
 		ConnectionString: os.Getenv("AZURE_STORAGE_CONNECTION_STRING"),
 	})

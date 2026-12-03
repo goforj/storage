@@ -35,8 +35,8 @@ func (d *driver) objectPrefix(prefix string) (string, error) {
 	return prefix, nil
 }
 
-// WalkObjectsContext iterates raw objects one provider page at a time and propagates callback cancellation.
-func (d *driver) WalkObjectsContext(ctx context.Context, prefix string, visit func(storagecore.ObjectInfo) error) error {
+// WalkObjects iterates raw objects one provider page at a time and propagates callback cancellation.
+func (d *driver) WalkObjects(ctx context.Context, prefix string, visit func(storagecore.ObjectInfo) error) error {
 	ctx = normalizeContext(ctx)
 	if err := ctx.Err(); err != nil {
 		return err
@@ -91,8 +91,8 @@ func (d *driver) WalkObjectsContext(ctx context.Context, prefix string, visit fu
 	}
 }
 
-// OpenObjectContext streams a prefix-scoped object with optional version and entity-tag conditions.
-func (d *driver) OpenObjectContext(ctx context.Context, key string, options storagecore.OpenObjectOptions) (*storagecore.ObjectReader, error) {
+// OpenObject streams a prefix-scoped object with optional version and entity-tag conditions.
+func (d *driver) OpenObject(ctx context.Context, key string, options storagecore.OpenObjectOptions) (*storagecore.ObjectReader, error) {
 	ctx = normalizeContext(ctx)
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -123,8 +123,8 @@ func (d *driver) OpenObjectContext(ctx context.Context, key string, options stor
 	return &storagecore.ObjectReader{ReadCloser: out.Body, Info: info}, nil
 }
 
-// PutObjectContext passes a bounded stream and its metadata directly to the provider.
-func (d *driver) PutObjectContext(ctx context.Context, key string, body io.Reader, options storagecore.PutObjectOptions) (storagecore.ObjectInfo, error) {
+// PutObject passes a bounded stream and its metadata directly to the provider.
+func (d *driver) PutObject(ctx context.Context, key string, body io.Reader, options storagecore.PutObjectOptions) (storagecore.ObjectInfo, error) {
 	ctx = normalizeContext(ctx)
 	if err := ctx.Err(); err != nil {
 		return storagecore.ObjectInfo{}, err

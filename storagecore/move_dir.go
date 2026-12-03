@@ -13,32 +13,32 @@ import (
 
 // DirMoveStorage contains the operations needed to move a directory tree.
 type DirMoveStorage interface {
-	MakeDirContext(ctx context.Context, p string) error
-	DeleteContext(ctx context.Context, p string) error
-	StatContext(ctx context.Context, p string) (Entry, error)
-	WalkContext(ctx context.Context, p string, fn func(Entry) error) error
-	GetContext(ctx context.Context, p string) ([]byte, error)
-	PutContext(ctx context.Context, p string, contents []byte) error
+	MakeDir(ctx context.Context, p string) error
+	Delete(ctx context.Context, p string) error
+	Stat(ctx context.Context, p string) (Entry, error)
+	Walk(ctx context.Context, p string, fn func(Entry) error) error
+	Get(ctx context.Context, p string) ([]byte, error)
+	Put(ctx context.Context, p string, contents []byte) error
 }
 
 // revisionedMoveFiles lets providers copy and delete the same observed revision.
 type revisionedMoveFiles interface {
-	CopyMoveFileContext(ctx context.Context, src, dst string) (revision string, err error)
-	DeleteMoveFileContext(ctx context.Context, src, revision string) error
+	CopyMoveFile(ctx context.Context, src, dst string) (revision string, err error)
+	DeleteMoveFile(ctx context.Context, src, revision string) error
 }
 
 // moveDirectories lets a backend remove a directory without redispatching to file deletion.
 type moveDirectories interface {
-	DeleteMoveDirectoryContext(ctx context.Context, name string) error
+	DeleteMoveDirectory(ctx context.Context, name string) error
 }
 
-// MoveDirContext moves a directory tree using a copy phase followed by source
+// MoveDir moves a directory tree using a copy phase followed by source
 // deletion. It rolls back destination entries when copying fails. Once source
 // deletion begins, an error may leave the complete destination and the
 // undeleted source remainder because deleting copied data would risk data loss.
 // Walk callbacks may include the source root itself more than once; those root
 // entries are ignored because the root is created and deleted explicitly.
-func MoveDirContext(ctx context.Context, disk DirMoveStorage, src, dst string) error {
+func MoveDir(ctx context.Context, disk DirMoveStorage, src, dst string) error {
 	ctx = normalizeContext(ctx)
 	if err := ctx.Err(); err != nil {
 		return err
@@ -58,7 +58,7 @@ func MoveDirContext(ctx context.Context, disk DirMoveStorage, src, dst string) e
 		return fmt.Errorf("%w: destination cannot be inside source directory", ErrForbidden)
 	}
 
-	srcEntry, err := disk.StatContext(ctx, srcPath)
+	srcEntry, err := disk.Stat(ctx, srcPath)
 	if err != nil {
 		return fmt.Errorf("storage: stat move source %q: %w", srcPath, err)
 	}
@@ -68,7 +68,7 @@ func MoveDirContext(ctx context.Context, disk DirMoveStorage, src, dst string) e
 	if srcPath == dstPath {
 		return nil
 	}
-	if _, err := disk.StatContext(ctx, dstPath); err == nil {
+	if _, err := disk.Stat(ctx, dstPath); err == nil {
 		return fmt.Errorf("%w: destination %q already exists", ErrForbidden, dstPath)
 	} else if !errors.Is(err, ErrNotFound) {
 		return fmt.Errorf("storage: stat move destination %q: %w", dstPath, err)
@@ -82,7 +82,7 @@ func MoveDirContext(ctx context.Context, disk DirMoveStorage, src, dst string) e
 	deleteFiles := make(map[string]func(context.Context) error)
 	revisioned, _ := disk.(revisionedMoveFiles)
 	created = append(created, dstPath)
-	if err := disk.MakeDirContext(ctx, dstPath); err != nil {
+	if err := disk.MakeDir(ctx, dstPath); err != nil {
 		return rollbackMove(ctx, disk, created, fmt.Errorf("storage: create move destination %q: %w", dstPath, err))
 	}
 
@@ -94,29 +94,29 @@ func MoveDirContext(ctx context.Context, disk DirMoveStorage, src, dst string) e
 		targetPath := path.Join(dstPath, rel)
 		if entry.IsDir {
 			created = append(created, targetPath)
-			if err := disk.MakeDirContext(ctx, targetPath); err != nil {
+			if err := disk.MakeDir(ctx, targetPath); err != nil {
 				return rollbackMove(ctx, disk, created, fmt.Errorf("storage: create move directory %q: %w", targetPath, err))
 			}
 			continue
 		}
 		if revisioned != nil {
 			created = append(created, targetPath)
-			revision, err := revisioned.CopyMoveFileContext(ctx, entry.Path, targetPath)
+			revision, err := revisioned.CopyMoveFile(ctx, entry.Path, targetPath)
 			if err != nil {
 				return rollbackMove(ctx, disk, created, fmt.Errorf("storage: copy move source %q: %w", entry.Path, err))
 			}
 			deleteFiles[entry.Path] = func(ctx context.Context) error {
-				return revisioned.DeleteMoveFileContext(ctx, entry.Path, revision)
+				return revisioned.DeleteMoveFile(ctx, entry.Path, revision)
 			}
 			continue
 		}
-		data, err := disk.GetContext(ctx, entry.Path)
+		data, err := disk.Get(ctx, entry.Path)
 		if err != nil {
 			return rollbackMove(ctx, disk, created, fmt.Errorf("storage: read move source %q: %w", entry.Path, err))
 		}
 		checksum := sha256.Sum256(data)
 		created = append(created, targetPath)
-		if err := disk.PutContext(ctx, targetPath, data); err != nil {
+		if err := disk.Put(ctx, targetPath, data); err != nil {
 			return rollbackMove(ctx, disk, created, fmt.Errorf("storage: write move destination %q: %w", targetPath, err))
 		}
 		deleteFiles[entry.Path] = func(ctx context.Context) error {
@@ -160,30 +160,30 @@ func MoveDirContext(ctx context.Context, disk DirMoveStorage, src, dst string) e
 // deleteMoveDirectory never intentionally applies directory cleanup to a replacement file.
 func deleteMoveDirectory(ctx context.Context, disk DirMoveStorage, name string) error {
 	if directories, ok := disk.(moveDirectories); ok {
-		return directories.DeleteMoveDirectoryContext(ctx, name)
+		return directories.DeleteMoveDirectory(ctx, name)
 	}
-	entry, err := disk.StatContext(ctx, name)
+	entry, err := disk.Stat(ctx, name)
 	if err != nil {
 		return err
 	}
 	if !entry.IsDir {
 		return fmt.Errorf("%w: moved directory was replaced by a file", ErrConflict)
 	}
-	return disk.DeleteContext(ctx, name)
+	return disk.Delete(ctx, name)
 }
 
 // deleteUnchangedMoveFile avoids deleting an observed rewrite on backends
 // without conditional deletion. Callers must hold exclusive access across the
 // comparison and delete because these backends cannot make the pair atomic.
 func deleteUnchangedMoveFile(ctx context.Context, disk DirMoveStorage, name string, checksum [sha256.Size]byte) error {
-	data, err := disk.GetContext(ctx, name)
+	data, err := disk.Get(ctx, name)
 	if err != nil {
 		return err
 	}
 	if sha256.Sum256(data) != checksum {
 		return fmt.Errorf("%w: source changed after copy", ErrConflict)
 	}
-	return disk.DeleteContext(ctx, name)
+	return disk.Delete(ctx, name)
 }
 
 // collectMoveEntries validates and sorts the full source tree before any
@@ -191,7 +191,7 @@ func deleteUnchangedMoveFile(ctx context.Context, disk DirMoveStorage, name stri
 func collectMoveEntries(ctx context.Context, disk DirMoveStorage, srcPath string) ([]Entry, error) {
 	var entries []Entry
 	seen := make(map[string]struct{})
-	err := disk.WalkContext(ctx, srcPath, func(entry Entry) error {
+	err := disk.Walk(ctx, srcPath, func(entry Entry) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
@@ -242,7 +242,7 @@ func rollbackMove(ctx context.Context, disk DirMoveStorage, created []string, mo
 			cleanupErrs = append(cleanupErrs, fmt.Errorf("storage: move rollback deadline: %w", err))
 			break
 		}
-		if err := disk.DeleteContext(cleanupCtx, created[i]); err != nil && !errors.Is(err, ErrNotFound) {
+		if err := disk.Delete(cleanupCtx, created[i]); err != nil && !errors.Is(err, ErrNotFound) {
 			cleanupErrs = append(cleanupErrs, fmt.Errorf("storage: roll back move destination %q: %w", created[i], err))
 		}
 	}

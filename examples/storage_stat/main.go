@@ -4,6 +4,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"github.com/goforj/storage"
 	"github.com/goforj/storage/driver/localstorage"
@@ -14,12 +15,12 @@ func main() {
 	// Stat returns the entry at path.
 
 	// Example: stat an object
-	disk, _ := storage.Build(localstorage.Config{
+	disk, _ := storage.Build(context.Background(), localstorage.Config{
 		Root: "/tmp/storage-stat",
 	})
-	_ = disk.Put("docs/readme.txt", []byte("hello"))
+	_ = disk.Put(context.Background(), "docs/readme.txt", []byte("hello"))
 
-	entry, _ := disk.Stat("docs/readme.txt")
+	entry, _ := disk.Stat(context.Background(), "docs/readme.txt")
 	fmt.Println(entry.Path, entry.Size)
 	// Output: docs/readme.txt 5
 }

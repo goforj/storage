@@ -25,18 +25,18 @@ func TestDropboxRequestCancellation(t *testing.T) {
 		call func(*driver, context.Context) error
 	}{
 		{"download", "/2/files/download", func(d *driver, ctx context.Context) error {
-			_, err := d.GetContext(ctx, "file.txt")
+			_, err := d.Get(ctx, "file.txt")
 			return err
 		}},
 		{"upload", "/2/files/upload", func(d *driver, ctx context.Context) error {
-			return d.PutContext(ctx, "file.txt", []byte("example"))
+			return d.Put(ctx, "file.txt", []byte("example"))
 		}},
 		{"list", "/2/files/list_folder", func(d *driver, ctx context.Context) error {
-			_, err := d.ListContext(ctx, "")
+			_, err := d.List(ctx, "")
 			return err
 		}},
 		{"metadata", "/2/files/get_metadata", func(d *driver, ctx context.Context) error {
-			_, err := d.StatContext(ctx, "file.txt")
+			_, err := d.Stat(ctx, "file.txt")
 			return err
 		}},
 	} {

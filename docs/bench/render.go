@@ -150,7 +150,7 @@ func benchmarkCases(ctx context.Context) []benchmarkCase {
 		}
 		return &benchmarkFixture{
 			newStore: func(context.Context) (storage.Storage, func(), error) {
-				store, err := storage.Build(localstorage.Config{Root: root, Prefix: "bench"})
+				store, err := storage.Build(ctx, localstorage.Config{Root: root, Prefix: "bench"})
 				return store, benchmarkStoreCleanup(store), err
 			},
 			cleanup: func() { _ = os.RemoveAll(root) },
@@ -160,7 +160,7 @@ func benchmarkCases(ctx context.Context) []benchmarkCase {
 	add("memory", func(ctx context.Context) (*benchmarkFixture, error) {
 		return &benchmarkFixture{
 			newStore: func(context.Context) (storage.Storage, func(), error) {
-				store, err := storage.Build(memorystorage.Config{Prefix: "bench"})
+				store, err := storage.Build(ctx, memorystorage.Config{Prefix: "bench"})
 				return store, benchmarkStoreCleanup(store), err
 			},
 			cleanup: func() {},
@@ -187,7 +187,7 @@ func benchmarkCases(ctx context.Context) []benchmarkCase {
 		server.CreateBucketWithOpts(fakestorage.CreateBucketOpts{Name: bucket})
 		return &benchmarkFixture{
 			newStore: func(context.Context) (storage.Storage, func(), error) {
-				store, err := storage.Build(gcsstorage.Config{
+				store, err := storage.Build(ctx, gcsstorage.Config{
 					Bucket:   bucket,
 					Endpoint: server.URL(),
 					Prefix:   "bench",
@@ -216,7 +216,7 @@ func benchmarkCases(ctx context.Context) []benchmarkCase {
 		}
 		return &benchmarkFixture{
 			newStore: func(context.Context) (storage.Storage, func(), error) {
-				store, err := storage.Build(ftpstorage.Config{
+				store, err := storage.Build(ctx, ftpstorage.Config{
 					Host:     host,
 					Port:     port,
 					User:     "ftpuser",
@@ -239,7 +239,7 @@ func benchmarkCases(ctx context.Context) []benchmarkCase {
 		}
 		return &benchmarkFixture{
 			newStore: func(context.Context) (storage.Storage, func(), error) {
-				store, err := storage.Build(rclonestorage.Config{
+				store, err := storage.Build(ctx, rclonestorage.Config{
 					Remote:           "localdisk:" + root,
 					Prefix:           "bench",
 					RcloneConfigData: benchRcloneConfig,
@@ -258,7 +258,7 @@ func benchmarkCases(ctx context.Context) []benchmarkCase {
 			}
 			return &benchmarkFixture{
 				newStore: func(context.Context) (storage.Storage, func(), error) {
-					store, err := storage.Build(redisstorage.Config{
+					store, err := storage.Build(ctx, redisstorage.Config{
 						Addr:   net.JoinHostPort(host, strconv.Itoa(port)),
 						Prefix: "bench",
 					})
@@ -287,7 +287,7 @@ func benchmarkCases(ctx context.Context) []benchmarkCase {
 			remote := fmt.Sprintf(":s3,provider=Other,endpoint=%q,region=us-east-1,access_key_id=storage-test,secret_access_key=storage-test-password,force_path_style=true:storage-bench", endpoint)
 			return &benchmarkFixture{
 				newStore: func(context.Context) (storage.Storage, func(), error) {
-					store, err := storage.Build(rclonestorage.Config{
+					store, err := storage.Build(ctx, rclonestorage.Config{
 						Remote:           remote,
 						Prefix:           "bench",
 						RcloneConfigData: benchRcloneConfig,
@@ -307,7 +307,7 @@ func benchmarkCases(ctx context.Context) []benchmarkCase {
 			}
 			return &benchmarkFixture{
 				newStore: func(context.Context) (storage.Storage, func(), error) {
-					store, err := storage.Build(sftpstorage.Config{
+					store, err := storage.Build(ctx, sftpstorage.Config{
 						Host:                  host,
 						Port:                  port,
 						User:                  "storage",
@@ -337,7 +337,7 @@ func newS3BenchmarkFixture(ctx context.Context) (*benchmarkFixture, error) {
 	}
 	return &benchmarkFixture{
 		newStore: func(context.Context) (storage.Storage, func(), error) {
-			store, err := storage.Build(s3storage.Config{
+			store, err := storage.Build(ctx, s3storage.Config{
 				Bucket:          "storage-bench",
 				Region:          "us-east-1",
 				Endpoint:        endpoint,
@@ -597,7 +597,7 @@ func benchmarkOps() []benchmarkOp {
 				return putContext(store, ctx, "copy/source", make([]byte, transferSize))
 			},
 			run: func(ctx context.Context, store storage.Storage) error {
-				return store.WithContext(ctx).Copy("copy/source", "copy/destination")
+				return store.Copy(ctx, "copy/source", "copy/destination")
 			},
 		},
 		{
@@ -615,32 +615,32 @@ func benchmarkOps() []benchmarkOp {
 
 // putContext scopes a benchmark write to the supplied context without replacing the base store.
 func putContext(store storage.Storage, ctx context.Context, path string, contents []byte) error {
-	return store.WithContext(ctx).Put(path, contents)
+	return store.Put(ctx, path, contents)
 }
 
 // getContext scopes a benchmark read to the supplied context without replacing the base store.
 func getContext(store storage.Storage, ctx context.Context, path string) ([]byte, error) {
-	return store.WithContext(ctx).Get(path)
+	return store.Get(ctx, path)
 }
 
 // existsContext scopes a benchmark existence check to the supplied context.
 func existsContext(store storage.Storage, ctx context.Context, path string) (bool, error) {
-	return store.WithContext(ctx).Exists(path)
+	return store.Exists(ctx, path)
 }
 
 // listContext scopes a benchmark listing to the supplied context.
 func listContext(store storage.Storage, ctx context.Context, path string) ([]storage.Entry, error) {
-	return store.WithContext(ctx).List(path)
+	return store.List(ctx, path)
 }
 
 // walkContext scopes a benchmark traversal to the supplied context.
 func walkContext(store storage.Storage, ctx context.Context, path string, fn func(storage.Entry) error) error {
-	return store.WithContext(ctx).Walk(path, fn)
+	return store.Walk(ctx, path, fn)
 }
 
 // deleteContext scopes a benchmark deletion to the supplied context.
 func deleteContext(store storage.Storage, ctx context.Context, path string) error {
-	return store.WithContext(ctx).Delete(path)
+	return store.Delete(ctx, path)
 }
 
 // selectedBenchDrivers applies BENCH_DRIVER while keeping the default suite local and Docker-free.

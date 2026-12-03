@@ -4,6 +4,7 @@
 package main
 
 import (
+	"context"
 	"github.com/goforj/storage"
 	"github.com/goforj/storage/driver/localstorage"
 )
@@ -13,7 +14,7 @@ func main() {
 	// New constructs a Manager and eagerly initializes all disks.
 
 	// Example: build a manager with named disks
-	mgr, _ := storage.New(storage.Config{
+	mgr, _ := storage.New(context.Background(), storage.Config{
 		Default: "local",
 		Disks: map[storage.DiskName]storage.DriverConfig{
 			"local":  localstorage.Config{Root: "/tmp/storage-local"},

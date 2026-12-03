@@ -21,7 +21,7 @@ func main() {
 			return os.Getenv("GOOGLE_DRIVE_ACCESS_TOKEN"), nil
 		},
 	}
-	disk, err := googledrivestorage.New(cfg)
+	disk, err := googledrivestorage.New(context.Background(), cfg)
 	if err != nil {
 		log.Fatal(err)
 	}

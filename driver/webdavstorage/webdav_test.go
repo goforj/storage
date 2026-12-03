@@ -55,14 +55,14 @@ func TestPropfindValidation(t *testing.T) {
 				_, _ = io.WriteString(w, responseStart+tc.body+responseEnd)
 			}))
 			t.Cleanup(server.Close)
-			disk, err := New(Config{Endpoint: server.URL + "/files/"})
+			disk, err := New(context.Background(), Config{Endpoint: server.URL + "/files/"})
 			if err != nil {
 				t.Fatal(err)
 			}
 			if tc.list {
-				_, err = disk.List("dir")
+				_, err = disk.List(context.Background(), "dir")
 			} else {
-				_, err = disk.Stat("dir")
+				_, err = disk.Stat(context.Background(), "dir")
 			}
 			if err == nil || (tc.want != nil && !errors.Is(err, tc.want)) {
 				t.Fatalf("error = %v, want %v", err, tc.want)
@@ -126,7 +126,7 @@ func TestWebDAVSetup(t *testing.T) {
 		{Endpoint: "https://files.example", Password: "fixture"},
 		{Endpoint: "http://files.example"},
 	} {
-		if _, err := New(cfg); !errors.Is(err, storagecore.ErrForbidden) {
+		if _, err := New(context.Background(), cfg); !errors.Is(err, storagecore.ErrForbidden) {
 			t.Fatalf("invalid setup error = %v", err)
 		}
 	}
@@ -190,11 +190,11 @@ func TestDeleteRequiresSuccessfulTypeAndStrongETag(t *testing.T) {
 				_, _ = io.WriteString(w, responseStart+davRow(r.URL.EscapedPath(), tc.props)+responseEnd)
 			}))
 			t.Cleanup(server.Close)
-			disk, err := New(Config{Endpoint: server.URL + "/files/"})
+			disk, err := New(context.Background(), Config{Endpoint: server.URL + "/files/"})
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err := disk.Delete("item"); !errors.Is(err, storagecore.ErrUnsupported) {
+			if err := disk.Delete(context.Background(), "item"); !errors.Is(err, storagecore.ErrUnsupported) {
 				t.Fatalf("unsafe delete = %v", err)
 			}
 		})
@@ -223,11 +223,11 @@ func TestDeleteRejectsSubstitutedCollection(t *testing.T) {
 		}
 	}))
 	t.Cleanup(server.Close)
-	disk, err := New(Config{Endpoint: server.URL + "/files/"})
+	disk, err := New(context.Background(), Config{Endpoint: server.URL + "/files/"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := disk.Delete("item"); !errors.Is(err, storagecore.ErrConflict) {
+	if err := disk.Delete(context.Background(), "item"); !errors.Is(err, storagecore.ErrConflict) {
 		t.Fatalf("substituted collection delete = %v", err)
 	}
 	if deleted {

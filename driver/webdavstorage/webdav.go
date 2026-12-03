@@ -60,13 +60,13 @@ func init() { storagecore.RegisterDriver((Config{}).DriverName(), open) }
 // Example: initialize WebDAV
 //
 //	cfg := webdavstorage.Config{Endpoint: "https://files.example.com/remote.php/dav/files/backups/", User: "backups", Password: os.Getenv("WEBDAV_PASSWORD")}
-//	disk, err := webdavstorage.New(cfg)
+//	disk, err := webdavstorage.New(context.Background(), cfg)
 //	if err != nil {
 //		log.Fatal(err)
 //	}
 //	_ = disk
-func New(cfg Config) (storagecore.Storage, error) {
-	return open(context.Background(), cfg.ResolvedConfig())
+func New(ctx context.Context, cfg Config) (storagecore.Storage, error) {
+	return open(ctx, cfg.ResolvedConfig())
 }
 
 // open prepares the HTTP transport without contacting the server.

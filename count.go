@@ -6,11 +6,7 @@ import (
 )
 
 type fileCounterWalker interface {
-	Walk(p string, fn func(Entry) error) error
-}
-
-type fileCounterContextWalker interface {
-	WalkContext(ctx context.Context, p string, fn func(Entry) error) error
+	Walk(ctx context.Context, p string, fn func(Entry) error) error
 }
 
 // CountFiles returns the recursive count of non-directory entries under path.
@@ -21,37 +17,17 @@ type fileCounterContextWalker interface {
 //
 // Example: count files on a disk
 //
-//	disk, _ := storage.Build(localstorage.Config{
+//	disk, _ := storage.Build(context.Background(), localstorage.Config{
 //		Root: "/tmp/storage-count-files",
 //	})
-//	_ = disk.MakeDir("docs/archive")
-//	_ = disk.Put("docs/readme.txt", []byte("hello"))
-//	_ = disk.Put("docs/archive/guide.txt", []byte("guide"))
+//	_ = disk.MakeDir(context.Background(), "docs/archive")
+//	_ = disk.Put(context.Background(), "docs/readme.txt", []byte("hello"))
+//	_ = disk.Put(context.Background(), "docs/archive/guide.txt", []byte("guide"))
 //
-//	total, _ := storage.CountFiles(disk, "docs")
+//	total, _ := storage.CountFiles(context.Background(), disk, "docs")
 //	fmt.Println(total)
 //	// Output: 2
-func CountFiles(disk fileCounterWalker, p string) (int, error) {
-	return CountFilesContext(context.Background(), disk, p)
-}
-
-// CountFilesContext returns the recursive count of non-directory entries under
-// path using the caller-provided context.
-// @group Context
-//
-// Example: count files with a deadline
-//
-//	disk, _ := storage.Build(memorystorage.Config{})
-//	_ = disk.Put("docs/readme.txt", []byte("hello"))
-//	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
-//	defer cancel()
-//	total, err := storage.CountFilesContext(ctx, disk, "docs")
-//	if err != nil {
-//		panic(err)
-//	}
-//	fmt.Println(total)
-//	// Output: 1
-func CountFilesContext(ctx context.Context, disk any, p string) (int, error) {
+func CountFiles(ctx context.Context, disk fileCounterWalker, p string) (int, error) {
 	ctx = normalizeContext(ctx)
 	if err := ctx.Err(); err != nil {
 		return 0, err
@@ -69,29 +45,7 @@ func CountFilesContext(ctx context.Context, disk any, p string) (int, error) {
 		}
 		return nil
 	}
-	if scoped, ok := disk.(interface{ WithContext(context.Context) Storage }); ok {
-		bound := scoped.WithContext(ctx)
-		if isNil(bound) {
-			return 0, fmt.Errorf("storage: WithContext returned a nil storage")
-		}
-		if walker, ok := bound.(fileCounterWalker); ok {
-			if err := walker.Walk(p, walk); err != nil {
-				return 0, err
-			}
-			return count, nil
-		}
-	}
-	if cs, ok := disk.(fileCounterContextWalker); ok {
-		if err := cs.WalkContext(ctx, p, walk); err != nil {
-			return 0, err
-		}
-		return count, nil
-	}
-	basic, ok := disk.(fileCounterWalker)
-	if !ok {
-		return 0, ErrUnsupported
-	}
-	if err := basic.Walk(p, walk); err != nil {
+	if err := disk.Walk(ctx, p, walk); err != nil {
 		return 0, err
 	}
 	return count, nil

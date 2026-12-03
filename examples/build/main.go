@@ -4,19 +4,27 @@
 package main
 
 import (
+	"context"
 	"github.com/goforj/storage"
-	"github.com/goforj/storage/driver/localstorage"
+	"github.com/goforj/storage/driver/memorystorage"
+	"log"
+	"time"
 )
 
 // main keeps this generated storage example executable so documentation drift fails during compilation.
 func main() {
-	// Build constructs a single storage backend from a typed driver config without
-	// a Manager.
+	// Build opens a standalone disk using ctx for setup.
 
-	// Example: build a single disk
-	fs, _ := storage.Build(localstorage.Config{
-		Root:   "/tmp/storage-example",
-		Prefix: "assets",
-	})
-	_ = fs
+	// Example: open a disk with a deadline
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	disk, err := storage.Build(ctx, memorystorage.Config{})
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer disk.Close()
+
+	if err := disk.Put(ctx, "notes/hello.txt", []byte("hello")); err != nil {
+		log.Fatal(err)
+	}
 }

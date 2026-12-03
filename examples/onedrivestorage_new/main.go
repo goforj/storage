@@ -21,7 +21,7 @@ func main() {
 			return os.Getenv("ONEDRIVE_ACCESS_TOKEN"), nil
 		},
 	}
-	disk, err := onedrivestorage.New(cfg)
+	disk, err := onedrivestorage.New(context.Background(), cfg)
 	if err != nil {
 		log.Fatal(err)
 	}

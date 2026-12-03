@@ -35,13 +35,13 @@ func TestObjectListingDecodesOpaqueKeysExactlyOnce(t *testing.T) {
 		fmt.Fprint(w, "</ListBucketResult>")
 	}))
 	defer server.Close()
-	disk, err := New(Config{Bucket: "fixture", Region: "us-east-1", Endpoint: server.URL, AccessKeyID: "fixture", SecretAccessKey: "fixture", UsePathStyle: true, Prefix: "tenant"})
+	disk, err := New(context.Background(), Config{Bucket: "fixture", Region: "us-east-1", Endpoint: server.URL, AccessKeyID: "fixture", SecretAccessKey: "fixture", UsePathStyle: true, Prefix: "tenant"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	objects := disk.(storagecore.ObjectStorage)
 	var found []string
-	if err := objects.WalkObjectsContext(context.Background(), "", func(info storagecore.ObjectInfo) error { found = append(found, info.Key); return nil }); err != nil {
+	if err := objects.WalkObjects(context.Background(), "", func(info storagecore.ObjectInfo) error { found = append(found, info.Key); return nil }); err != nil {
 		t.Fatal(err)
 	}
 	if len(found) != len(keys) {
@@ -54,7 +54,7 @@ func TestObjectListingDecodesOpaqueKeysExactlyOnce(t *testing.T) {
 	}
 	malformed = true
 	called := false
-	if err := objects.WalkObjectsContext(context.Background(), "", func(storagecore.ObjectInfo) error { called = true; return nil }); err == nil || called {
+	if err := objects.WalkObjects(context.Background(), "", func(storagecore.ObjectInfo) error { called = true; return nil }); err == nil || called {
 		t.Fatal("malformed encoding accepted", called, err)
 	}
 }
@@ -88,11 +88,11 @@ func TestNonseekableUploadsRespectHTTPPayloadSigning(t *testing.T) {
 					t.Setenv("AWS_ENDPOINT_URL_S3", endpoint)
 					endpoint = ""
 				}
-				disk, err := New(Config{Bucket: "fixture", Region: "us-east-1", Endpoint: endpoint, AccessKeyID: "fixture", SecretAccessKey: "fixture", UsePathStyle: true, UnsignedPayload: unsigned})
+				disk, err := New(context.Background(), Config{Bucket: "fixture", Region: "us-east-1", Endpoint: endpoint, AccessKeyID: "fixture", SecretAccessKey: "fixture", UsePathStyle: true, UnsignedPayload: unsigned})
 				if err != nil {
 					t.Fatal(err)
 				}
-				_, err = disk.(storagecore.ObjectStorage).PutObjectContext(context.Background(), "key", io.LimitReader(strings.NewReader("payload"), 7), storagecore.PutObjectOptions{Size: 7})
+				_, err = disk.(storagecore.ObjectStorage).PutObject(context.Background(), "key", io.LimitReader(strings.NewReader("payload"), 7), storagecore.PutObjectOptions{Size: 7})
 				if unsigned {
 					if err != nil || requests != 1 {
 						t.Fatal("opted-in streaming upload failed", requests, err)
@@ -127,11 +127,11 @@ func TestNonseekableHTTPSUploadsRetainStreamingChecksums(t *testing.T) {
 		cfg.HTTPClient = server.Client()
 		return original(cfg, resolved)
 	}
-	disk, err := New(Config{Bucket: "fixture", Region: "us-east-1", Endpoint: server.URL, AccessKeyID: "fixture", SecretAccessKey: "fixture", UsePathStyle: true})
+	disk, err := New(context.Background(), Config{Bucket: "fixture", Region: "us-east-1", Endpoint: server.URL, AccessKeyID: "fixture", SecretAccessKey: "fixture", UsePathStyle: true})
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = disk.(storagecore.ObjectStorage).PutObjectContext(context.Background(), "key", io.LimitReader(strings.NewReader("payload"), 7), storagecore.PutObjectOptions{Size: 7})
+	_, err = disk.(storagecore.ObjectStorage).PutObject(context.Background(), "key", io.LimitReader(strings.NewReader("payload"), 7), storagecore.PutObjectOptions{Size: 7})
 	if err != nil || requests != 1 {
 		t.Fatal("TLS stream failed", requests, err)
 	}
@@ -166,14 +166,14 @@ func TestUploadCancellationStopsPrehashConsumption(t *testing.T) {
 	requests := 0
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { requests++; w.WriteHeader(500) }))
 	defer server.Close()
-	disk, err := New(Config{Bucket: "fixture", Region: "us-east-1", Endpoint: server.URL, AccessKeyID: "fixture", SecretAccessKey: "fixture", UsePathStyle: true})
+	disk, err := New(context.Background(), Config{Bucket: "fixture", Region: "us-east-1", Endpoint: server.URL, AccessKeyID: "fixture", SecretAccessKey: "fixture", UsePathStyle: true})
 	if err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	body := &cancelUploadReader{reader: strings.NewReader(strings.Repeat("x", 4<<20)), cancel: cancel}
-	_, err = disk.(storagecore.ObjectStorage).PutObjectContext(ctx, "key", body, storagecore.PutObjectOptions{Size: 4 << 20})
+	_, err = disk.(storagecore.ObjectStorage).PutObject(ctx, "key", body, storagecore.PutObjectOptions{Size: 4 << 20})
 	if !errors.Is(err, context.Canceled) || body.calls != 1 || body.bytes >= 4<<20 || requests != 0 {
 		t.Fatal("cancellation consumed the remaining source", body.calls, body.bytes, requests, err)
 	}

@@ -4,6 +4,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"github.com/goforj/storage"
 	"github.com/goforj/storage/driver/localstorage"
@@ -14,7 +15,7 @@ func main() {
 	// Disk returns a named disk or an error if it does not exist.
 
 	// Example: get a named disk
-	mgr, _ := storage.New(storage.Config{
+	mgr, _ := storage.New(context.Background(), storage.Config{
 		Default: "local",
 		Disks: map[storage.DiskName]storage.DriverConfig{
 			"local":   localstorage.Config{Root: "/tmp/storage-default"},

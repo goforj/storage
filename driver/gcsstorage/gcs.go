@@ -132,12 +132,12 @@ func (c Config) ResolvedConfig() storagecore.ResolvedConfig {
 //
 // Example: gcs storage
 //
-//	fs, _ := gcsstorage.New(gcsstorage.Config{
+//	fs, _ := gcsstorage.New(context.Background(), gcsstorage.Config{
 //		Bucket: "uploads",
 //	})
 //	_ = fs
-func New(cfg Config) (storagecore.Storage, error) {
-	return newFromDiskConfig(context.Background(), cfg.ResolvedConfig())
+func New(ctx context.Context, cfg Config) (storagecore.Storage, error) {
+	return newFromDiskConfig(ctx, cfg.ResolvedConfig())
 }
 
 // newFromDiskConfig validates the bucket and prefix before constructing the GCS client.
@@ -192,13 +192,8 @@ func newClient(ctx context.Context, cfg storagecore.ResolvedConfig) (gcsClient, 
 	return realGCSClient{client: client}, nil
 }
 
-// Get retrieves an object using a background context.
-func (d *driver) Get(p string) ([]byte, error) {
-	return d.GetContext(context.Background(), p)
-}
-
-// GetContext reads one object and preserves both transfer and reader-close failures.
-func (d *driver) GetContext(ctx context.Context, p string) ([]byte, error) {
+// Get reads one object and preserves both transfer and reader-close failures.
+func (d *driver) Get(ctx context.Context, p string) ([]byte, error) {
 	ctx = normalizeContext(ctx)
 	if err := d.closedError(); err != nil {
 		return nil, err
@@ -232,18 +227,8 @@ func (d *driver) GetContext(ctx context.Context, p string) ([]byte, error) {
 	return data.Bytes(), nil
 }
 
-// Put stores an object using a background context.
-func (d *driver) Put(p string, contents []byte) error {
-	return d.PutContext(context.Background(), p, contents)
-}
-
-// MakeDir creates a directory marker using a background context.
-func (d *driver) MakeDir(p string) error {
-	return d.MakeDirContext(context.Background(), p)
-}
-
-// PutContext uploads an object and aborts the writer if copying or cancellation fails.
-func (d *driver) PutContext(ctx context.Context, p string, contents []byte) error {
+// Put uploads an object and aborts the writer if copying or cancellation fails.
+func (d *driver) Put(ctx context.Context, p string, contents []byte) error {
 	ctx = normalizeContext(ctx)
 	if err := d.closedError(); err != nil {
 		return err
@@ -271,8 +256,8 @@ func (d *driver) PutContext(ctx context.Context, p string, contents []byte) erro
 	return nil
 }
 
-// MakeDirContext writes an empty trailing-slash marker and treats the logical root as existing.
-func (d *driver) MakeDirContext(ctx context.Context, p string) error {
+// MakeDir writes an empty trailing-slash marker and treats the logical root as existing.
+func (d *driver) MakeDir(ctx context.Context, p string) error {
 	ctx = normalizeContext(ctx)
 	if err := d.closedError(); err != nil {
 		return err
@@ -294,13 +279,8 @@ func (d *driver) MakeDirContext(ctx context.Context, p string) error {
 	return nil
 }
 
-// Delete removes one object or empty directory marker using a background context.
-func (d *driver) Delete(p string) error {
-	return d.DeleteContext(context.Background(), p)
-}
-
-// DeleteContext rejects non-empty virtual directories before deleting their marker.
-func (d *driver) DeleteContext(ctx context.Context, p string) error {
+// Delete rejects non-empty virtual directories before deleting their marker.
+func (d *driver) Delete(ctx context.Context, p string) error {
 	ctx = normalizeContext(ctx)
 	if err := d.closedError(); err != nil {
 		return err
@@ -315,12 +295,12 @@ func (d *driver) DeleteContext(ctx context.Context, p string) error {
 	if d.stripPrefix(key) == "" {
 		return fmt.Errorf("%w: logical root cannot be deleted", storagecore.ErrForbidden)
 	}
-	entry, err := d.StatContext(ctx, p)
+	entry, err := d.Stat(ctx, p)
 	if err != nil {
 		return err
 	}
 	if entry.IsDir {
-		return d.DeleteMoveDirectoryContext(ctx, p)
+		return d.DeleteMoveDirectory(ctx, p)
 	}
 	if err := d.client.Bucket(d.bucket).Object(key).Delete(ctx); err != nil {
 		return wrapError(err)
@@ -328,8 +308,8 @@ func (d *driver) DeleteContext(ctx context.Context, p string) error {
 	return nil
 }
 
-// DeleteMoveDirectoryContext removes only an empty directory marker, even if a file appears at its logical path.
-func (d *driver) DeleteMoveDirectoryContext(ctx context.Context, p string) error {
+// DeleteMoveDirectory removes only an empty directory marker, even if a file appears at its logical path.
+func (d *driver) DeleteMoveDirectory(ctx context.Context, p string) error {
 	ctx = normalizeContext(ctx)
 	if err := d.closedError(); err != nil {
 		return err
@@ -361,13 +341,8 @@ func (d *driver) DeleteMoveDirectoryContext(ctx context.Context, p string) error
 	return wrapError(d.client.Bucket(d.bucket).Object(marker).Delete(ctx))
 }
 
-// Stat inspects a logical GCS path using a background context.
-func (d *driver) Stat(p string) (storagecore.Entry, error) {
-	return d.StatContext(context.Background(), p)
-}
-
-// StatContext distinguishes objects, explicit markers, and implicit prefix directories.
-func (d *driver) StatContext(ctx context.Context, p string) (storagecore.Entry, error) {
+// Stat distinguishes objects, explicit markers, and implicit prefix directories.
+func (d *driver) Stat(ctx context.Context, p string) (storagecore.Entry, error) {
 	ctx = normalizeContext(ctx)
 	if err := d.closedError(); err != nil {
 		return storagecore.Entry{}, err
@@ -407,13 +382,8 @@ func (d *driver) StatContext(ctx context.Context, p string) (storagecore.Entry, 
 	return storagecore.Entry{}, wrapError(err)
 }
 
-// Exists reports object presence using a background context.
-func (d *driver) Exists(p string) (bool, error) {
-	return d.ExistsContext(context.Background(), p)
-}
-
-// ExistsContext checks concrete object attributes and does not report virtual directories.
-func (d *driver) ExistsContext(ctx context.Context, p string) (bool, error) {
+// Exists checks concrete object attributes and does not report virtual directories.
+func (d *driver) Exists(ctx context.Context, p string) (bool, error) {
 	ctx = normalizeContext(ctx)
 	if err := d.closedError(); err != nil {
 		return false, err
@@ -438,18 +408,8 @@ func (d *driver) ExistsContext(ctx context.Context, p string) (bool, error) {
 	return true, nil
 }
 
-// List returns immediate GCS children using a background context.
-func (d *driver) List(p string) ([]storagecore.Entry, error) {
-	return d.ListContext(context.Background(), p)
-}
-
-// ListPage paginates immediate GCS children using a background context.
-func (d *driver) ListPage(p string, offset, limit int) (storagecore.ListPageResult, error) {
-	return d.ListPageContext(context.Background(), p, offset, limit)
-}
-
-// ListContext uses GCS delimiter queries to return sorted immediate logical children.
-func (d *driver) ListContext(ctx context.Context, p string) ([]storagecore.Entry, error) {
+// List uses GCS delimiter queries to return sorted immediate logical children.
+func (d *driver) List(ctx context.Context, p string) ([]storagecore.Entry, error) {
 	ctx = normalizeContext(ctx)
 	if err := d.closedError(); err != nil {
 		return nil, err
@@ -513,22 +473,17 @@ func (d *driver) ListContext(ctx context.Context, p string) ([]storagecore.Entry
 	return entries, nil
 }
 
-// ListPageContext paginates the deterministic snapshot returned by ListContext.
-func (d *driver) ListPageContext(ctx context.Context, p string, offset, limit int) (storagecore.ListPageResult, error) {
-	entries, err := d.ListContext(ctx, p)
+// ListPage paginates the deterministic snapshot returned by ListContext.
+func (d *driver) ListPage(ctx context.Context, p string, offset, limit int) (storagecore.ListPageResult, error) {
+	entries, err := d.List(ctx, p)
 	if err != nil {
 		return storagecore.ListPageResult{}, err
 	}
 	return storagecore.PaginateEntries(entries, offset, limit), nil
 }
 
-// Walk traverses a logical GCS subtree using a background context.
-func (d *driver) Walk(p string, fn func(storagecore.Entry) error) error {
-	return d.WalkContext(context.Background(), p, fn)
-}
-
-// WalkContext scans one object prefix, synthesizes parent directories, and emits sorted entries.
-func (d *driver) WalkContext(ctx context.Context, p string, fn func(storagecore.Entry) error) error {
+// Walk scans one object prefix, synthesizes parent directories, and emits sorted entries.
+func (d *driver) Walk(ctx context.Context, p string, fn func(storagecore.Entry) error) error {
 	ctx = normalizeContext(ctx)
 	if err := d.closedError(); err != nil {
 		return err
@@ -630,13 +585,8 @@ func (d *driver) WalkContext(ctx context.Context, p string, fn func(storagecore.
 	return nil
 }
 
-// Copy duplicates an object using a background context.
-func (d *driver) Copy(src, dst string) error {
-	return d.CopyContext(context.Background(), src, dst)
-}
-
-// CopyContext uses a provider rewrite to preserve object data and metadata without downloading it.
-func (d *driver) CopyContext(ctx context.Context, src, dst string) error {
+// Copy uses a provider rewrite to preserve object data and metadata without downloading it.
+func (d *driver) Copy(ctx context.Context, src, dst string) error {
 	ctx = normalizeContext(ctx)
 	if err := d.closedError(); err != nil {
 		return err
@@ -664,13 +614,8 @@ func (d *driver) CopyContext(ctx context.Context, src, dst string) error {
 	return wrapError(bucket.CopyGeneration(ctx, source, storagecore.JoinPrefix(d.prefix, dstPath), 0))
 }
 
-// Move relocates an object or directory tree using a background context.
-func (d *driver) Move(src, dst string) error {
-	return d.MoveContext(context.Background(), src, dst)
-}
-
-// MoveContext delegates directory trees to storagecore and otherwise copies before deleting.
-func (d *driver) MoveContext(ctx context.Context, src, dst string) error {
+// Move delegates directory trees to storagecore and otherwise copies before deleting.
+func (d *driver) Move(ctx context.Context, src, dst string) error {
 	ctx = normalizeContext(ctx)
 	if err := d.closedError(); err != nil {
 		return err
@@ -689,7 +634,7 @@ func (d *driver) MoveContext(ctx context.Context, src, dst string) error {
 	if srcPath == "" || dstPath == "" {
 		return fmt.Errorf("%w: logical root cannot be moved", storagecore.ErrForbidden)
 	}
-	srcEntry, err := d.StatContext(ctx, src)
+	srcEntry, err := d.Stat(ctx, src)
 	if err != nil {
 		return err
 	}
@@ -697,17 +642,17 @@ func (d *driver) MoveContext(ctx context.Context, src, dst string) error {
 		return nil
 	}
 	if srcEntry.IsDir {
-		return storagecore.MoveDirContext(ctx, d, src, dst)
+		return storagecore.MoveDir(ctx, d, src, dst)
 	}
-	revision, err := d.CopyMoveFileContext(ctx, srcPath, dstPath)
+	revision, err := d.CopyMoveFile(ctx, srcPath, dstPath)
 	if err != nil {
 		return err
 	}
-	return d.DeleteMoveFileContext(ctx, srcPath, revision)
+	return d.DeleteMoveFile(ctx, srcPath, revision)
 }
 
-// CopyMoveFileContext copies from the observed source generation without downloading its contents.
-func (d *driver) CopyMoveFileContext(ctx context.Context, src, dst string) (string, error) {
+// CopyMoveFile copies from the observed source generation without downloading its contents.
+func (d *driver) CopyMoveFile(ctx context.Context, src, dst string) (string, error) {
 	ctx = normalizeContext(ctx)
 	if err := d.closedError(); err != nil {
 		return "", err
@@ -737,8 +682,8 @@ func (d *driver) CopyMoveFileContext(ctx context.Context, src, dst string) (stri
 	return strconv.FormatInt(attrs.Generation, 10), wrapError(bucket.CopyGeneration(ctx, srcKey, dstKey, attrs.Generation))
 }
 
-// DeleteMoveFileContext keeps the current object when it no longer matches the copied generation.
-func (d *driver) DeleteMoveFileContext(ctx context.Context, src, revision string) error {
+// DeleteMoveFile keeps the current object when it no longer matches the copied generation.
+func (d *driver) DeleteMoveFile(ctx context.Context, src, revision string) error {
 	ctx = normalizeContext(ctx)
 	if err := d.closedError(); err != nil {
 		return err
@@ -757,13 +702,8 @@ func (d *driver) DeleteMoveFileContext(ctx context.Context, src, revision string
 	return wrapError(d.client.Bucket(d.bucket).DeleteGeneration(ctx, key, generation))
 }
 
-// URL creates an object URL using a background context.
-func (d *driver) URL(p string) (string, error) {
-	return d.URLContext(context.Background(), p)
-}
-
-// URLContext creates a fifteen-minute signed GET URL and rejects emulator-backed stores.
-func (d *driver) URLContext(ctx context.Context, p string) (string, error) {
+// URL creates a fifteen-minute signed GET URL and rejects emulator-backed stores.
+func (d *driver) URL(ctx context.Context, p string) (string, error) {
 	ctx = normalizeContext(ctx)
 	if err := d.closedError(); err != nil {
 		return "", err

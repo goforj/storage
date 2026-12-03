@@ -33,7 +33,7 @@ func TestBuild(t *testing.T) {
 	})
 
 	cfg := fakeDriverConfig{name: driverName}
-	got, err := Build(cfg)
+	got, err := Build(context.Background(), cfg)
 	if err != nil {
 		t.Fatalf("Build: %v", err)
 	}
@@ -55,8 +55,8 @@ func TestBuildContext(t *testing.T) {
 			cancel()
 			return nil, received.Err()
 		})
-		if _, err := BuildContext(ctx, fakeDriverConfig{name: driverName}); !errors.Is(err, context.Canceled) {
-			t.Fatalf("BuildContext error = %v, want context.Canceled", err)
+		if _, err := Build(ctx, fakeDriverConfig{name: driverName}); !errors.Is(err, context.Canceled) {
+			t.Fatalf("Build error = %v, want context.Canceled", err)
 		}
 	})
 
@@ -69,23 +69,23 @@ func TestBuildContext(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 
-	_, err := BuildContext(ctx, fakeDriverConfig{name: driverName})
+	_, err := Build(ctx, fakeDriverConfig{name: driverName})
 	if !errors.Is(err, context.Canceled) {
-		t.Fatalf("BuildContext error = %v, want context.Canceled", err)
+		t.Fatalf("Build error = %v, want context.Canceled", err)
 	}
 }
 
 // TestBuildErrors covers nil configs, mismatched names, and missing registry entries.
 func TestBuildErrors(t *testing.T) {
 	t.Run("nil config", func(t *testing.T) {
-		_, err := Build(nil)
+		_, err := Build(context.Background(), nil)
 		if err == nil || err.Error() != "storage: driver config is required" {
 			t.Fatalf("Build(nil) error = %v", err)
 		}
 	})
 
 	t.Run("mismatched driver", func(t *testing.T) {
-		_, err := Build(fakeDriverConfig{
+		_, err := Build(context.Background(), fakeDriverConfig{
 			name:     "left",
 			resolved: ResolvedConfig{Driver: "right"},
 		})
@@ -95,7 +95,7 @@ func TestBuildErrors(t *testing.T) {
 	})
 
 	t.Run("unknown driver", func(t *testing.T) {
-		_, err := Build(fakeDriverConfig{name: "does-not-exist"})
+		_, err := Build(context.Background(), fakeDriverConfig{name: "does-not-exist"})
 		if err == nil || err.Error() != `storage: unknown driver "does-not-exist"` {
 			t.Fatalf("Build unknown driver error = %v", err)
 		}
@@ -109,7 +109,7 @@ func TestManagerNewAndDefault(t *testing.T) {
 		return stubFS{}, nil
 	})
 
-	mgr, err := New(Config{
+	mgr, err := New(context.Background(), Config{
 		Default: "default",
 		Disks: map[DiskName]DriverConfig{
 			"default": fakeDriverConfig{name: driverName},
@@ -136,14 +136,14 @@ func TestManagerNewAndDefault(t *testing.T) {
 // TestManagerErrors covers invalid configuration, missing lookups, and the Default panic contract.
 func TestManagerErrors(t *testing.T) {
 	t.Run("missing default", func(t *testing.T) {
-		_, err := New(Config{Disks: map[DiskName]DriverConfig{"x": fakeDriverConfig{name: "fake"}}})
+		_, err := New(context.Background(), Config{Disks: map[DiskName]DriverConfig{"x": fakeDriverConfig{name: "fake"}}})
 		if err == nil || err.Error() != "storage: default disk is required" {
 			t.Fatalf("New missing default error = %v", err)
 		}
 	})
 
 	t.Run("missing disks", func(t *testing.T) {
-		_, err := New(Config{Default: "x"})
+		_, err := New(context.Background(), Config{Default: "x"})
 		if err == nil || err.Error() != "storage: at least one disk is required" {
 			t.Fatalf("New missing disks error = %v", err)
 		}

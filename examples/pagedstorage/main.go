@@ -4,6 +4,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"github.com/goforj/storage"
 	"github.com/goforj/storage/driver/memorystorage"
@@ -16,7 +17,7 @@ func main() {
 	// backend-driven pagination.
 
 	// Example: discover pagination support on a disk
-	disk, _ := storage.Build(memorystorage.Config{})
+	disk, _ := storage.Build(context.Background(), memorystorage.Config{})
 	_, ok := disk.(storage.PagedStorage)
 	fmt.Println("Pagination available:", ok)
 	// Output: Pagination available: true

@@ -54,15 +54,9 @@ type testDisk struct {
 	deleteErr error
 }
 
-// WithContext retains the injected errors when transfer binds another context.
-func (d testDisk) WithContext(ctx context.Context) storage.Storage {
-	d.Storage = d.Storage.WithContext(ctx)
-	return d
-}
-
 // Get can simulate a same-length corrupted download.
-func (d testDisk) Get(key string) ([]byte, error) {
-	data, err := d.Storage.Get(key)
+func (d testDisk) Get(ctx context.Context, key string) ([]byte, error) {
+	data, err := d.Storage.Get(ctx, key)
 	if err == nil && d.corrupt {
 		data[0] ^= 1
 	}
@@ -70,13 +64,13 @@ func (d testDisk) Get(key string) ([]byte, error) {
 }
 
 // Put can simulate a server committing the object before reporting failure.
-func (d testDisk) Put(key string, data []byte) error {
-	return errors.Join(d.Storage.Put(key, data), d.uploadErr)
+func (d testDisk) Put(ctx context.Context, key string, data []byte) error {
+	return errors.Join(d.Storage.Put(ctx, key, data), d.uploadErr)
 }
 
 // Delete can simulate a cleanup failure after a successful delete.
-func (d testDisk) Delete(key string) error {
-	return errors.Join(d.Storage.Delete(key), d.deleteErr)
+func (d testDisk) Delete(ctx context.Context, key string) error {
+	return errors.Join(d.Storage.Delete(ctx, key), d.deleteErr)
 }
 
 // TestTransferVerifiesAndCleansUp covers verification and ambiguous-write cleanup.
@@ -95,7 +89,7 @@ func TestTransferVerifiesAndCleansUp(t *testing.T) {
 		{name: "cleanup error", disk: testDisk{deleteErr: deleteErr}, want: deleteErr},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			disk, err := storage.Build(memorystorage.Config{})
+			disk, err := storage.Build(context.Background(), memorystorage.Config{})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -108,7 +102,7 @@ func TestTransferVerifiesAndCleansUp(t *testing.T) {
 			} else if !errors.Is(err, tt.want) {
 				t.Fatalf("transfer error = %v, want %v", err, tt.want)
 			}
-			if _, err := disk.Get("fixture"); !errors.Is(err, storage.ErrNotFound) {
+			if _, err := disk.Get(context.Background(), "fixture"); !errors.Is(err, storage.ErrNotFound) {
 				t.Fatalf("cleanup left object behind: %v", err)
 			}
 		})

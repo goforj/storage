@@ -25,7 +25,7 @@ func TestConfiguration(t *testing.T) {
 		{Container: "backups", ConnectionString: "invalid"},
 		{Container: "backups", Prefix: "../escape", AccountURL: "https://example.blob.core.windows.net"},
 	} {
-		if _, err := New(cfg); !errors.Is(err, storagecore.ErrForbidden) {
+		if _, err := New(context.Background(), cfg); !errors.Is(err, storagecore.ErrForbidden) {
 			t.Fatalf("New(%+v) error = %v", cfg, err)
 		}
 	}
@@ -38,7 +38,7 @@ func TestConfiguration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := disk.URL("object"); !errors.Is(err, storagecore.ErrUnsupported) {
+	if _, err := disk.URL(context.Background(), "object"); !errors.Is(err, storagecore.ErrUnsupported) {
 		t.Fatalf("URL without an account key = %v", err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
@@ -52,21 +52,21 @@ func TestConfiguration(t *testing.T) {
 func TestValidation(t *testing.T) {
 	disk := &driver{}
 	for _, run := range []func() error{
-		func() error { return disk.Put("/", nil) },
-		func() error { return disk.Copy("source", "../escaped") },
-		func() error { return disk.Move("/", "target") },
-		func() error { return disk.Delete("/") },
-		func() error { _, err := disk.OpenObjectContext(nil, "", storagecore.OpenObjectOptions{}); return err },
+		func() error { return disk.Put(context.Background(), "/", nil) },
+		func() error { return disk.Copy(context.Background(), "source", "../escaped") },
+		func() error { return disk.Move(context.Background(), "/", "target") },
+		func() error { return disk.Delete(context.Background(), "/") },
+		func() error { _, err := disk.OpenObject(nil, "", storagecore.OpenObjectOptions{}); return err },
 		func() error {
-			_, err := disk.PutObjectContext(nil, "object", nil, storagecore.PutObjectOptions{})
+			_, err := disk.PutObject(nil, "object", nil, storagecore.PutObjectOptions{})
 			return err
 		},
 		func() error {
-			_, err := disk.PutObjectContext(nil, "object", strings.NewReader(""), storagecore.PutObjectOptions{Size: -1})
+			_, err := disk.PutObject(nil, "object", strings.NewReader(""), storagecore.PutObjectOptions{Size: -1})
 			return err
 		},
 		func() error {
-			return disk.WalkObjectsContext(nil, "\x00", func(storagecore.ObjectInfo) error { return nil })
+			return disk.WalkObjects(nil, "\x00", func(storagecore.ObjectInfo) error { return nil })
 		},
 	} {
 		if err := run(); !errors.Is(err, storagecore.ErrForbidden) {
@@ -76,7 +76,7 @@ func TestValidation(t *testing.T) {
 	if _, err := disk.objectKey("..", false); !errors.Is(err, storagecore.ErrUnsupported) {
 		t.Fatalf("standalone opaque dot segment error = %v", err)
 	}
-	if entry, err := disk.Stat("/"); err != nil || !entry.IsDir || entry.Path != "" {
+	if entry, err := disk.Stat(context.Background(), "/"); err != nil || !entry.IsDir || entry.Path != "" {
 		t.Fatalf("root stat = %+v, %v", entry, err)
 	}
 }
@@ -117,13 +117,13 @@ func TestConditionalDelete(t *testing.T) {
 		w.WriteHeader(http.StatusPreconditionFailed)
 	}))
 	defer server.Close()
-	disk, err := New(Config{
+	disk, err := New(context.Background(), Config{
 		Container: "backups", Prefix: "scope", ConnectionString: "BlobEndpoint=" + server.URL + ";SharedAccessSignature=example",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := disk.(*driver).DeleteMoveFileContext(context.Background(), "source", `"etag"`); !errors.Is(err, storagecore.ErrConflict) {
+	if err := disk.(*driver).DeleteMoveFile(context.Background(), "source", `"etag"`); !errors.Is(err, storagecore.ErrConflict) {
 		t.Fatalf("delete error = %v", err)
 	}
 	if err := disk.Close(); err != nil {
@@ -165,7 +165,7 @@ func TestVersionedDownload(t *testing.T) {
 		_, _ = io.WriteString(w, "abc")
 	}))
 	defer server.Close()
-	disk, err := New(Config{Container: "backups", ConnectionString: "BlobEndpoint=" + server.URL + ";SharedAccessSignature=example"})
+	disk, err := New(context.Background(), Config{Container: "backups", ConnectionString: "BlobEndpoint=" + server.URL + ";SharedAccessSignature=example"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -173,7 +173,7 @@ func TestVersionedDownload(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	reader, err := objects.OpenObjectContext(context.Background(), "foo", storagecore.OpenObjectOptions{Version: "revision", IfMatch: `"etag"`})
+	reader, err := objects.OpenObject(context.Background(), "foo", storagecore.OpenObjectOptions{Version: "revision", IfMatch: `"etag"`})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -185,7 +185,7 @@ func TestVersionedDownload(t *testing.T) {
 	if call.URL.Query().Get("versionid") != "revision" || call.Header.Get("If-Match") != `"etag"` {
 		t.Fatalf("versioned download request = %s, If-Match %q", call.URL, call.Header.Get("If-Match"))
 	}
-	if _, err := disk.URL("foo"); !errors.Is(err, storagecore.ErrUnsupported) {
+	if _, err := disk.URL(context.Background(), "foo"); !errors.Is(err, storagecore.ErrUnsupported) {
 		t.Fatalf("URL with SAS-only credentials = %v", err)
 	}
 }
@@ -197,15 +197,15 @@ func TestObjectStreamingValidation(t *testing.T) {
 	cancel()
 	for _, run := range []func() error{
 		func() error {
-			_, err := disk.OpenObjectContext(canceled, "key", storagecore.OpenObjectOptions{})
+			_, err := disk.OpenObject(canceled, "key", storagecore.OpenObjectOptions{})
 			return err
 		},
 		func() error {
-			_, err := disk.PutObjectContext(canceled, "key", strings.NewReader(""), storagecore.PutObjectOptions{})
+			_, err := disk.PutObject(canceled, "key", strings.NewReader(""), storagecore.PutObjectOptions{})
 			return err
 		},
 		func() error {
-			return disk.WalkObjectsContext(canceled, "", func(storagecore.ObjectInfo) error { return nil })
+			return disk.WalkObjects(canceled, "", func(storagecore.ObjectInfo) error { return nil })
 		},
 	} {
 		if err := run(); !errors.Is(err, context.Canceled) {
@@ -223,7 +223,7 @@ func TestObjectStreamingValidation(t *testing.T) {
 		}},
 	}
 	for _, tc := range cases {
-		if _, err := disk.PutObjectContext(context.Background(), tc.name, strings.NewReader(""), tc.opts); !errors.Is(err, storagecore.ErrForbidden) {
+		if _, err := disk.PutObject(context.Background(), tc.name, strings.NewReader(""), tc.opts); !errors.Is(err, storagecore.ErrForbidden) {
 			t.Fatalf("invalid stream input error = %v", err)
 		}
 	}
@@ -241,7 +241,7 @@ func TestPermissionErrors(t *testing.T) {
 		w.WriteHeader(http.StatusForbidden)
 	}))
 	defer server.Close()
-	disk, err := New(Config{Container: "backups", ConnectionString: "BlobEndpoint=" + server.URL + ";SharedAccessSignature=example"})
+	disk, err := New(context.Background(), Config{Container: "backups", ConnectionString: "BlobEndpoint=" + server.URL + ";SharedAccessSignature=example"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -250,12 +250,12 @@ func TestPermissionErrors(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, check := range []func() error{
-		func() error { _, err := disk.Stat("hidden"); return err },
-		func() error { _, err := disk.Stat("unlisted"); return err },
-		func() error { return disk.MakeDir("hidden") },
-		func() error { return disk.Walk("", func(storagecore.Entry) error { return nil }) },
+		func() error { _, err := disk.Stat(context.Background(), "hidden"); return err },
+		func() error { _, err := disk.Stat(context.Background(), "unlisted"); return err },
+		func() error { return disk.MakeDir(context.Background(), "hidden") },
+		func() error { return disk.Walk(context.Background(), "", func(storagecore.Entry) error { return nil }) },
 		func() error {
-			return objects.WalkObjectsContext(context.Background(), "", func(storagecore.ObjectInfo) error { return nil })
+			return objects.WalkObjects(context.Background(), "", func(storagecore.ObjectInfo) error { return nil })
 		},
 	} {
 		if err := check(); !errors.Is(err, storagecore.ErrForbidden) {
@@ -275,13 +275,13 @@ func TestListRejectsNonportableNames(t *testing.T) {
 			_, _ = io.WriteString(w, "<EnumerationResults><Blobs>"+listing+"</Blobs></EnumerationResults>")
 		}))
 		t.Cleanup(server.Close)
-		disk, err := New(Config{
+		disk, err := New(context.Background(), Config{
 			Container: "backups", Prefix: "scope", ConnectionString: "BlobEndpoint=" + server.URL + ";SharedAccessSignature=example",
 		})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := disk.List(""); !errors.Is(err, storagecore.ErrUnsupported) {
+		if _, err := disk.List(context.Background(), ""); !errors.Is(err, storagecore.ErrUnsupported) {
 			t.Fatalf("nonportable name returned %v", err)
 		}
 	}
@@ -325,7 +325,7 @@ func TestUploadBlockSize(t *testing.T) {
 func TestOversizedUploadDoesNotRead(t *testing.T) {
 	for _, size := range []int64{64*(1<<20)*50000 + 1, math.MaxInt64} {
 		body := strings.NewReader("untouched")
-		_, err := (&driver{}).PutObjectContext(context.Background(), "object", body, storagecore.PutObjectOptions{Size: size})
+		_, err := (&driver{}).PutObject(context.Background(), "object", body, storagecore.PutObjectOptions{Size: size})
 		if !errors.Is(err, storagecore.ErrForbidden) || body.Len() != len("untouched") {
 			t.Fatalf("size %d: error = %v, unread bytes = %d", size, err, body.Len())
 		}
