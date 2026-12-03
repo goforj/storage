@@ -238,6 +238,8 @@ Call [`manager.Close()`](#manager-close) at shutdown. If you open a standalone d
 
 Use [`storage.BuildContext(ctx, cfg)`](#buildcontext) to pass a context during disk setup. Use `disk.WithContext(ctx)` to pass a context to the driver's context-aware operations. A deadline can stop work when the driver checks the context. A filesystem call already in progress can outlast the deadline. If you call a driver's `New(cfg)` directly, use `storagecore.ContextStorage` for its context-aware operations.
 
+If you previously used a driver's `NewContext(ctx, cfg)`, switch to [`storage.BuildContext(ctx, cfg)`](#buildcontext).
+
 </details>
 
 ### Buffered local writes
@@ -278,6 +280,8 @@ to each call.
 - [SMB configuration](#smbstorage-config) uses NTLM credentials and requires signing over SMB 2 or 3. Set access permissions on the share and filesystem. Enforce encryption on the server if your network requires it.
 - [Google Drive configuration](#googledrivestorage-config) takes a token source and a folder or Shared Drive ID. Duplicate sibling names return `ErrConflict`. Share a disk handle to coordinate concurrent writes to the same path. If writers use separate handles or processes, coordinate them in your application. Workspace documents and shortcuts need provider-specific handling.
 - [OneDrive configuration](#onedrivestorage-config) takes a Microsoft Graph token source and a drive ID. For SharePoint files, use the document library's drive ID. Uploads and copies are limited to 250 MB.
+- [Redis storage](driver/redisstorage/doc.go) uses a v2 index that v0.4.6 and earlier cannot read. When upgrading from those versions, stop all clients sharing a database and prefix, upgrade them together, then restart them.
+- [SFTP configuration](#sftpstorage-config) requires `KnownHostsPath` for host key verification. Use `InsecureIgnoreHostKey` only in controlled tests.
 - [WebDAV configuration](#webdavstorage-config) takes the full collection URL and optional credentials. Copy and move require an unused destination. File deletion requires a strong ETag and a server that honors `If-Match`. Other operations depend on server support.
 - [Rclone disks](#rclonestorage-new) share one config per process. Define the remotes together and select each by name. Rclone 1.76 blocks HTTPS-to-HTTP redirects by default.
 
@@ -329,19 +333,6 @@ check on every object.
 
 </details>
 <!-- bench:embed:end -->
-
-## Migration notes
-
-- Use keyed literals for `ftpstorage.Config`, `localstorage.Config`, and
-  `storagecore.ResolvedConfig` so added fields do not affect construction.
-- Replace calls to a driver's `NewContext(ctx, cfg)` with
-  [`storage.BuildContext(ctx, cfg)`](#buildcontext). Bind a request context to
-  operations with `disk.WithContext(requestCtx)`.
-- See the per-module Go compatibility table above. Local replacement is confined to the configured root on supported platforms.
-- Redis clients sharing a database and prefix require a coordinated cutover: stop all clients before upgrading them together because older releases cannot read or validate new v2 index writes.
-- SFTP configurations must provide `KnownHostsPath` unless `InsecureIgnoreHostKey` is explicitly enabled. The insecure option should be limited to controlled test environments.
-- Dropbox `Delete` supports files only and uses revision-conditional deletion. Directory deletion returns `storage.ErrUnsupported` because recursive `DeleteV2` could otherwise remove children created after an empty-directory preflight.
-- Empty and root-like paths identify a disk's logical root; the root cannot be mutated or aliased as an object by `Put`, `Delete`, `Copy`, or `Move`.
 
 ## API reference
 
