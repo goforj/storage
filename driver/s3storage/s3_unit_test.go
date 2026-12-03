@@ -190,6 +190,14 @@ func (f fakePresign) PresignGetObject(ctx context.Context, in *s3.GetObjectInput
 	return &v4.PresignedHTTPRequest{URL: f.url}, nil
 }
 
+// PresignPutObject isolates signing failures in upload tests.
+func (f fakePresign) PresignPutObject(context.Context, *s3.PutObjectInput, ...func(*s3.PresignOptions)) (*v4.PresignedHTTPRequest, error) {
+	if f.err != nil {
+		return nil, f.err
+	}
+	return &v4.PresignedHTTPRequest{URL: f.url}, nil
+}
+
 // TestS3StorageOperations covers the basic object lifecycle against the in-memory client.
 func TestS3StorageOperations(t *testing.T) {
 	client := &fakeS3{headOK: true, getBody: "data"}

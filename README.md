@@ -23,6 +23,8 @@
   <a href="#quickstart">Quick Start</a> ·
   <a href="#install">Install</a> ·
   <a href="#driver-matrix">Drivers</a> ·
+  <a href="#transfer-files">Transfers</a> ·
+  <a href="#sign-requests-for-clients">Signed Requests</a> ·
   <a href="#testing-with-fakes">Testing</a> ·
   <a href="#benchmarks">Benchmarks</a> ·
   <a href="#api-index">API</a> ·
@@ -146,39 +148,43 @@ If a backend would benefit from a first-class driver, [open an issue](https://gi
 - Dropbox, Google Drive, OneDrive, and WebDAV return `ErrUnsupported`.
 - S3, GCS, and Azure Blob delete only empty directory markers.
 - Other drivers delete empty directories. Rclone depends on the remote.
-## Testing with fakes
 
-Use `storagetest.Fake(t)` to write and read files in memory during a test.
+## Transfer files
+
+Use `storage.WriteStream` to write from an `io.Reader` to a local or S3 disk. The caller closes the reader. S3 accepts streams of unknown length through multipart upload. Each upload uses one 16 MiB buffer and supports up to 10,000 parts. The previous object stays available while the new upload is in progress.
+
+The [CSV import example](examples/import_csv/main.go) streams an HTTP response into S3. To run it, start the RustFS service from the [backup example](examples/backup/README.md). Run `go run ./import_csv <export-url>` from `examples` with a working HTTP export URL. The command writes the response to `exports/orders.csv`.
+
+When the source is another disk, pass both disks to `storage.CopyFile`. The source must support streaming reads. The destination must support streaming writes. The copy transfers file contents, replaces an existing destination, and keeps the source.
 
 ```go
-package notes
-
-import (
-	"context"
-	"testing"
-
-	"github.com/goforj/storage/storagetest"
-)
-
-// TestWriteNote starts with an empty disk to isolate the write from other tests.
-func TestWriteNote(t *testing.T) {
-	ctx := context.Background()
-	disk := storagetest.Fake(t)
-	if err := disk.Put(ctx, "notes/hello.txt", []byte("hello from storage")); err != nil {
-		t.Fatal(err)
-	}
-
-	got, err := disk.Get(ctx, "notes/hello.txt")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(got) != "hello from storage" {
-		t.Fatalf("unexpected note contents: %s", got)
-	}
-}
+err := storage.CopyFile(ctx, local, "exports/orders.csv", archive, "orders.csv")
 ```
 
-Use `storagetest.FakeManager` when the code under test selects a disk by name.
+## Sign requests for clients
+
+On S3, use `storage.SignDownload` or `storage.SignUpload` when a client needs temporary access to one object. Pass the TTL in whole seconds, from one second to seven days. Temporary credentials can expire sooner. Send the returned URL, method, and headers to the client.
+
+```go
+upload, err := storage.SignUpload(ctx, disk, "incoming/report.csv", 5*time.Minute)
+```
+
+The upload request can replace an existing object at that path. Choose the path and authorize the caller before signing. For browser uploads, configure the bucket's CORS policy to allow the app's origin, the returned method, and any signed headers.
+
+## Testing with fakes
+
+Pass `storagetest.Fake(t)` to the code under test. Use `AssertExists`, `AssertMissing`, or `AssertContents` to check what it wrote. Use `storagetest.FakeManager` when the code selects a disk by name.
+
+```go
+func TestWriteNote(t *testing.T) {
+	disk := storagetest.Fake(t)
+	if err := disk.Put(t.Context(), "notes/hello.txt", []byte("hello from storage")); err != nil {
+		t.Fatal(err)
+	}
+
+	storagetest.AssertContents(t, disk, "notes/hello.txt", []byte("hello from storage"))
+}
+```
 
 ## Benchmarks
 
@@ -581,7 +587,7 @@ if err := manager.Close(); err != nil {
 
 GetWithLimit reads a file into memory with a caller-supplied byte limit. It returns `ErrTooLarge` and no data if the file exceeds the limit. A zero limit accepts only an empty file. Drivers without streaming reads return `ErrUnsupported`.
 
-Local, S3, GCS, and Azure Blob support bounded reads and `storage.ReadStream`. Call `storage.WriteStream` to stream writes to a local disk. Local writes replace the destination atomically after the stream completes.
+Local, S3, GCS, and Azure Blob support bounded reads and `storage.ReadStream`. Local and S3 support `storage.WriteStream`. Both commit the replacement after the stream reaches EOF.
 
 See the [local streaming example](examples/local_stream/main.go) for a write and read.
 

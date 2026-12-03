@@ -4,6 +4,7 @@ package all
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
@@ -16,6 +17,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/iotest"
 	"time"
 
 	"github.com/fsouza/fake-gcs-server/fakestorage"
@@ -58,10 +60,11 @@ func TestStorageContract_AllDrivers(t *testing.T) {
 			verifyWalk(t, store)
 			switch fx.name {
 			case "local", "s3", "gcs", "azureblob":
-				verifyStreamReads(t, store, fx.name == "local")
+				verifyStreamReads(t, store, fx.name == "local" || fx.name == "s3")
 			}
 			if fx.name == "s3" {
 				verifyCursorListing(t, store)
+				verifyS3Transfers(t, store)
 			}
 		})
 	}
@@ -87,6 +90,87 @@ func verifyStreamReads(t *testing.T, disk storage.Storage, canWriteStream bool) 
 	}
 	if got, err := storage.GetWithLimit(ctx, disk, path, 1); got != nil || !errors.Is(err, storage.ErrTooLarge) {
 		t.Fatalf("GetWithLimit overflow = %q, %v", got, err)
+	}
+}
+
+// verifyS3Transfers exercises a multipart copy and signed GET and PUT against RustFS.
+func verifyS3Transfers(t *testing.T, disk storage.Storage) {
+	t.Helper()
+	ctx := t.Context()
+	local, err := storage.Build(ctx, localstorage.Config{Root: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := local.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+
+	const path = "transfers/report.csv"
+	source := strings.NewReader(strings.Repeat("total,42\n", 2_000_000))
+	want := sha256.New()
+	if err := storage.WriteStream(ctx, local, path, io.TeeReader(source, want)); err != nil {
+		t.Fatal(err)
+	}
+	if err := disk.Put(ctx, path, []byte("old data")); err != nil {
+		t.Fatal(err)
+	}
+	reader, err := storage.ReadStream(ctx, local, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	broken := errors.New("source stopped")
+	failedCopy := storage.WriteStream(ctx, disk, path, io.MultiReader(reader, iotest.ErrReader(broken)))
+	if err := reader.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if !errors.Is(failedCopy, broken) {
+		t.Fatalf("upload: %v, want source error", failedCopy)
+	}
+	storagetest.AssertContents(t, disk, path, []byte("old data"))
+	if err := storage.CopyFile(ctx, local, path, disk, path); err != nil {
+		t.Fatal(err)
+	}
+	storagetest.AssertExists(t, local, path)
+
+	download, err := storage.SignDownload(ctx, disk, path, time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := sha256.New()
+	runSignedRequest(t, download, nil, got)
+	if !slices.Equal(got.Sum(nil), want.Sum(nil)) {
+		t.Fatal("signed download did not return the copied bytes")
+	}
+
+	upload, err := storage.SignUpload(ctx, disk, "transfers/new.csv", time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	runSignedRequest(t, upload, strings.NewReader("total,43\n"), io.Discard)
+	storagetest.AssertContents(t, disk, "transfers/new.csv", []byte("total,43\n"))
+}
+
+// runSignedRequest sends the request as a client without storage credentials.
+func runSignedRequest(t *testing.T, signed storage.SignedRequest, body io.Reader, dst io.Writer) {
+	t.Helper()
+	req, err := http.NewRequestWithContext(t.Context(), signed.Method, signed.URL, body)
+	if err != nil {
+		t.Fatal("invalid signed request")
+	}
+	req.Header = signed.Header.Clone()
+	client := http.Client{Timeout: 15 * time.Second}
+	resp, err := client.Do(req)
+	if err != nil {
+		t.Fatalf("signed %s request failed", signed.Method)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("signed %s returned HTTP %d", signed.Method, resp.StatusCode)
+	}
+	if _, err := io.Copy(dst, resp.Body); err != nil {
+		t.Fatal(err)
 	}
 }
 

@@ -51,6 +51,7 @@ type s3API interface {
 }
 
 type s3PresignAPI interface {
+	PresignPutObject(context.Context, *s3.PutObjectInput, ...func(*s3.PresignOptions)) (*v4.PresignedHTTPRequest, error)
 	PresignGetObject(context.Context, *s3.GetObjectInput, ...func(*s3.PresignOptions)) (*v4.PresignedHTTPRequest, error)
 }
 
@@ -232,14 +233,7 @@ func (d *driver) ReadStream(ctx context.Context, p string) (io.ReadCloser, error
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	normalized, err := storagecore.NormalizePath(p)
-	if err != nil {
-		return nil, err
-	}
-	if normalized == "" {
-		return nil, fmt.Errorf("%w: a file path is required", storagecore.ErrForbidden)
-	}
-	key, err := d.key(normalized)
+	key, err := d.fileKey(p)
 	if err != nil {
 		return nil, err
 	}
@@ -259,14 +253,7 @@ func (d *driver) Put(ctx context.Context, p string, contents []byte) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	normalized, err := storagecore.NormalizePath(p)
-	if err != nil {
-		return err
-	}
-	if normalized == "" {
-		return fmt.Errorf("%w: a file path is required", storagecore.ErrForbidden)
-	}
-	key, err := d.key(normalized)
+	key, err := d.fileKey(p)
 	if err != nil {
 		return err
 	}
@@ -765,29 +752,8 @@ func (d *driver) Move(ctx context.Context, src, dst string) error {
 
 // URL returns a presigned file URL with a bounded lifetime.
 func (d *driver) URL(ctx context.Context, p string) (string, error) {
-	ctx = normalizeContext(ctx)
-	if err := ctx.Err(); err != nil {
-		return "", err
-	}
-	normalized, err := storagecore.NormalizePath(p)
-	if err != nil {
-		return "", err
-	}
-	if normalized == "" {
-		return "", fmt.Errorf("%w: a file path is required", storagecore.ErrForbidden)
-	}
-	key, err := d.key(normalized)
-	if err != nil {
-		return "", err
-	}
-	out, err := d.presign.PresignGetObject(ctx, &s3.GetObjectInput{
-		Bucket: aws.String(d.bucket),
-		Key:    aws.String(key),
-	}, s3.WithPresignExpires(15*time.Minute))
-	if err != nil {
-		return "", wrapError(err)
-	}
-	return out.URL, nil
+	request, err := d.SignDownload(ctx, p, 15*time.Minute)
+	return request.URL, err
 }
 
 // key resolves a caller path beneath the configured S3 prefix.
