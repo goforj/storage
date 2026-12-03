@@ -2,12 +2,13 @@ package azureblobstorage
 
 import (
 	"context"
+	"encoding/xml"
 	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -119,7 +120,7 @@ func TestWriteStreamStopsReadingAfterStageFailure(t *testing.T) {
 	if err := disk.(*driver).WriteStream(ctx, "object", reader); !errors.Is(err, storagecore.ErrForbidden) {
 		t.Fatalf("upload returned %v, want ErrForbidden", err)
 	}
-	if unread := reader.remaining; unread != 15*streamBlockSize {
+	if unread := reader.remaining; unread < 14*streamBlockSize || unread > 15*streamBlockSize {
 		t.Fatalf("read %d bytes before returning the provider error", 16*streamBlockSize-unread)
 	}
 	if commits.Load() != 0 {
@@ -127,27 +128,57 @@ func TestWriteStreamStopsReadingAfterStageFailure(t *testing.T) {
 	}
 }
 
-// TestWriteStreamRetriesStageBlock checks that a transient failure retries the same block before committing.
+// TestWriteStreamRetriesStageBlock checks that staging overlaps, retries send the same block, and commit preserves source order.
 func TestWriteStreamRetriesStageBlock(t *testing.T) {
-	var stageSizes []int64
-	var stageIDs []string
-	var commits int
+	var mu sync.Mutex
+	attempts := make(map[string]int)
+	var fullID, tailID string
+	var committed []string
+	var bothStarted = make(chan struct{})
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		n, err := io.Copy(io.Discard, r.Body)
-		if err != nil {
-			t.Errorf("read request body: %v", err)
-		}
 		switch r.URL.Query().Get("comp") {
 		case "block":
-			stageSizes = append(stageSizes, n)
-			stageIDs = append(stageIDs, r.URL.Query().Get("blockid"))
-			if len(stageIDs) == 1 {
+			n, err := io.Copy(io.Discard, r.Body)
+			if err != nil {
+				t.Errorf("read request body: %v", err)
+				return
+			}
+			id := r.URL.Query().Get("blockid")
+			mu.Lock()
+			attempts[id]++
+			attempt := attempts[id]
+			switch n {
+			case streamBlockSize:
+				fullID = id
+			case 1:
+				tailID = id
+			default:
+				t.Errorf("unexpected block size %d", n)
+			}
+			if len(attempts) == 2 && attempt == 1 {
+				close(bothStarted)
+			}
+			mu.Unlock()
+			if n == streamBlockSize && attempt == 1 {
+				select {
+				case <-bothStarted:
+				case <-r.Context().Done():
+					return
+				}
 				w.Header().Set("Retry-After-Ms", "1")
 				w.WriteHeader(http.StatusServiceUnavailable)
 				return
 			}
 		case "blocklist":
-			commits++
+			var blockList struct {
+				Latest []string `xml:"Latest"`
+			}
+			if err := xml.NewDecoder(r.Body).Decode(&blockList); err != nil {
+				t.Errorf("decode block list: %v", err)
+			}
+			mu.Lock()
+			committed = blockList.Latest
+			mu.Unlock()
 		default:
 			t.Errorf("unexpected request: %v", r.URL)
 		}
@@ -167,12 +198,13 @@ func TestWriteStreamRetriesStageBlock(t *testing.T) {
 	if err := disk.(*driver).WriteStream(ctx, "object", reader); err != nil {
 		t.Fatal(err)
 	}
-	server.Close()
-	if !slices.Equal(stageSizes, []int64{streamBlockSize, streamBlockSize, 1}) {
-		t.Fatalf("stage payload sizes = %v", stageSizes)
+	mu.Lock()
+	defer mu.Unlock()
+	if fullID == "" || tailID == "" || fullID == tailID || attempts[fullID] != 2 || attempts[tailID] != 1 {
+		t.Fatalf("unexpected staging attempts: %v", attempts)
 	}
-	if stageIDs[0] == "" || stageIDs[0] != stageIDs[1] || stageIDs[1] == stageIDs[2] || commits != 1 {
-		t.Fatalf("stage IDs = %q, commit count = %d", stageIDs, commits)
+	if len(committed) != 2 || committed[0] != fullID || committed[1] != tailID {
+		t.Fatalf("committed block order = %q, want %q then %q", committed, fullID, tailID)
 	}
 }
 
@@ -215,9 +247,6 @@ func TestWriteStreamSingleRequest(t *testing.T) {
 // TestPutObjectStopsReadingAfterStageFailure checks that a rejected block leaves the rest of a sized stream unread.
 func TestPutObjectStopsReadingAfterStageFailure(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if _, err := io.Copy(io.Discard, r.Body); err != nil {
-			t.Errorf("reading block: %v", err)
-		}
 		if r.URL.Query().Get("comp") != "block" {
 			t.Errorf("unexpected request: %v", r.URL)
 		}
@@ -238,7 +267,7 @@ func TestPutObjectStopsReadingAfterStageFailure(t *testing.T) {
 	if _, err := disk.(*driver).PutObject(ctx, "object", reader, storagecore.PutObjectOptions{Size: size}); !errors.Is(err, storagecore.ErrForbidden) {
 		t.Fatalf("upload returned %v, want ErrForbidden", err)
 	}
-	if reader.remaining != size-streamBlockSize {
+	if reader.remaining < size-2*streamBlockSize || reader.remaining > size-streamBlockSize {
 		t.Fatalf("read %d bytes before returning the provider error", size-reader.remaining)
 	}
 }
@@ -263,6 +292,26 @@ func TestPutObjectRejectsStalledReaders(t *testing.T) {
 		if _, err := disk.(*driver).PutObject(ctx, "object", stuckUploadReader{}, storagecore.PutObjectOptions{Size: size}); !errors.Is(err, io.ErrNoProgress) {
 			t.Errorf("size %d returned %v, want ErrNoProgress", size, err)
 		}
+	}
+}
+
+// TestBlockBodyDetachesBuffer verifies that a late transport read cannot reach reused memory.
+func TestBlockBodyDetachesBuffer(t *testing.T) {
+	block := []byte("first")
+	body := newBlockBody(block)
+	before, err := io.ReadAll(body)
+	if err != nil || string(before) != "first" {
+		t.Fatalf("read before close = %q, %v", before, err)
+	}
+	if err := body.Close(); err != nil {
+		t.Fatal(err)
+	}
+	copy(block, "other")
+	if _, err := body.Seek(0, io.SeekStart); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := body.Read(make([]byte, len(block))); n != 0 || err != io.EOF {
+		t.Fatalf("late read = %d bytes, %v", n, err)
 	}
 }
 
