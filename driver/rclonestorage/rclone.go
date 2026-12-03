@@ -46,6 +46,8 @@ type driver struct {
 }
 
 // Config defines an rclone-backed storage disk.
+//
+// All disks in a process share one rclone configuration. Define the remotes together and select each by name. Rclone 1.76 blocks HTTPS-to-HTTP redirects by default.
 // @group Driver Config
 //
 // Example: define rclone storage config

@@ -8,6 +8,8 @@ import "github.com/goforj/storage/driver/sftpstorage"
 // main keeps this generated storage example executable so documentation drift fails during compilation.
 func main() {
 	// Config defines an SFTP-backed storage disk.
+	//
+	// Set KnownHostsPath to verify the server's host key. Use InsecureIgnoreHostKey only in controlled tests.
 
 	// Example: define sftp storage config with all fields
 	cfg := sftpstorage.Config{

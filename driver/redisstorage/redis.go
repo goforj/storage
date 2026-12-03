@@ -50,6 +50,8 @@ return redis.call("HSTRLEN", KEYS[1], ARGV[1])
 `
 
 // Config defines a Redis-backed storage disk for distributed temporary blobs.
+//
+// When upgrading from v0.4.6 or earlier, stop all storage clients sharing a database and prefix, upgrade them together, then restart them. Older clients cannot read the v2 index written by newer clients.
 // @group Driver Config
 //
 // Example: define redis storage config

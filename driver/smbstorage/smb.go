@@ -30,6 +30,8 @@ var (
 )
 
 // Config defines an authenticated SMB disk rooted at a share.
+//
+// The driver uses NTLM credentials over SMB 2 or 3 and requires signing. Set permissions on the share and filesystem. Enforce encryption on the server if your network requires it.
 // @group Driver Config
 //
 // Example: configure the disk

@@ -11,6 +11,8 @@ import (
 // main keeps this generated storage example executable so documentation drift fails during compilation.
 func main() {
 	// Config defines an authenticated SMB disk rooted at a share.
+	//
+	// The driver uses NTLM credentials over SMB 2 or 3 and requires signing. Set permissions on the share and filesystem. Enforce encryption on the server if your network requires it.
 
 	// Example: configure the disk
 	cfg := smbstorage.Config{

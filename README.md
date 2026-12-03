@@ -234,24 +234,48 @@ to each call.
 <a id="google-drive-onedrive-and-webdav"></a>
 <a id="rclone"></a>
 
-### Driver requirements and limits
+<a id="driver-requirements-and-limits"></a>
 
-- [Azure Blob configuration](#azureblobstorage-config) requires an existing container. Use `AccountURL` for Azure Identity or `ConnectionString` for account-key authentication and Azurite. Signed URLs require a connection string with an account key. Streaming uploads support blobs up to 3.05 TiB.
-- [SMB configuration](#smbstorage-config) uses NTLM credentials and requires signing over SMB 2 or 3. Set access permissions on the share and filesystem. Enforce encryption on the server if your network requires it.
-- [Google Drive configuration](#googledrivestorage-config) takes a token source and a folder or Shared Drive ID. Duplicate sibling names return `ErrConflict`. Share a disk handle to coordinate concurrent writes to the same path. If writers use separate handles or processes, coordinate them in your application. Workspace documents and shortcuts need provider-specific handling.
-- [OneDrive configuration](#onedrivestorage-config) takes a Microsoft Graph token source and a drive ID. For SharePoint files, use the document library's drive ID. Uploads and copies are limited to 250 MB.
-- [Redis storage](driver/redisstorage/doc.go) uses a v2 index that v0.4.6 and earlier cannot read. When upgrading from those versions, stop all clients sharing a database and prefix, upgrade them together, then restart them.
-- [SFTP configuration](#sftpstorage-config) requires `KnownHostsPath` for host key verification. Use `InsecureIgnoreHostKey` only in controlled tests.
-- [WebDAV configuration](#webdavstorage-config) takes the full collection URL and optional credentials. Copy and move require an unused destination. File deletion requires a strong ETag and a server that honors `If-Match`. Other operations depend on server support.
-- [Rclone disks](#rclonestorage-new) share one config per process. Define the remotes together and select each by name. Rclone 1.76 blocks HTTPS-to-HTTP redirects by default.
-
-Google Drive, OneDrive, and WebDAV return `ErrUnsupported` for folder deletion because the provider can delete descendants.
+See the [driver configuration reference](#driver-config) for credentials, setup requirements, and limits.
 
 ### Testing with fakes
 
-Use `storagetest.Fake(t)` for a fresh in-memory disk or
-`storagetest.FakeManager` to exercise named disks. Inject the same
-`storage.Storage` interface your application uses.
+Pass `storagetest.Fake(t)` anywhere your code accepts a `storage.Storage`. This test saves a report and reads it back from the in-memory disk.
+
+```go
+package reports
+
+import (
+	"testing"
+
+	"github.com/goforj/storage"
+	"github.com/goforj/storage/storagetest"
+)
+
+// saveDailyReport writes the report to the supplied disk.
+func saveDailyReport(disk storage.Storage, body []byte) error {
+	return disk.Put("reports/daily.csv", body)
+}
+
+// TestSaveDailyReport verifies the report path and contents.
+func TestSaveDailyReport(t *testing.T) {
+	disk := storagetest.Fake(t)
+	const want = "date,total\n2026-01-01,42\n"
+	if err := saveDailyReport(disk, []byte(want)); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := disk.Get("reports/daily.csv")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != want {
+		t.Fatalf("report = %q, want %q", got, want)
+	}
+}
+```
+
+Use `storagetest.FakeManager` when the code under test selects a disk by name.
 
 ## Benchmarks
 
@@ -1003,6 +1027,8 @@ fmt.Println(resolved.Driver, resolved.Remote, resolved.Prefix)
 Config selects a container and either an Entra-authenticated account URL or
 a connection string. The container must already exist.
 
+Set AccountURL to use Azure Identity. Use ConnectionString for account-key authentication or Azurite. Signed read URLs require a connection string with an account key. Streaming uploads support blobs up to 3.05 TiB.
+
 ```go
 cfg := azureblobstorage.Config{
 	AccountURL: "https://example.blob.core.windows.net",
@@ -1088,6 +1114,8 @@ cfg := gcsstorage.Config{
 
 Config scopes the disk to a Google Drive folder or Shared Drive.
 
+Provide a token source and the folder or Shared Drive ID. Duplicate names within a folder return ErrConflict. Share one disk handle to coordinate concurrent writes to the same path. Coordinate writers that use separate handles or processes in your application. Workspace documents and shortcuts need provider-specific handling.
+
 ```go
 cfg := googledrivestorage.Config{
 		FolderID: "backup-folder-id",
@@ -1143,6 +1171,8 @@ cfg := memorystorage.Config{
 Config scopes Graph operations to one drive and optionally an existing folder.
 An empty DriveID selects the signed-in user's OneDrive.
 
+Provide a Microsoft Graph token source. For SharePoint files, use the document library's drive ID. Uploads and copies are limited to 250 MB.
+
 ```go
 cfg := onedrivestorage.Config{
 		DriveID: "document-library-id",
@@ -1155,6 +1185,8 @@ cfg := onedrivestorage.Config{
 ### <a id="rclonestorage-config"></a>rclonestorage.Config
 
 Config defines an rclone-backed storage disk.
+
+All disks in a process share one rclone configuration. Define the remotes together and select each by name. Rclone 1.76 blocks HTTPS-to-HTTP redirects by default.
 
 _Example: define rclone storage config_
 
@@ -1179,6 +1211,8 @@ cfg := rclonestorage.Config{
 ### <a id="redisstorage-config"></a>redisstorage.Config
 
 Config defines a Redis-backed storage disk for distributed temporary blobs.
+
+When upgrading from v0.4.6 or earlier, stop all storage clients sharing a database and prefix, upgrade them together, then restart them. Older clients cannot read the v2 index written by newer clients.
 
 _Example: define redis storage config_
 
@@ -1232,6 +1266,8 @@ cfg := s3storage.Config{
 
 Config defines an SFTP-backed storage disk.
 
+Set KnownHostsPath to verify the server's host key. Use InsecureIgnoreHostKey only in controlled tests.
+
 _Example: define sftp storage config_
 
 ```go
@@ -1261,6 +1297,8 @@ cfg := sftpstorage.Config{
 
 Config defines an authenticated SMB disk rooted at a share.
 
+The driver uses NTLM credentials over SMB 2 or 3 and requires signing. Set permissions on the share and filesystem. Enforce encryption on the server if your network requires it.
+
 ```go
 cfg := smbstorage.Config{
 	Address:  "fileserver.example.com",
@@ -1276,6 +1314,8 @@ cfg := smbstorage.Config{
 
 Config selects a WebDAV collection and optional basic authentication credentials.
 Use the full collection endpoint, such as a Nextcloud user's files URL.
+
+Copy and move require an unused destination. File deletion requires a strong ETag and a server that honors If-Match. Support for other operations depends on the server.
 
 ```go
 cfg := webdavstorage.Config{Endpoint: "https://files.example.com/remote.php/dav/files/backups/", User: "backups", Password: os.Getenv("WEBDAV_PASSWORD")}

@@ -64,6 +64,8 @@ type realSFTPClient struct {
 }
 
 // Config defines an SFTP-backed storage disk.
+//
+// Set KnownHostsPath to verify the server's host key. Use InsecureIgnoreHostKey only in controlled tests.
 // @group Driver Config
 //
 // Example: define sftp storage config

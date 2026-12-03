@@ -8,6 +8,8 @@ import "github.com/goforj/storage/driver/rclonestorage"
 // main keeps this generated storage example executable so documentation drift fails during compilation.
 func main() {
 	// Config defines an rclone-backed storage disk.
+	//
+	// All disks in a process share one rclone configuration. Define the remotes together and select each by name. Rclone 1.76 blocks HTTPS-to-HTTP redirects by default.
 
 	// Example: define rclone storage config with all fields
 	cfg := rclonestorage.Config{

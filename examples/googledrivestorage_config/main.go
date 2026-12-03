@@ -12,6 +12,8 @@ import (
 // main keeps this generated storage example executable so documentation drift fails during compilation.
 func main() {
 	// Config scopes the disk to a Google Drive folder or Shared Drive.
+	//
+	// Provide a token source and the folder or Shared Drive ID. Duplicate names within a folder return ErrConflict. Share one disk handle to coordinate concurrent writes to the same path. Coordinate writers that use separate handles or processes in your application. Workspace documents and shortcuts need provider-specific handling.
 
 	// Example: configure Google Drive
 	cfg := googledrivestorage.Config{

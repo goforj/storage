@@ -8,6 +8,8 @@ import "github.com/goforj/storage/driver/redisstorage"
 // main keeps this generated storage example executable so documentation drift fails during compilation.
 func main() {
 	// Config defines a Redis-backed storage disk for distributed temporary blobs.
+	//
+	// When upgrading from v0.4.6 or earlier, stop all storage clients sharing a database and prefix, upgrade them together, then restart them. Older clients cannot read the v2 index written by newer clients.
 
 	// Example: define redis storage config with all fields
 	cfg := redisstorage.Config{

@@ -18,6 +18,8 @@ import (
 
 // Config scopes Graph operations to one drive and optionally an existing folder.
 // An empty DriveID selects the signed-in user's OneDrive.
+//
+// Provide a Microsoft Graph token source. For SharePoint files, use the document library's drive ID. Uploads and copies are limited to 250 MB.
 // @group Driver Config
 //
 // Example: configure OneDrive

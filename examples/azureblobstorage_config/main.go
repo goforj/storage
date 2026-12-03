@@ -9,6 +9,8 @@ import "github.com/goforj/storage/driver/azureblobstorage"
 func main() {
 	// Config selects a container and either an Entra-authenticated account URL or
 	// a connection string. The container must already exist.
+	//
+	// Set AccountURL to use Azure Identity. Use ConnectionString for account-key authentication or Azurite. Signed read URLs require a connection string with an account key. Streaming uploads support blobs up to 3.05 TiB.
 
 	// Example: configure the disk
 	cfg := azureblobstorage.Config{

@@ -19,6 +19,8 @@ import (
 
 // Config selects a WebDAV collection and optional basic authentication credentials.
 // Use the full collection endpoint, such as a Nextcloud user's files URL.
+//
+// Copy and move require an unused destination. File deletion requires a strong ETag and a server that honors If-Match. Support for other operations depends on the server.
 // @group Driver Config
 //
 // Example: configure WebDAV
