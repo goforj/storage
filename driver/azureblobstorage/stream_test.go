@@ -4,8 +4,13 @@ import (
 	"context"
 	"errors"
 	"io"
+	"net/http"
+	"net/http/httptest"
+	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/goforj/storage/storagecore"
 )
@@ -89,4 +94,134 @@ func TestBoundedUploadReaderCancellation(t *testing.T) {
 	if n, err := reader.Read(make([]byte, 1)); n != 0 || !errors.Is(err, context.Canceled) {
 		t.Fatalf("canceled read = %d, %v", n, err)
 	}
+}
+
+// TestWriteStreamStopsReadingAfterStageFailure checks that a final provider error bounds read-ahead.
+func TestWriteStreamStopsReadingAfterStageFailure(t *testing.T) {
+	var commits atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("comp") == "blocklist" {
+			commits.Add(1)
+		}
+		w.Header().Set("x-ms-error-code", "AuthorizationFailure")
+		w.WriteHeader(http.StatusForbidden)
+	}))
+	t.Cleanup(server.Close)
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	disk, err := New(ctx, Config{
+		Container: "backups", ConnectionString: "BlobEndpoint=" + server.URL + ";SharedAccessSignature=example",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer disk.Close()
+	reader := &uploadTestReader{remaining: 16 * streamBlockSize}
+	if err := disk.(*driver).WriteStream(ctx, "object", reader); !errors.Is(err, storagecore.ErrForbidden) {
+		t.Fatalf("upload returned %v, want ErrForbidden", err)
+	}
+	if unread := reader.remaining; unread != 15*streamBlockSize {
+		t.Fatalf("read %d bytes before returning the provider error", 16*streamBlockSize-unread)
+	}
+	if commits.Load() != 0 {
+		t.Fatal("attempted to commit after staging failed")
+	}
+}
+
+// TestWriteStreamRetriesStageBlock checks that a transient failure retries the same block before committing.
+func TestWriteStreamRetriesStageBlock(t *testing.T) {
+	var stageSizes []int64
+	var stageIDs []string
+	var commits int
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		n, err := io.Copy(io.Discard, r.Body)
+		if err != nil {
+			t.Errorf("read request body: %v", err)
+		}
+		switch r.URL.Query().Get("comp") {
+		case "block":
+			stageSizes = append(stageSizes, n)
+			stageIDs = append(stageIDs, r.URL.Query().Get("blockid"))
+			if len(stageIDs) == 1 {
+				w.Header().Set("Retry-After-Ms", "1")
+				w.WriteHeader(http.StatusServiceUnavailable)
+				return
+			}
+		case "blocklist":
+			commits++
+		default:
+			t.Errorf("unexpected request: %v", r.URL)
+		}
+		w.WriteHeader(http.StatusCreated)
+	}))
+	t.Cleanup(server.Close)
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	disk, err := New(ctx, Config{
+		Container: "backups", ConnectionString: "BlobEndpoint=" + server.URL + ";SharedAccessSignature=example",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer disk.Close()
+	reader := &uploadTestReader{remaining: streamBlockSize + 1}
+	if err := disk.(*driver).WriteStream(ctx, "object", reader); err != nil {
+		t.Fatal(err)
+	}
+	server.Close()
+	if !slices.Equal(stageSizes, []int64{streamBlockSize, streamBlockSize, 1}) {
+		t.Fatalf("stage payload sizes = %v", stageSizes)
+	}
+	if stageIDs[0] == "" || stageIDs[0] != stageIDs[1] || stageIDs[1] == stageIDs[2] || commits != 1 {
+		t.Fatalf("stage IDs = %q, commit count = %d", stageIDs, commits)
+	}
+}
+
+// TestWriteStreamSingleRequest covers empty and short streams and rejects source errors before upload.
+func TestWriteStreamSingleRequest(t *testing.T) {
+	bodies := make(chan string, 3)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, err := io.ReadAll(r.Body)
+		if err != nil || r.URL.Query().Has("comp") {
+			t.Errorf("unexpected request %v with read error %v", r.URL, err)
+		}
+		bodies <- string(body)
+		w.WriteHeader(http.StatusCreated)
+	}))
+	t.Cleanup(server.Close)
+	disk, err := New(t.Context(), Config{
+		Container: "backups", ConnectionString: "BlobEndpoint=" + server.URL + ";SharedAccessSignature=example",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer disk.Close()
+	for _, body := range []string{"", "hello"} {
+		if err := disk.(*driver).WriteStream(t.Context(), "object", strings.NewReader(body)); err != nil {
+			t.Fatal(err)
+		}
+		if uploaded := <-bodies; uploaded != body {
+			t.Fatalf("uploaded %q, want %q", uploaded, body)
+		}
+	}
+	failed := errors.New("source failed")
+	if err := disk.(*driver).WriteStream(t.Context(), "object", fullErrorReader{failed}); !errors.Is(err, failed) {
+		t.Fatalf("upload returned %v, want source failure", err)
+	}
+	if len(bodies) != 0 {
+		t.Fatal("sent a request after a source failure")
+	}
+}
+
+type uploadTestReader struct{ remaining int }
+
+// Read supplies zero-filled input without allocating the complete stream.
+func (r *uploadTestReader) Read(p []byte) (int, error) {
+	if r.remaining == 0 {
+		return 0, io.EOF
+	}
+	n := min(len(p), r.remaining)
+	clear(p[:n])
+	r.remaining -= n
+	return n, nil
 }

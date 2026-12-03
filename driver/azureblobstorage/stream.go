@@ -1,11 +1,15 @@
 package azureblobstorage
 
 import (
+	"bytes"
 	"context"
-	"errors"
+	"crypto/rand"
+	"encoding/base64"
+	"encoding/binary"
 	"fmt"
 	"io"
 
+	"github.com/Azure/azure-sdk-for-go/sdk/azcore/streaming"
 	"github.com/Azure/azure-sdk-for-go/sdk/storage/azblob/blockblob"
 	"github.com/goforj/storage/storagecore"
 )
@@ -25,10 +29,49 @@ func (d *driver) WriteStream(ctx context.Context, p string, src io.Reader) error
 	reader := &boundedUploadReader{
 		ctx: ctx, reader: io.LimitedReader{R: src, N: streamBlockSize * int64(blockblob.MaxBlocks)},
 	}
-	_, err = d.container.NewBlockBlobClient(key).UploadStream(ctx, reader, &blockblob.UploadStreamOptions{
-		BlockSize: streamBlockSize, Concurrency: 2,
-	})
-	return wrapError(err)
+	client := d.container.NewBlockBlobClient(key)
+	var blockIDs []string
+	// Match the SDK block ID length when a blob has blocks from an earlier upload.
+	var blockID [64]byte
+	rand.Read(blockID[:16])
+	for {
+		// Keep each request's buffer alive and separate from subsequent reads.
+		block := make([]byte, streamBlockSize)
+		n, readErr := readUploadBlock(reader, block)
+		if readErr != nil && readErr != io.EOF {
+			return readErr
+		}
+		body := streaming.NopCloser(bytes.NewReader(block[:n]))
+		if readErr == io.EOF && len(blockIDs) == 0 {
+			_, err := client.Upload(ctx, body, nil)
+			return wrapError(err)
+		}
+		if n > 0 {
+			binary.BigEndian.PutUint32(blockID[16:], uint32(len(blockIDs)))
+			id := base64.StdEncoding.EncodeToString(blockID[:])
+			if _, err := client.StageBlock(ctx, id, body, nil); err != nil {
+				return wrapError(err)
+			}
+			blockIDs = append(blockIDs, id)
+		}
+		if readErr == io.EOF {
+			_, err := client.CommitBlockList(ctx, blockIDs, nil)
+			return wrapError(err)
+		}
+	}
+}
+
+// readUploadBlock preserves source errors that arrive with the last bytes of a block.
+func readUploadBlock(src io.Reader, block []byte) (int, error) {
+	read := 0
+	for read < len(block) {
+		n, err := src.Read(block[read:])
+		read += n
+		if err != nil {
+			return read, err
+		}
+	}
+	return read, nil
 }
 
 type boundedUploadReader struct {
@@ -59,8 +102,7 @@ func (r *boundedUploadReader) Read(p []byte) (int, error) {
 	if canceled := r.ctx.Err(); canceled != nil {
 		return 0, canceled
 	}
-	if err != nil && !errors.Is(err, io.EOF) {
-		// The SDK discards a read error when the returned bytes fill a block.
+	if err != nil && err != io.EOF {
 		return 0, err
 	}
 	if n == 0 && err == nil {
