@@ -19,7 +19,6 @@ func main() {
 		log.Fatal(err)
 	}
 	fmt.Print(cfg)
-	// Output:
 	// [local]
 	// type = local
 }

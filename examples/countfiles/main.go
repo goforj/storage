@@ -38,5 +38,5 @@ func main() {
 		log.Fatal(err)
 	}
 	fmt.Println(total)
-	// Output: 2
+	// 2
 }

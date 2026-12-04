@@ -28,5 +28,5 @@ func main() {
 
 	_, err = disk.URL(context.Background(), "docs/readme.txt")
 	fmt.Println("URL unsupported:", errors.Is(err, storage.ErrUnsupported))
-	// Output: URL unsupported: true
+	// URL unsupported: true
 }

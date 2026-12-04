@@ -48,7 +48,7 @@ type Storage interface {
 	//
 	//	_, err = disk.Get(ctx, "docs/readme.txt")
 	//	fmt.Println(errors.Is(err, context.Canceled))
-	//	// Output: true
+	//	// true
 	Get(ctx context.Context, p string) ([]byte, error)
 
 	// Put writes an object at path, overwriting any existing object.
@@ -69,7 +69,7 @@ type Storage interface {
 	//		log.Fatal(err)
 	//	}
 	//	fmt.Println(entry.Path, entry.Size)
-	//	// Output: docs/readme.txt 5
+	//	// docs/readme.txt 5
 	Put(ctx context.Context, p string, contents []byte) error
 
 	// MakeDir creates a directory-like entry at path.
@@ -97,7 +97,7 @@ type Storage interface {
 	//		log.Fatalf("check whether file exists: %v", err)
 	//	}
 	//	fmt.Println(exists)
-	//	// Output: false
+	//	// false
 	Delete(ctx context.Context, p string) error
 
 	// Stat returns the entry at path.
@@ -128,7 +128,7 @@ type Storage interface {
 	//	for _, entry := range entries {
 	//		fmt.Println(entry.Path)
 	//	}
-	//	// Output: docs/readme.txt
+	//	// docs/readme.txt
 	List(ctx context.Context, p string) ([]Entry, error)
 
 	// Walk visits entries recursively in deterministic path order.
@@ -146,7 +146,6 @@ type Storage interface {
 	//
 	//	if err := disk.Walk(context.Background(), "docs", func(entry storage.Entry) error {
 	//		fmt.Println(entry.Path)
-	//		// Output:
 	//		// docs/archive
 	//		// docs/archive/guide.txt
 	//		return nil
@@ -186,7 +185,7 @@ type Storage interface {
 	//		log.Fatal(err)
 	//	}
 	//	fmt.Println(string(data))
-	//	// Output: hello
+	//	// hello
 	Move(ctx context.Context, src, dst string) error
 
 	// URL returns a usable access URL when the driver supports it.
@@ -205,7 +204,7 @@ type Storage interface {
 	//
 	//	_, err = disk.URL(context.Background(), "docs/readme.txt")
 	//	fmt.Println("URL unsupported:", errors.Is(err, storage.ErrUnsupported))
-	//	// Output: URL unsupported: true
+	//	// URL unsupported: true
 	URL(ctx context.Context, p string) (string, error)
 }
 
@@ -246,7 +245,6 @@ type PagedStorage interface {
 	//		}
 	//		for _, entry := range page.Entries {
 	//			fmt.Println(entry.Path)
-	//			// Output:
 	//			// docs/a.txt
 	//			// docs/b.txt
 	//		}
@@ -293,7 +291,7 @@ var (
 //	entries := []storage.Entry{{Path: "a.txt"}, {Path: "b.txt"}, {Path: "c.txt"}}
 //	page := storage.PaginateEntries(entries, 1, 1)
 //	fmt.Println(page.Entries[0].Path, page.HasMore)
-//	// Output: b.txt true
+//	// b.txt true
 func PaginateEntries(entries []Entry, offset, limit int) ListPageResult {
 	return storagecore.PaginateEntries(entries, offset, limit)
 }
@@ -336,7 +334,7 @@ type ResolvedConfig = storagecore.ResolvedConfig
 //		log.Fatal(err)
 //	}
 //	fmt.Println(path)
-//	// Output: avatars/user-1.png
+//	// avatars/user-1.png
 func NormalizePath(p string) (string, error) {
 	return storagecore.NormalizePath(p)
 }
@@ -347,7 +345,7 @@ func NormalizePath(p string) (string, error) {
 // Example: join a disk prefix and path
 //
 //	fmt.Println(storage.JoinPrefix("assets", "logo.svg"))
-//	// Output: assets/logo.svg
+//	// assets/logo.svg
 func JoinPrefix(prefix, p string) string {
 	return storagecore.JoinPrefix(prefix, p)
 }

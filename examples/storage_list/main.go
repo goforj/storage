@@ -33,5 +33,5 @@ func main() {
 	for _, entry := range entries {
 		fmt.Println(entry.Path)
 	}
-	// Output: docs/readme.txt
+	// docs/readme.txt
 }

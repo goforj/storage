@@ -33,5 +33,5 @@ func main() {
 		log.Fatalf("check whether file exists: %v", err)
 	}
 	fmt.Println(exists)
-	// Output: false
+	// false
 }

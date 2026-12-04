@@ -40,7 +40,6 @@ func main() {
 		}
 		for _, entry := range page.Entries {
 			fmt.Println(entry.Path)
-			// Output:
 			// docs/a.txt
 			// docs/b.txt
 		}

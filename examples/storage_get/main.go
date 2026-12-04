@@ -28,5 +28,5 @@ func main() {
 
 	_, err = disk.Get(ctx, "docs/readme.txt")
 	fmt.Println(errors.Is(err, context.Canceled))
-	// Output: true
+	// true
 }

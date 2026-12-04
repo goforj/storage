@@ -75,7 +75,7 @@ func main() {
 		log.Fatalf("read %s: %v", path, err)
 	}
 	fmt.Println(string(body))
-	// Output: hello from storage
+	// hello from storage
 }
 ```
 
@@ -98,7 +98,7 @@ if err != nil {
 	log.Fatal(err)
 }
 fmt.Println("Archived copy:", string(archived))
-// Output: Archived copy: hello from storage
+// Archived copy: hello from storage
 
 if err := disk.Delete(ctx, "archive/hello.txt"); err != nil {
 	log.Fatal(err)
@@ -312,7 +312,7 @@ if err != nil {
 	log.Fatalf("check whether file exists: %v", err)
 }
 fmt.Println(exists)
-// Output: false
+// false
 ```
 
 ### <a id="storage-get"></a>Storage.Get
@@ -331,7 +331,7 @@ cancel()
 
 _, err = disk.Get(ctx, "docs/readme.txt")
 fmt.Println(errors.Is(err, context.Canceled))
-// Output: true
+// true
 ```
 
 ### <a id="storage-move"></a>Storage.Move
@@ -362,7 +362,7 @@ if err != nil {
 	log.Fatal(err)
 }
 fmt.Println(string(data))
-// Output: hello
+// hello
 ```
 
 ### <a id="storage-put"></a>Storage.Put
@@ -383,7 +383,7 @@ if err != nil {
 	log.Fatal(err)
 }
 fmt.Println(entry.Path, entry.Size)
-// Output: docs/readme.txt 5
+// docs/readme.txt 5
 ```
 
 ### <a id="storage-url"></a>Storage.URL
@@ -402,7 +402,7 @@ if err := disk.Put(context.Background(), "docs/readme.txt", []byte("hello")); er
 
 _, err = disk.URL(context.Background(), "docs/readme.txt")
 fmt.Println("URL unsupported:", errors.Is(err, storage.ErrUnsupported))
-// Output: URL unsupported: true
+// URL unsupported: true
 ```
 
 ## Directories
@@ -434,7 +434,7 @@ if err != nil {
 	log.Fatal(err)
 }
 fmt.Println(total)
-// Output: 2
+// 2
 ```
 
 ### <a id="pagedstorage-listpage"></a>PagedStorage.ListPage
@@ -466,7 +466,6 @@ for offset := 0; ; {
 	}
 	for _, entry := range page.Entries {
 		fmt.Println(entry.Path)
-		// Output:
 		// docs/a.txt
 		// docs/b.txt
 	}
@@ -485,7 +484,7 @@ PaginateEntries returns a clamped page without mutating the caller's entry slice
 entries := []storage.Entry{{Path: "a.txt"}, {Path: "b.txt"}, {Path: "c.txt"}}
 page := storage.PaginateEntries(entries, 1, 1)
 fmt.Println(page.Entries[0].Path, page.HasMore)
-// Output: b.txt true
+// b.txt true
 ```
 
 ### <a id="storage-list"></a>Storage.List
@@ -510,7 +509,7 @@ if err != nil {
 for _, entry := range entries {
 	fmt.Println(entry.Path)
 }
-// Output: docs/readme.txt
+// docs/readme.txt
 ```
 
 ### <a id="storage-walk"></a>Storage.Walk
@@ -528,7 +527,6 @@ if err := disk.Put(context.Background(), "docs/archive/guide.txt", []byte("hello
 
 if err := disk.Walk(context.Background(), "docs", func(entry storage.Entry) error {
 	fmt.Println(entry.Path)
-	// Output:
 	// docs/archive
 	// docs/archive/guide.txt
 	return nil
@@ -588,7 +586,7 @@ if err != nil {
 	log.Fatal(err)
 }
 fmt.Println("On the default disk:", exists)
-// Output: On the default disk: false
+// On the default disk: false
 
 if err := manager.Close(); err != nil {
 	log.Fatal(err)
@@ -643,7 +641,7 @@ if err != nil {
 	log.Fatalf("upload object: %v", err)
 }
 fmt.Println(info.Key, info.Size)
-// Output: stream.txt 18
+// stream.txt 18
 ```
 
 ## Paths
@@ -654,7 +652,7 @@ JoinPrefix combines a disk prefix with a path using slash separators.
 
 ```go
 fmt.Println(storage.JoinPrefix("assets", "logo.svg"))
-// Output: assets/logo.svg
+// assets/logo.svg
 ```
 
 ### <a id="normalizepath"></a>NormalizePath
@@ -670,7 +668,7 @@ if err != nil {
 	log.Fatal(err)
 }
 fmt.Println(path)
-// Output: avatars/user-1.png
+// avatars/user-1.png
 ```
 
 ## Driver Constructors
@@ -873,7 +871,7 @@ if err := s3storage.PrepareBucket(ctx, cfg); err != nil {
 	log.Fatalf("prepare S3 bucket: %v", err)
 }
 fmt.Println("bucket ready")
-// Output: bucket ready
+// bucket ready
 ```
 
 ### <a id="sftpstorage-new"></a>sftpstorage.New
@@ -944,7 +942,6 @@ if err != nil {
 	log.Fatal(err)
 }
 fmt.Print(cfg)
-// Output:
 // [local]
 // type = local
 ```
@@ -967,7 +964,7 @@ if err != nil {
 // Show the remote name without logging credentials.
 header, _, _ := strings.Cut(cfg, "\n")
 fmt.Println(header)
-// Output: [assets]
+// [assets]
 ```
 <!-- api:embed:end -->
 

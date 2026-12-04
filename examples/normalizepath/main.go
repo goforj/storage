@@ -22,5 +22,5 @@ func main() {
 		log.Fatal(err)
 	}
 	fmt.Println(path)
-	// Output: avatars/user-1.png
+	// avatars/user-1.png
 }

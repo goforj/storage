@@ -26,7 +26,6 @@ func main() {
 
 	if err := disk.Walk(context.Background(), "docs", func(entry storage.Entry) error {
 		fmt.Println(entry.Path)
-		// Output:
 		// docs/archive
 		// docs/archive/guide.txt
 		return nil

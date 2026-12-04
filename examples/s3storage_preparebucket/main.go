@@ -33,5 +33,5 @@ func main() {
 		log.Fatalf("prepare S3 bucket: %v", err)
 	}
 	fmt.Println("bucket ready")
-	// Output: bucket ready
+	// bucket ready
 }

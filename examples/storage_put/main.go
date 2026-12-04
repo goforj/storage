@@ -29,5 +29,5 @@ func main() {
 		log.Fatal(err)
 	}
 	fmt.Println(entry.Path, entry.Size)
-	// Output: docs/readme.txt 5
+	// docs/readme.txt 5
 }

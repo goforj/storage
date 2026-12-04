@@ -39,5 +39,5 @@ func main() {
 		log.Fatal(err)
 	}
 	fmt.Println(string(data))
-	// Output: hello
+	// hello
 }

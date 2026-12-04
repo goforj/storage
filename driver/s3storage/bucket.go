@@ -40,7 +40,7 @@ type bucketAPI interface {
 //		log.Fatalf("prepare S3 bucket: %v", err)
 //	}
 //	fmt.Println("bucket ready")
-//	// Output: bucket ready
+//	// bucket ready
 func PrepareBucket(ctx context.Context, cfg Config) error {
 	ctx = normalizeContext(ctx)
 	store, err := newFromDiskConfig(ctx, cfg.ResolvedConfig())

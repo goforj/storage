@@ -21,7 +21,6 @@ type LocalRemote struct {
 //		log.Fatal(err)
 //	}
 //	fmt.Print(cfg)
-//	// Output:
 //	// [local]
 //	// type = local
 func RenderLocal(remote LocalRemote) (string, error) {

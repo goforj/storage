@@ -16,5 +16,5 @@ func main() {
 	entries := []storage.Entry{{Path: "a.txt"}, {Path: "b.txt"}, {Path: "c.txt"}}
 	page := storage.PaginateEntries(entries, 1, 1)
 	fmt.Println(page.Entries[0].Path, page.HasMore)
-	// Output: b.txt true
+	// b.txt true
 }

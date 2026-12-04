@@ -40,7 +40,7 @@ func main() {
 		log.Fatal(err)
 	}
 	fmt.Println("On the default disk:", exists)
-	// Output: On the default disk: false
+	// On the default disk: false
 
 	if err := manager.Close(); err != nil {
 		log.Fatal(err)

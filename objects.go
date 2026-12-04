@@ -40,7 +40,7 @@ import "github.com/goforj/storage/storagecore"
 //		log.Fatalf("upload object: %v", err)
 //	}
 //	fmt.Println(info.Key, info.Size)
-//	// Output: stream.txt 18
+//	// stream.txt 18
 func Objects(disk Storage) (storagecore.ObjectStorage, error) {
 	return storagecore.Objects(disk)
 }

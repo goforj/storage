@@ -14,5 +14,5 @@ func main() {
 
 	// Example: join a disk prefix and path
 	fmt.Println(storage.JoinPrefix("assets", "logo.svg"))
-	// Output: assets/logo.svg
+	// assets/logo.svg
 }

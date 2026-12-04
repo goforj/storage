@@ -28,5 +28,5 @@ func main() {
 	// Show the remote name without logging credentials.
 	header, _, _ := strings.Cut(cfg, "\n")
 	fmt.Println(header)
-	// Output: [assets]
+	// [assets]
 }

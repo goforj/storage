@@ -51,5 +51,5 @@ func main() {
 		log.Fatalf("upload object: %v", err)
 	}
 	fmt.Println(info.Key, info.Size)
-	// Output: stream.txt 18
+	// stream.txt 18
 }

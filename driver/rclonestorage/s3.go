@@ -37,7 +37,7 @@ type S3Remote struct {
 //	// Show the remote name without logging credentials.
 //	header, _, _ := strings.Cut(cfg, "\n")
 //	fmt.Println(header)
-//	// Output: [assets]
+//	// [assets]
 func RenderS3(opts S3Remote) (string, error) {
 	if opts.Name == "" {
 		return "", fmt.Errorf("rclone: remote name is required")

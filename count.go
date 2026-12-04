@@ -36,7 +36,7 @@ type fileCounterWalker interface {
 //		log.Fatal(err)
 //	}
 //	fmt.Println(total)
-//	// Output: 2
+//	// 2
 func CountFiles(ctx context.Context, disk fileCounterWalker, p string) (int, error) {
 	ctx = normalizeContext(ctx)
 	if err := ctx.Err(); err != nil {
