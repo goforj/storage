@@ -120,8 +120,6 @@ go get github.com/goforj/storage github.com/goforj/storage/driver/s3storage
 
 ## Driver Matrix
 
-The matrix and transfer notes describe `main`. On [Storage v0.17.1](https://github.com/goforj/storage/blob/v0.17.1/README.md#driver-matrix), `GetWithLimit` requires streaming reads, available with Local, S3, GCS, and Azure Blob.
-
 All drivers read and write byte slices and support [bounded reads](#getwithlimit). S3 and Azure Blob also support [streaming objects](#objects). Select a driver badge for its configuration reference.
 
 | Driver | Use it for | File copy | File or directory move | Access URL |
