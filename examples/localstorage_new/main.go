@@ -13,7 +13,7 @@ import (
 func main() {
 	// New constructs local storage rooted at cfg.Root with an optional prefix.
 	//
-	// Use `BufferedWrites` for data you can recreate. Replacement stays atomic, but a crash can lose a write that already returned successfully.
+	// Use `BufferedWrites` for data you can recreate. The default syncs file contents before replacement. In either mode, a power loss can lose the directory update because the parent directory is unsynced.
 
 	// Example: local storage
 	disk, err := localstorage.New(context.Background(), localstorage.Config{

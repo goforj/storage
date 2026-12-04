@@ -341,9 +341,7 @@ Move moves the object or directory tree at src to dst.
 For directory moves implemented as copy and delete, reserve the destination
 for the move. If copying fails, the driver rolls back entries it copied. If source deletion fails, the complete destination and some source entries can both remain.
 
-Pause writes to the source during Rclone moves. Rclone checks the source
-before deleting it in a separate step. If it detects a change, it returns
-ErrConflict and keeps the changed source.
+Rclone uses a native rename for local files when available. If the rename is unavailable, the destination must be unused. For Rclone moves that copy and delete, reserve the destination and pause source writes until the move returns. Rclone verifies the copy before deleting the source. When verification detects a change, the move returns ErrConflict and keeps the source.
 
 ```go
 disk, err := storage.Build(context.Background(), memorystorage.Config{})
@@ -759,7 +757,7 @@ defer disk.Close()
 
 New constructs local storage rooted at cfg.Root with an optional prefix.
 
-Use `BufferedWrites` for data you can recreate. Replacement stays atomic, but a crash can lose a write that already returned successfully.
+Use `BufferedWrites` for data you can recreate. The default syncs file contents before replacement. In either mode, a power loss can lose the directory update because the parent directory is unsynced.
 
 ```go
 disk, err := localstorage.New(context.Background(), localstorage.Config{

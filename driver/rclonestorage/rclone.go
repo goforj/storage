@@ -514,7 +514,7 @@ func (d *driver) copyObject(ctx context.Context, source fs.Object, destination s
 	return wrapError(err)
 }
 
-// Move delegates trees to storagecore and otherwise copies before deleting.
+// Move uses native local file renames or verifies a copy before deleting the source.
 func (d *driver) Move(ctx context.Context, src, dst string) error {
 	ctx = normalizeContext(ctx)
 	if err := d.closedError(); err != nil {
@@ -541,13 +541,143 @@ func (d *driver) Move(ctx context.Context, src, dst string) error {
 	if srcPath == dstPath {
 		return nil
 	}
-	if srcEntry.IsDir {
-		return storagecore.MoveDir(ctx, d, src, dst)
+	features := d.fs.Features()
+	caseInsensitive := features != nil && features.CaseInsensitive
+	local := features != nil && features.IsLocal
+	if caseInsensitive && strings.EqualFold(srcPath, dstPath) {
+		return fmt.Errorf("%w: source and destination may refer to the same object", storagecore.ErrConflict)
 	}
-	if err := d.Copy(ctx, src, dst); err != nil {
+	move := rcloneMoveTree{d}
+	if srcEntry.IsDir {
+		return storagecore.MoveDir(ctx, move, src, dst)
+	}
+	srcKey := storagecore.JoinPrefix(d.prefix, srcPath)
+	dstKey := storagecore.JoinPrefix(d.prefix, dstPath)
+	if local && features.Move != nil {
+		source, err := d.fs.NewObject(ctx, srcKey)
+		if err != nil {
+			return wrapError(err)
+		}
+		// A native rename handles filesystem aliases that string comparison
+		// cannot detect, such as equivalent paths through symlinked parents.
+		if _, err := features.Move(ctx, source, dstKey); !errors.Is(err, fs.ErrorCantMove) {
+			return wrapError(err)
+		}
+	}
+	if err := d.checkMoveDestination(ctx, srcKey, dstKey, caseInsensitive, local); err != nil {
 		return err
 	}
-	return d.Delete(ctx, src)
+	revision, err := move.CopyMoveFile(ctx, srcPath, dstPath)
+	if err != nil {
+		return err
+	}
+	return move.DeleteMoveFile(ctx, srcPath, revision)
+}
+
+// checkMoveDestination prevents copy-then-delete from overwriting a possible alias.
+func (d *driver) checkMoveDestination(ctx context.Context, src, dst string, caseInsensitive, local bool) error {
+	if !local {
+		srcName := operations.ToNormal(src, true, false)
+		dstName := operations.ToNormal(dst, true, false)
+		if srcName != dstName && !(caseInsensitive && strings.EqualFold(srcName, dstName)) {
+			return nil
+		}
+	}
+
+	// A filesystem can alias paths through mounts or symlinks. If native
+	// rename is unavailable, only copy a local file to an unused name.
+	if _, err := d.fs.NewObject(ctx, dst); err != nil {
+		if isNotFound(err) {
+			return nil
+		}
+		return wrapError(err)
+	}
+	if local {
+		return fmt.Errorf("%w: native rename unavailable and destination already exists", storagecore.ErrConflict)
+	}
+	return fmt.Errorf("%w: source and destination may refer to the same object", storagecore.ErrConflict)
+}
+
+// rcloneMoveTree lets file and directory moves verify content without buffering entire files.
+type rcloneMoveTree struct {
+	*driver
+}
+
+// CopyMoveFile verifies that the destination contains the observed source bytes.
+// Move and storagecore.MoveDir supply normalized paths.
+func (d rcloneMoveTree) CopyMoveFile(ctx context.Context, src, dst string) (string, error) {
+	source, err := d.fs.NewObject(ctx, storagecore.JoinPrefix(d.prefix, src))
+	if err != nil {
+		return "", wrapError(err)
+	}
+	revision, err := moveChecksum(ctx, source)
+	if err != nil {
+		return "", fmt.Errorf("storage: read move source %q: %w", src, err)
+	}
+	destinationPath := storagecore.JoinPrefix(d.prefix, dst)
+	if err := d.copyObject(ctx, source, destinationPath); err != nil {
+		return "", err
+	}
+	destination, err := d.fs.NewObject(ctx, destinationPath)
+	if err != nil {
+		return "", wrapError(err)
+	}
+	copied, err := moveChecksum(ctx, destination)
+	if err != nil {
+		return "", fmt.Errorf("storage: verify move destination %q: %w", dst, err)
+	}
+	if copied != revision {
+		return "", fmt.Errorf("%w: copy of %q differs from the observed source", storagecore.ErrConflict, src)
+	}
+	return revision, nil
+}
+
+// DeleteMoveFile preserves an observed rewrite. Callers must reserve the source through removal.
+func (d rcloneMoveTree) DeleteMoveFile(ctx context.Context, src, revision string) error {
+	source, err := d.fs.NewObject(ctx, storagecore.JoinPrefix(d.prefix, src))
+	if err != nil {
+		return wrapError(err)
+	}
+	current, err := moveChecksum(ctx, source)
+	if err != nil {
+		return fmt.Errorf("storage: verify move source %q: %w", src, err)
+	}
+	if current != revision {
+		return fmt.Errorf("%w: source %q changed after copy", storagecore.ErrConflict, src)
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	return wrapError(source.Remove(ctx))
+}
+
+// DeleteMoveDirectory only removes directories, even if a file takes the path after Stat.
+func (d rcloneMoveTree) DeleteMoveDirectory(ctx context.Context, name string) error {
+	entry, err := d.Stat(ctx, name)
+	if err != nil {
+		return err
+	}
+	if !entry.IsDir {
+		return fmt.Errorf("%w: moved directory %q was replaced by a file", storagecore.ErrConflict, name)
+	}
+	return wrapError(d.fs.Rmdir(ctx, storagecore.JoinPrefix(d.prefix, entry.Path)))
+}
+
+// moveChecksum hashes an object with bounded memory and preserves read and close failures.
+func moveChecksum(ctx context.Context, obj fs.Object) (string, error) {
+	reader, err := obj.Open(ctx)
+	if err != nil {
+		return "", wrapError(err)
+	}
+	digest := sha256.New()
+	readErr := copyContext(ctx, digest, reader)
+	if err := joinCleanup(wrapError(readErr), wrapError(reader.Close())); err != nil {
+		return "", err
+	}
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("%x", digest.Sum(nil)), nil
 }
 
 // URL uses the backend's PublicLink feature and preserves unsupported distinctions.

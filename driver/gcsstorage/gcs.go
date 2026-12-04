@@ -51,6 +51,7 @@ type gcsClient interface {
 
 type gcsBucketHandle interface {
 	Object(name string) gcsObjectHandle
+	CreateMarker(ctx context.Context, key string) error
 	CopyGeneration(ctx context.Context, src, dst string, generation int64) error
 	DeleteGeneration(ctx context.Context, key string, generation int64) error
 	Objects(ctx context.Context, q *storage.Query) gcsObjectIterator
@@ -278,7 +279,7 @@ func (d *driver) write(ctx context.Context, p string, src io.Reader, chunkSize i
 	return nil
 }
 
-// MakeDir writes an empty trailing-slash marker and treats the logical root as existing.
+// MakeDir creates a directory marker without replacing an existing object.
 func (d *driver) MakeDir(ctx context.Context, p string) error {
 	ctx = normalizeContext(ctx)
 	if err := d.closedError(); err != nil {
@@ -294,11 +295,16 @@ func (d *driver) MakeDir(ctx context.Context, p string) error {
 	if d.stripPrefix(key) == "" {
 		return nil
 	}
-	w := d.client.Bucket(d.bucket).Object(key+"/").NewWriter(ctx, 0)
-	if err := w.Close(); err != nil {
+	bucket := d.client.Bucket(d.bucket)
+	marker := key + "/"
+	if err := wrapError(bucket.CreateMarker(ctx, marker)); !errors.Is(err, storagecore.ErrConflict) {
+		return err
+	}
+	attrs, err := bucket.Object(marker).Attrs(ctx)
+	if err != nil {
 		return wrapError(err)
 	}
-	return nil
+	return checkMarker(attrs)
 }
 
 // Delete rejects non-empty virtual directories before deleting their marker.
@@ -347,7 +353,9 @@ func (d *driver) DeleteMoveDirectory(ctx context.Context, p string) error {
 		return fmt.Errorf("%w: logical root cannot be deleted", storagecore.ErrForbidden)
 	}
 	marker := key + "/"
-	it := d.client.Bucket(d.bucket).Objects(ctx, &storage.Query{Prefix: marker})
+	bucket := d.client.Bucket(d.bucket)
+	it := bucket.Objects(ctx, &storage.Query{Prefix: marker})
+	var generation int64
 	for {
 		attrs, iterErr := it.Next()
 		if iterErr == iterator.Done {
@@ -359,8 +367,26 @@ func (d *driver) DeleteMoveDirectory(ctx context.Context, p string) error {
 		if attrs.Name != marker {
 			return fmt.Errorf("%w: directory not empty", storagecore.ErrForbidden)
 		}
+		if err := checkMarker(attrs); err != nil {
+			return err
+		}
+		if attrs.Generation <= 0 {
+			return fmt.Errorf("%w: directory marker %q has no generation", storagecore.ErrConflict, marker)
+		}
+		generation = attrs.Generation
 	}
-	return wrapError(d.client.Bucket(d.bucket).Object(marker).Delete(ctx))
+	if generation == 0 {
+		return nil
+	}
+	return wrapError(bucket.DeleteGeneration(ctx, marker, generation))
+}
+
+// checkMarker rejects objects whose names end in a slash but contain data.
+func checkMarker(attrs *storage.ObjectAttrs) error {
+	if attrs.Size != 0 {
+		return fmt.Errorf("%w: object %q contains data and cannot be used as a directory marker", storagecore.ErrConflict, attrs.Name)
+	}
+	return nil
 }
 
 // Stat distinguishes objects, explicit markers, and implicit prefix directories.
@@ -506,6 +532,21 @@ func (d *driver) ListPage(ctx context.Context, p string, offset, limit int) (sto
 
 // Walk scans one object prefix, synthesizes parent directories, and emits sorted entries.
 func (d *driver) Walk(ctx context.Context, p string, fn func(storagecore.Entry) error) error {
+	return d.walk(ctx, p, fn, false)
+}
+
+// gcsMoveTree validates raw object kinds before a directory move writes its destination.
+type gcsMoveTree struct {
+	*driver
+}
+
+// Walk rejects source objects that cannot be represented by a directory move.
+func (d gcsMoveTree) Walk(ctx context.Context, p string, fn func(storagecore.Entry) error) error {
+	return d.walk(ctx, p, fn, true)
+}
+
+// walk collects logical entries and optionally rejects ambiguous move sources.
+func (d *driver) walk(ctx context.Context, p string, fn func(storagecore.Entry) error, moving bool) error {
 	ctx = normalizeContext(ctx)
 	if err := d.closedError(); err != nil {
 		return err
@@ -524,6 +565,9 @@ func (d *driver) Walk(ctx context.Context, p string, fn func(storagecore.Entry) 
 	if prefix != "" {
 		if requestedPath != "" {
 			if attrs, err := d.client.Bucket(d.bucket).Object(prefix).Attrs(ctx); err == nil {
+				if moving {
+					return fmt.Errorf("%w: move source %q was replaced by a file", storagecore.ErrConflict, requestedPath)
+				}
 				return fn(storagecore.Entry{Path: requestedPath, Size: attrs.Size})
 			} else if !isNotFound(err) {
 				return wrapError(err)
@@ -534,6 +578,13 @@ func (d *driver) Walk(ctx context.Context, p string, fn func(storagecore.Entry) 
 
 	seenDirs := map[string]struct{}{}
 	entryByPath := map[string]storagecore.Entry{}
+	record := func(entry storagecore.Entry) error {
+		if existing, ok := entryByPath[entry.Path]; moving && ok && existing.IsDir != entry.IsDir {
+			return fmt.Errorf("%w: %q is both a file and a directory", storagecore.ErrConflict, entry.Path)
+		}
+		entryByPath[entry.Path] = entry
+		return nil
+	}
 	found := requestedPath == ""
 	it := d.client.Bucket(d.bucket).Objects(ctx, &storage.Query{Prefix: prefix})
 	for {
@@ -555,12 +606,21 @@ func (d *driver) Walk(ctx context.Context, p string, fn func(storagecore.Entry) 
 			return err
 		}
 		if strings.HasSuffix(obj.Name, "/") {
+			if moving {
+				if err := checkMarker(obj); err != nil {
+					return err
+				}
+			}
 			dir := strings.TrimSuffix(d.stripPrefix(obj.Name), "/")
 			if dir != "" && dir != requestedPath && (requestedPath == "" || strings.HasPrefix(dir, requestedPath+"/")) {
-				entryByPath[dir] = storagecore.Entry{Path: dir, IsDir: true}
+				if err := record(storagecore.Entry{Path: dir, IsDir: true}); err != nil {
+					return err
+				}
 				for _, parent := range recursiveParentDirs(dir + "/marker") {
 					if parent != requestedPath && (requestedPath == "" || strings.HasPrefix(parent, requestedPath+"/")) {
-						entryByPath[parent] = storagecore.Entry{Path: parent, IsDir: true}
+						if err := record(storagecore.Entry{Path: parent, IsDir: true}); err != nil {
+							return err
+						}
 					}
 				}
 			}
@@ -578,12 +638,12 @@ func (d *driver) Walk(ctx context.Context, p string, fn func(storagecore.Entry) 
 				continue
 			}
 			seenDirs[dir] = struct{}{}
-			entryByPath[dir] = storagecore.Entry{Path: dir, IsDir: true}
+			if err := record(storagecore.Entry{Path: dir, IsDir: true}); err != nil {
+				return err
+			}
 		}
-		entryByPath[rel] = storagecore.Entry{
-			Path:  rel,
-			Size:  obj.Size,
-			IsDir: false,
+		if err := record(storagecore.Entry{Path: rel, Size: obj.Size}); err != nil {
+			return err
 		}
 	}
 	if !found {
@@ -664,7 +724,7 @@ func (d *driver) Move(ctx context.Context, src, dst string) error {
 		return nil
 	}
 	if srcEntry.IsDir {
-		return storagecore.MoveDir(ctx, d, src, dst)
+		return storagecore.MoveDir(ctx, gcsMoveTree{d}, src, dst)
 	}
 	revision, err := d.CopyMoveFile(ctx, srcPath, dstPath)
 	if err != nil {
@@ -913,6 +973,13 @@ func (c realGCSClient) Close() error {
 // Object adapts one concrete GCS object handle to the driver's testable interface.
 func (b realGCSBucket) Object(name string) gcsObjectHandle {
 	return realGCSObject{object: b.bucket.Object(name)}
+}
+
+// CreateMarker writes an empty object only when the name has no live object.
+func (b realGCSBucket) CreateMarker(ctx context.Context, key string) error {
+	w := b.bucket.Object(key).If(storage.Conditions{DoesNotExist: true}).NewWriter(ctx)
+	w.ChunkSize = 0
+	return w.Close()
 }
 
 // CopyGeneration optionally conditions the rewrite on the current source generation.

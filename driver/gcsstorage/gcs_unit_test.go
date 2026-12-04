@@ -197,6 +197,11 @@ type fakeGCSBucket struct {
 // Object returns the fake object shared by bucket operations.
 func (f *fakeGCSBucket) Object(string) gcsObjectHandle { return f.object }
 
+// CreateMarker records the marker writer result.
+func (f *fakeGCSBucket) CreateMarker(ctx context.Context, _ string) error {
+	return f.object.NewWriter(ctx, 0).Close()
+}
+
 // CopyGeneration captures the observed generation passed to the provider.
 func (f *fakeGCSBucket) CopyGeneration(_ context.Context, src, dst string, generation int64) error {
 	f.copyGeneration = generation
@@ -611,7 +616,7 @@ func TestGCSDirectoryAndLifecycleEdges(t *testing.T) {
 		object := &fakeGCSObject{attrsErr: storage.ErrObjectNotExist}
 		bucket := &fakeGCSBucket{
 			object:  object,
-			objects: []*storage.ObjectAttrs{{Name: "pre/empty/"}},
+			objects: []*storage.ObjectAttrs{{Name: "pre/empty/", Generation: 1}},
 		}
 		d := &driver{client: fakeGCSClient{bucket: bucket}, bucket: "bucket", prefix: "pre"}
 
@@ -629,7 +634,7 @@ func TestGCSDirectoryAndLifecycleEdges(t *testing.T) {
 		bucket := &fakeGCSBucket{
 			object: object,
 			objects: []*storage.ObjectAttrs{
-				{Name: "pre/folder/"},
+				{Name: "pre/folder/", Generation: 1},
 				{Name: "pre/folder/file.txt", Size: 1},
 			},
 		}
@@ -1153,5 +1158,83 @@ func TestWriteStreamAbortsReaderWithoutProgress(t *testing.T) {
 	err := d.WriteStream(t.Context(), "report", stuckStream{})
 	if !errors.Is(err, io.ErrNoProgress) || obj.closeCalls != 0 || obj.abortCalls != 1 {
 		t.Fatalf("stream error %v, closes %d, aborts %d", err, obj.closeCalls, obj.abortCalls)
+	}
+}
+
+// TestGCSMakeDirRecognizesOnlyEmptyMarkers checks idempotence and precondition failure handling.
+func TestGCSMakeDirRecognizesOnlyEmptyMarkers(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		size     int64
+		attrsErr error
+		want     error
+	}{
+		{name: "empty marker"},
+		{name: "nonempty raw object", size: 1, want: storagecore.ErrConflict},
+		{name: "object disappeared", attrsErr: storage.ErrObjectNotExist, want: storagecore.ErrNotFound},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			disk := newFakeGCSDriver(&fakeGCSObject{
+				writeErr: &googleapi.Error{Code: 412},
+				attrs:    &storage.ObjectAttrs{Name: "dir/", Size: tc.size},
+				attrsErr: tc.attrsErr,
+			}, nil)
+			if err := disk.MakeDir(t.Context(), "dir"); !errors.Is(err, tc.want) {
+				t.Fatalf("MakeDir = %v, want %v", err, tc.want)
+			}
+		})
+	}
+}
+
+// TestGCSDirectoryCleanupPinsMarkerGeneration rejects ambiguity and a concurrent replacement.
+func TestGCSDirectoryCleanupPinsMarkerGeneration(t *testing.T) {
+	for _, tc := range []struct {
+		name        string
+		objects     []*storage.ObjectAttrs
+		providerErr error
+		generation  int64
+		want        error
+	}{
+		{name: "no marker"},
+		{name: "empty marker", objects: []*storage.ObjectAttrs{{Name: "dir/", Generation: 7}}, generation: 7},
+		{name: "nonempty marker", objects: []*storage.ObjectAttrs{{Name: "dir/", Size: 1, Generation: 7}}, want: storagecore.ErrConflict},
+		{name: "missing generation", objects: []*storage.ObjectAttrs{{Name: "dir/"}}, want: storagecore.ErrConflict},
+		{name: "descendant still exists", objects: []*storage.ObjectAttrs{{Name: "dir/", Generation: 7}, {Name: "dir/child"}}, want: storagecore.ErrForbidden},
+		{name: "marker changed after listing", objects: []*storage.ObjectAttrs{{Name: "dir/", Generation: 7}}, providerErr: &googleapi.Error{Code: 412}, generation: 7, want: storagecore.ErrConflict},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			bucket := &fakeGCSBucket{objects: tc.objects, generationError: tc.providerErr}
+			disk := &driver{client: fakeGCSClient{bucket: bucket}}
+			if err := disk.DeleteMoveDirectory(t.Context(), "dir"); !errors.Is(err, tc.want) {
+				t.Fatalf("DeleteMoveDirectory = %v, want %v", err, tc.want)
+			}
+			if bucket.deleteGeneration != tc.generation {
+				t.Fatalf("deleted generation = %v, want %v", bucket.deleteGeneration, tc.generation)
+			}
+		})
+	}
+}
+
+// TestGCSMoveWalkRejectsUnrepresentableSources covers file collisions with implicit and explicit directories.
+func TestGCSMoveWalkRejectsUnrepresentableSources(t *testing.T) {
+	file := &storage.ObjectAttrs{Name: "dir/path"}
+	child := &storage.ObjectAttrs{Name: "dir/path/child"}
+	marker := &storage.ObjectAttrs{Name: "dir/path/"}
+	nestedMarker := &storage.ObjectAttrs{Name: "dir/path/nested/"}
+	for _, objects := range [][]*storage.ObjectAttrs{{file, child}, {child, file}, {file, marker}, {file, nestedMarker}} {
+		bucket := &fakeGCSBucket{object: &fakeGCSObject{attrsErr: storage.ErrObjectNotExist}, objects: objects}
+		tree := gcsMoveTree{&driver{client: fakeGCSClient{bucket: bucket}}}
+		err := tree.Walk(t.Context(), "dir", func(storagecore.Entry) error {
+			t.Fatal("walk emitted an entry from an ambiguous source")
+			return nil
+		})
+		if !errors.Is(err, storagecore.ErrConflict) {
+			t.Fatalf("Walk error = %v", err)
+		}
+	}
+	bucket := &fakeGCSBucket{object: &fakeGCSObject{attrs: &storage.ObjectAttrs{Name: "dir"}}}
+	tree := gcsMoveTree{&driver{client: fakeGCSClient{bucket: bucket}}}
+	if err := tree.Walk(t.Context(), "dir", func(storagecore.Entry) error { return nil }); !errors.Is(err, storagecore.ErrConflict) {
+		t.Fatalf("Walk accepted source replaced by a file: %v", err)
 	}
 }
