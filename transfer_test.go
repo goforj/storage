@@ -6,6 +6,8 @@ import (
 	"io"
 	"strings"
 	"testing"
+
+	"github.com/goforj/storage/storagecore"
 )
 
 type writeStreamDisk struct {
@@ -79,5 +81,58 @@ func TestCopyFileValidation(t *testing.T) {
 	}}
 	if err := CopyFile(t.Context(), stubFS{}, "source", dst, "destination"); !errors.Is(err, ErrUnsupported) {
 		t.Fatalf("unsupported source: %v", err)
+	}
+}
+
+type nativeCopyDisk struct {
+	writeStreamDisk
+	copy func(context.Context, storagecore.Storage, string, string) (bool, error)
+}
+
+// CopyFileFrom exposes a test provider's fast copy path.
+func (d nativeCopyDisk) CopyFileFrom(ctx context.Context, source storagecore.Storage, srcPath, dstPath string) (bool, error) {
+	return d.copy(ctx, source, srcPath, dstPath)
+}
+
+// TestCopyFileUsesNativeCopy checks that only a declined copy falls back to streaming.
+func TestCopyFileUsesNativeCopy(t *testing.T) {
+	conflict := errors.New("source revision changed")
+	for _, tc := range []struct {
+		name       string
+		copied     bool
+		nativeErr  error
+		wantStream bool
+	}{
+		{name: "native success", copied: true},
+		{name: "native error", nativeErr: conflict},
+		{name: "declines native copy", wantStream: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := t.Context()
+			opened := false
+			source := streamDisk{open: func(context.Context, string) (io.ReadCloser, error) {
+				opened = true
+				return io.NopCloser(strings.NewReader("contents")), nil
+			}}
+			dest := nativeCopyDisk{
+				writeStreamDisk: writeStreamDisk{write: func(_ context.Context, _ string, r io.Reader) error {
+					_, err := io.Copy(io.Discard, r)
+					return err
+				}},
+				copy: func(gotCtx context.Context, gotSource storagecore.Storage, srcPath, dstPath string) (bool, error) {
+					if gotCtx != ctx || srcPath != "src" || dstPath != "dst" {
+						t.Fatalf("native copy received unexpected arguments: %q to %q", srcPath, dstPath)
+					}
+					if _, ok := gotSource.(streamDisk); !ok {
+						t.Fatalf("native copy received %T", gotSource)
+					}
+					return tc.copied, tc.nativeErr
+				},
+			}
+			err := CopyFile(ctx, source, "src", dest, "dst")
+			if !errors.Is(err, tc.nativeErr) || opened != tc.wantStream {
+				t.Fatalf("copy = %v, stream opened = %v", err, opened)
+			}
+		})
 	}
 }
