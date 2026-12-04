@@ -75,6 +75,7 @@ func backup(ctx context.Context, disk storage.Storage) error {
 	}
 	fmt.Println("Saved:", key)
 
+	// List the snapshot prefix to see which backups are available.
 	entries, err := disk.List(ctx, "snapshots")
 	if err != nil {
 		return fmt.Errorf("list snapshots: %w", err)
@@ -83,6 +84,7 @@ func backup(ctx context.Context, disk storage.Storage) error {
 		fmt.Println("Found:", entry.Path)
 	}
 
+	// Verify the stored bytes before treating the backup as usable.
 	restored, err := disk.Get(ctx, key)
 	if err != nil {
 		return fmt.Errorf("restore snapshot: %w", err)

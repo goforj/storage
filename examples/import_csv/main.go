@@ -63,5 +63,6 @@ func importCSV(ctx context.Context, disk storage.Storage, sourceURL string) (err
 		return fmt.Errorf("export returned HTTP %d", response.StatusCode)
 	}
 
+	// Pass the response body through so the app can store the export without buffering it all.
 	return storage.WriteStream(ctx, disk, "exports/orders.csv", response.Body)
 }

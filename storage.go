@@ -217,42 +217,6 @@ type ListPageResult = storagecore.ListPageResult
 // @group GoDoc
 type PagedStorage interface {
 	// ListPage returns one page of immediate children under path.
-	//
-	// The limit bounds the returned entries. Most drivers fetch the full current listing on each call. Use [cursor pagination](#cursor-pagination) for immediate children on S3 and GCS, or WalkObjects on S3 and Azure Blob for a flat object listing.
-	// @group Directories
-	//
-	// Example: list one child at a time
-	//
-	//	disk, err := storage.Build(context.Background(), memorystorage.Config{})
-	//	if err != nil {
-	//		log.Fatal(err)
-	//	}
-	//	if err := disk.Put(context.Background(), "docs/a.txt", []byte("a")); err != nil {
-	//		log.Fatal(err)
-	//	}
-	//	if err := disk.Put(context.Background(), "docs/b.txt", []byte("b")); err != nil {
-	//		log.Fatal(err)
-	//	}
-	//	paged, ok := disk.(storage.PagedStorage)
-	//	if !ok {
-	//		log.Fatal("disk does not support pagination")
-	//	}
-	//
-	//	for offset := 0; ; {
-	//		page, err := paged.ListPage(context.Background(), "docs", offset, 1)
-	//		if err != nil {
-	//			log.Fatal(err)
-	//		}
-	//		for _, entry := range page.Entries {
-	//			fmt.Println(entry.Path)
-	//			// docs/a.txt
-	//			// docs/b.txt
-	//		}
-	//		if !page.HasMore {
-	//			break
-	//		}
-	//		offset += len(page.Entries)
-	//	}
 	ListPage(ctx context.Context, p string, offset, limit int) (ListPageResult, error)
 }
 

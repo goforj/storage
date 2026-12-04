@@ -38,11 +38,12 @@ func run(ctx context.Context, output io.Writer) (err error) {
 		return err
 	}
 
-	// Use a byte limit when the caller needs the complete file in memory.
+	// A bounded whole-file read rejects files that exceed the caller's budget.
 	if _, err := storage.GetWithLimit(ctx, disk, "notes/hello.txt", 4); !errors.Is(err, storage.ErrTooLarge) {
 		return fmt.Errorf("expected a size error, got %v", err)
 	}
 
+	// Stream the file to the caller without buffering the whole read.
 	reader, err := storage.ReadStream(ctx, disk, "notes/hello.txt")
 	if err != nil {
 		return err
