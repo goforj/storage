@@ -5,10 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
+
+	"github.com/goforj/storage/storagecore"
 )
 
 // ErrTooLarge reports that a file exceeds the requested byte limit.
-var ErrTooLarge = errors.New("storage: file exceeds byte limit")
+var ErrTooLarge = storagecore.ErrTooLarge
 
 // ReadStream opens a logical file for incremental reads. Close the returned reader
 // when done. The context applies until the reader is closed.
@@ -48,9 +50,9 @@ func WriteStream(ctx context.Context, disk Storage, path string, src io.Reader) 
 	return stream.WriteStream(ctx, path, src)
 }
 
-// GetWithLimit reads a file into memory with a caller-supplied byte limit. It returns `ErrTooLarge` and no data if the file exceeds the limit. A zero limit accepts only an empty file. Drivers without streaming reads return `ErrUnsupported`.
+// GetWithLimit reads a file into memory with a caller-supplied byte limit. It returns `ErrTooLarge` and no data if the file exceeds the limit. A zero limit accepts only an empty file. All first-class drivers support bounded reads. A custom driver must support streamed or bounded reads.
 //
-// Local, S3, GCS, and Azure Blob support bounded reads and `storage.ReadStream`. All four also support `storage.WriteStream` and commit the replacement after the stream reaches EOF.
+// Use a limit your application can afford to hold in memory. Use `storage.ReadStream` to process larger files on drivers that expose a stream.
 //
 // See the [local streaming example](examples/local_stream/main.go) for a write and read.
 // @group Streaming
@@ -59,39 +61,21 @@ func GetWithLimit(ctx context.Context, disk Storage, path string, limit int64) (
 		return nil, fmt.Errorf("%w: byte limit must be non-negative", ErrForbidden)
 	}
 	ctx = normalizeContext(ctx)
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if bounded, ok := disk.(interface {
+		GetWithLimit(context.Context, string, int64) ([]byte, error)
+	}); ok {
+		return bounded.GetWithLimit(ctx, path, limit)
+	}
 	stream, err := ReadStream(ctx, disk, path)
 	if err != nil {
 		return nil, err
 	}
-	data, readErr := readWithLimit(ctx, stream, limit)
+	data, readErr := storagecore.ReadWithLimit(ctx, stream, limit)
 	if err := errors.Join(readErr, stream.Close()); err != nil {
 		return nil, err
-	}
-	return data, nil
-}
-
-// readWithLimit checks for one extra byte without overflowing at the largest limit.
-func readWithLimit(ctx context.Context, stream io.Reader, limit int64) ([]byte, error) {
-	reader := io.LimitReader(stream, limit)
-	data, err := io.ReadAll(reader)
-	if err != nil {
-		return nil, err
-	}
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-	if int64(len(data)) == limit {
-		var extra [1]byte
-		_, err := io.ReadFull(stream, extra[:])
-		if ctxErr := ctx.Err(); ctxErr != nil {
-			return nil, ctxErr
-		}
-		switch {
-		case err == nil:
-			return nil, fmt.Errorf("%w: limit is %d bytes", ErrTooLarge, limit)
-		case err != io.EOF:
-			return nil, err
-		}
 	}
 	return data, nil
 }

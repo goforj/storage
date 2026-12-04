@@ -1651,3 +1651,48 @@ func TestRedisMoveGuardFailures(t *testing.T) {
 		t.Fatal("closed disk allowed directory cleanup")
 	}
 }
+
+// TestRedisBoundedGet checks the Redis-side read limit and preserves opaque payloads.
+func TestRedisBoundedGet(t *testing.T) {
+	disk := newMiniRedisDriver(t, "")
+	ctx := t.Context()
+	const contents = "-1\x00"
+	if err := disk.Put(ctx, "file", []byte(contents)); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := disk.GetWithLimit(ctx, "file", 3); err != nil || string(got) != contents {
+		t.Fatalf("bounded read = %q, %v", got, err)
+	}
+	for _, test := range []struct {
+		path  string
+		limit int64
+		want  error
+	}{
+		{"file", 2, storagecore.ErrTooLarge},
+		{"missing", 0, storagecore.ErrNotFound},
+		{"file", -1, storagecore.ErrForbidden},
+		{"../file", 3, storagecore.ErrForbidden},
+		{"", 3, storagecore.ErrForbidden},
+	} {
+		if got, err := disk.GetWithLimit(ctx, test.path, test.limit); got != nil || !errors.Is(err, test.want) {
+			t.Fatalf("GetWithLimit(%q, %d) = %q, %v", test.path, test.limit, got, err)
+		}
+	}
+	cancelled, cancel := context.WithCancel(ctx)
+	cancel()
+	if _, err := disk.GetWithLimit(cancelled, "file", 3); !errors.Is(err, context.Canceled) {
+		t.Fatalf("canceled read = %v", err)
+	}
+	if err := disk.client.Set(ctx, disk.objectKey("wrong-type"), "value", 0).Err(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := disk.GetWithLimit(ctx, "wrong-type", 10); err == nil || errors.Is(err, storagecore.ErrTooLarge) {
+		t.Fatalf("wrong type error = %v", err)
+	}
+	if err := disk.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := disk.GetWithLimit(ctx, "file", 3); !errors.Is(err, fs.ErrClosed) {
+		t.Fatalf("closed read = %v", err)
+	}
+}

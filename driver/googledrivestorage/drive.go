@@ -292,6 +292,16 @@ func binaryFile(file item) error {
 
 // Get reads the bytes of an ordinary file by its resolved ID.
 func (d *backend) Get(ctx context.Context, name string) ([]byte, error) {
+	reader, err := d.ReadStream(ctx, name)
+	if err != nil {
+		return nil, err
+	}
+	defer reader.Close()
+	return io.ReadAll(reader)
+}
+
+// ReadStream opens the remote file without buffering its contents.
+func (d *backend) ReadStream(ctx context.Context, name string) (io.ReadCloser, error) {
 	file, err := d.resolve(ctx, name)
 	if err != nil {
 		return nil, err
@@ -303,8 +313,7 @@ func (d *backend) Get(ctx context.Context, name string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
-	return io.ReadAll(resp.Body)
+	return resp.Body, nil
 }
 
 // destination keeps one parent ID and child name reserved until the caller completes its write.

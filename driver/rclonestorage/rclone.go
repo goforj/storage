@@ -48,6 +48,8 @@ type driver struct {
 // Config defines an rclone-backed storage disk.
 //
 // All disks in a process share one rclone configuration. Define the remotes together and select each by name. Rclone 1.76 blocks HTTPS-to-HTTP redirects by default.
+//
+// Use trusted remotes. A local Rclone remote uses the filesystem's symlink behavior. Use the standalone local storage driver for operations confined to a filesystem root.
 // @group GoDoc
 type Config struct {
 	Remote           string
@@ -133,6 +135,25 @@ func newFromDiskConfig(ctx context.Context, cfg storagecore.ResolvedConfig) (sto
 // Get reads one rclone object and preserves both transfer and close failures.
 func (d *driver) Get(ctx context.Context, p string) ([]byte, error) {
 	ctx = normalizeContext(ctx)
+	rc, err := d.ReadStream(ctx, p)
+	if err != nil {
+		return nil, err
+	}
+	var data bytes.Buffer
+	readErr := copyContext(ctx, &data, rc)
+	closeErr := rc.Close()
+	if readErr != nil {
+		return nil, joinCleanup(wrapError(readErr), wrapError(closeErr))
+	}
+	if closeErr != nil {
+		return nil, wrapError(closeErr)
+	}
+	return data.Bytes(), nil
+}
+
+// ReadStream opens the file through the configured remote.
+func (d *driver) ReadStream(ctx context.Context, p string) (io.ReadCloser, error) {
+	ctx = normalizeContext(ctx)
 	if err := d.closedError(); err != nil {
 		return nil, err
 	}
@@ -150,20 +171,8 @@ func (d *driver) Get(ctx context.Context, p string) ([]byte, error) {
 	if err != nil {
 		return nil, wrapError(err)
 	}
-	rc, err := obj.Open(ctx)
-	if err != nil {
-		return nil, wrapError(err)
-	}
-	var data bytes.Buffer
-	readErr := copyContext(ctx, &data, rc)
-	closeErr := rc.Close()
-	if readErr != nil {
-		return nil, joinCleanup(wrapError(readErr), wrapError(closeErr))
-	}
-	if closeErr != nil {
-		return nil, wrapError(closeErr)
-	}
-	return data.Bytes(), nil
+	reader, err := obj.Open(ctx)
+	return reader, wrapError(err)
 }
 
 // Put creates the destination parent and uploads an object with current modification time.

@@ -257,6 +257,16 @@ func makeDirs(share *smb2.Share, name string) error {
 
 // Get reads a complete file through the mounted share.
 func (d *driver) Get(ctx context.Context, p string) ([]byte, error) {
+	reader, err := d.ReadStream(ctx, p)
+	if err != nil {
+		return nil, err
+	}
+	data, err := io.ReadAll(reader)
+	return data, wrapError(errors.Join(err, reader.Close()))
+}
+
+// ReadStream opens the remote file without buffering its contents.
+func (d *driver) ReadStream(ctx context.Context, p string) (io.ReadCloser, error) {
 	share, name, _, err := d.target(ctx, p, false)
 	if err != nil {
 		return nil, err
@@ -268,8 +278,7 @@ func (d *driver) Get(ctx context.Context, p string) ([]byte, error) {
 	if err != nil {
 		return nil, wrapError(err)
 	}
-	data, err := io.ReadAll(f)
-	return data, wrapError(errors.Join(err, f.Close()))
+	return f, nil
 }
 
 // Put stages writes in the destination directory before replacing a file.

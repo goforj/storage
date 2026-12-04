@@ -1,8 +1,10 @@
 package memorystorage
 
 import (
+	"bytes"
 	"context"
 	"fmt"
+	"io"
 	"path"
 	"slices"
 	"strings"
@@ -84,6 +86,35 @@ func newFromDiskConfig(ctx context.Context, cfg storagecore.ResolvedConfig) (sto
 
 // Get returns a clone so callers cannot mutate the stored byte slice.
 func (d *driver) Get(ctx context.Context, p string) ([]byte, error) {
+	data, err := d.readBytes(ctx, p)
+	return slices.Clone(data), err
+}
+
+// ReadStream reads a snapshot without cloning the stored file.
+func (d *driver) ReadStream(ctx context.Context, p string) (io.ReadCloser, error) {
+	ctx = normalizeContext(ctx)
+	data, err := d.readBytes(ctx, p)
+	if err != nil {
+		return nil, err
+	}
+	return io.NopCloser(&readStream{ctx: ctx, reader: bytes.NewReader(data)}), nil
+}
+
+type readStream struct {
+	ctx    context.Context
+	reader *bytes.Reader
+}
+
+// Read checks cancellation before reading the in-memory snapshot.
+func (r *readStream) Read(p []byte) (int, error) {
+	if err := r.ctx.Err(); err != nil {
+		return 0, err
+	}
+	return r.reader.Read(p)
+}
+
+// readBytes returns an immutable snapshot. Writers always replace the stored slice.
+func (d *driver) readBytes(ctx context.Context, p string) ([]byte, error) {
 	ctx = normalizeContext(ctx)
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -101,7 +132,7 @@ func (d *driver) Get(ctx context.Context, p string) ([]byte, error) {
 	if !ok {
 		return nil, fmt.Errorf("%w: object not found", storagecore.ErrNotFound)
 	}
-	return slices.Clone(obj.data), nil
+	return obj.data, nil
 }
 
 // Put atomically validates path collisions and stores a private content copy.

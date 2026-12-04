@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"path"
 	"slices"
 	"strings"
@@ -59,6 +60,22 @@ func (d *RemotePathStorage) Get(ctx context.Context, p string) ([]byte, error) {
 		return nil, err
 	}
 	return d.backend.Get(ctx, name)
+}
+
+// ReadStream opens a normalized file when the provider supports streamed reads.
+func (d *RemotePathStorage) ReadStream(ctx context.Context, p string) (io.ReadCloser, error) {
+	ctx = normalizeContext(ctx)
+	name, err := remoteName(ctx, p, false)
+	if err != nil {
+		return nil, err
+	}
+	stream, ok := d.backend.(interface {
+		ReadStream(context.Context, string) (io.ReadCloser, error)
+	})
+	if !ok {
+		return nil, ErrUnsupported
+	}
+	return stream.ReadStream(ctx, name)
 }
 
 // Put makes missing parent directories before writing a complete file.

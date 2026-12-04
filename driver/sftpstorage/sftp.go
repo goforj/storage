@@ -247,9 +247,25 @@ func buildHostKeyCallback(cfg storagecore.ResolvedConfig) (ssh.HostKeyCallback, 
 
 // Get reads one remote file and preserves both transfer and close failures.
 func (d *driver) Get(ctx context.Context, p string) ([]byte, error) {
+	return d.readFile(ctx, p, func(ctx context.Context, reader io.Reader) ([]byte, error) {
+		var contents strings.Builder
+		_, err := copyContext(ctx, &contents, reader)
+		return []byte(contents.String()), err
+	})
+}
+
+// GetWithLimit reads within the byte limit while retaining the remote session.
+func (d *driver) GetWithLimit(ctx context.Context, p string, limit int64) ([]byte, error) {
+	return d.readFile(ctx, p, func(ctx context.Context, reader io.Reader) ([]byte, error) {
+		return storagecore.ReadWithLimit(ctx, reader, limit)
+	})
+}
+
+// readFile keeps transfer and cleanup inside the leased session.
+func (d *driver) readFile(ctx context.Context, p string, read func(context.Context, io.Reader) ([]byte, error)) ([]byte, error) {
 	if d.sessions != nil {
 		return runSFTPRead(ctx, d, func(session *driver) ([]byte, error) {
-			return session.Get(ctx, p)
+			return session.readFile(ctx, p, read)
 		})
 	}
 	ctx = normalizeContext(ctx)
@@ -270,8 +286,7 @@ func (d *driver) Get(ctx context.Context, p string) ([]byte, error) {
 	if err != nil {
 		return nil, wrapError(err)
 	}
-	var data strings.Builder
-	_, err = copyContext(ctx, &data, f)
+	data, err := read(ctx, f)
 	closeErr := f.Close()
 	if err != nil {
 		return nil, joinCleanup(wrapError(err), wrapError(closeErr))
@@ -282,7 +297,7 @@ func (d *driver) Get(ctx context.Context, p string) ([]byte, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	return []byte(data.String()), nil
+	return data, nil
 }
 
 // Put writes a unique sibling temporary and atomically renames it over the destination.

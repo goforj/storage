@@ -4,6 +4,7 @@ package memorystorage_test
 import (
 	"context"
 	"errors"
+	"io"
 	"slices"
 	"testing"
 	"time"
@@ -388,5 +389,39 @@ func TestMemoryWalkOmitsRequestedDirectory(t *testing.T) {
 	}
 	if slices.Contains(paths, "a") || slices.Contains(paths, "a/b") {
 		t.Fatalf("Walk returned its root or an ancestor: %v", paths)
+	}
+}
+
+// TestMemoryReadStreamKeepsSnapshot checks replacement and cancellation during a read.
+func TestMemoryReadStreamKeepsSnapshot(t *testing.T) {
+	store, err := memorystorage.New(t.Context(), memorystorage.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	stream := store.(interface {
+		ReadStream(context.Context, string) (io.ReadCloser, error)
+	})
+	if _, err := stream.ReadStream(t.Context(), "missing"); !errors.Is(err, storagecore.ErrNotFound) {
+		t.Fatalf("missing stream = %v", err)
+	}
+	if err := store.Put(t.Context(), "note", []byte("original")); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	reader, err := stream.ReadStream(ctx, "note")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reader.Close()
+	if err := store.Put(t.Context(), "note", []byte("replacement")); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := io.ReadAll(reader); err != nil || string(got) != "original" {
+		t.Fatalf("snapshot = %q, %v", got, err)
+	}
+	cancel()
+	if _, err := reader.Read(make([]byte, 1)); !errors.Is(err, context.Canceled) {
+		t.Fatalf("read after cancellation = %v", err)
 	}
 }

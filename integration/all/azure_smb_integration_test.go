@@ -435,3 +435,57 @@ func checkDirectOperations(t *testing.T, disk storagecore.Storage) {
 		t.Fatalf("Exists after delete = %t, %v", present, err)
 	}
 }
+
+// TestAzureBlobMoveRejectsAmbiguousSources verifies preflight leaves both sides untouched.
+func TestAzureBlobMoveRejectsAmbiguousSources(t *testing.T) {
+	if !integrationDriverEnabled("azureblob") {
+		t.Skip("Azure Blob integration disabled")
+	}
+	disk, cleanup := newAzureFixture(t)
+	t.Cleanup(cleanup)
+	objects, err := storage.Objects(disk)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		name string
+		keys []string
+	}{
+		{name: "file and prefix", keys: []string{"pair", "pair/child"}},
+		{name: "opaque root marker", keys: []string{""}},
+		{name: "opaque nested marker", keys: []string{"nested/"}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			ctx := t.Context()
+			source := test.name + "/source"
+			destination := test.name + "/archive"
+			keys := []string{source + "/ordinary"}
+			for _, key := range test.keys {
+				keys = append(keys, source+"/"+key)
+			}
+			const contents = "keep me"
+			for _, key := range keys {
+				if _, err := objects.PutObject(ctx, key, strings.NewReader(contents), storagecore.PutObjectOptions{Size: int64(len(contents))}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := disk.Move(ctx, source, destination); !errors.Is(err, storage.ErrConflict) {
+				t.Fatalf("Move = %v, want ErrConflict", err)
+			}
+			if _, err := disk.Stat(ctx, destination); !errors.Is(err, storage.ErrNotFound) {
+				t.Fatalf("move touched the destination: %v", err)
+			}
+			for _, key := range keys {
+				file, err := objects.OpenObject(ctx, key, storagecore.OpenObjectOptions{})
+				if err != nil {
+					t.Fatal(err)
+				}
+				data, err := io.ReadAll(file)
+				closeErr := file.Close()
+				if err != nil || closeErr != nil || string(data) != contents {
+					t.Fatalf("%s = %q, read %v, close %v", key, data, err, closeErr)
+				}
+			}
+		})
+	}
+}
