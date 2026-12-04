@@ -707,46 +707,57 @@ func (d *driver) walkDirectory(ctx context.Context, requestedPath, prefix string
 
 // Copy duplicates an object on the provider, preserving its metadata.
 func (d *driver) Copy(ctx context.Context, src, dst string) error {
-	_, err := d.CopyMoveFile(ctx, src, dst)
+	_, err := d.copyFile(ctx, src, dst)
 	return err
 }
 
-// CopyMoveFile copies an observed object and returns its entity tag for conditional deletion.
+// CopyMoveFile copies an observed object and returns its revision for move cleanup.
 func (d *driver) CopyMoveFile(ctx context.Context, src, dst string) (string, error) {
+	source, err := d.copyFile(ctx, src, dst)
+	if err != nil {
+		return "", err
+	}
+	return moveRevision(source), nil
+}
+
+// copyFile chooses the provider's single or multipart copy based on the observed size.
+func (d *driver) copyFile(ctx context.Context, src, dst string) (*s3.HeadObjectOutput, error) {
 	ctx = normalizeContext(ctx)
 	if err := ctx.Err(); err != nil {
-		return "", err
+		return nil, err
 	}
 	srcKey, err := d.key(src)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	dstKey, err := d.key(dst)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	if d.stripPrefix(srcKey) == "" || d.stripPrefix(dstKey) == "" {
-		return "", fmt.Errorf("%w: copy requires non-root paths", storagecore.ErrForbidden)
+		return nil, fmt.Errorf("%w: copy requires non-root paths", storagecore.ErrForbidden)
 	}
 	source, err := d.client.HeadObject(ctx, &s3.HeadObjectInput{Bucket: aws.String(d.bucket), Key: aws.String(srcKey)})
 	if err != nil {
-		return "", wrapError(err)
+		return nil, wrapError(err)
 	}
-	revision := aws.ToString(source.ETag)
 	if srcKey == dstKey {
-		return revision, nil
+		return source, nil
 	}
-	if revision == "" {
-		return "", fmt.Errorf("%w: S3 provider did not supply a source ETag", storagecore.ErrUnsupported)
+	if aws.ToString(source.ETag) == "" {
+		return nil, fmt.Errorf("%w: S3 provider did not supply a source ETag", storagecore.ErrUnsupported)
+	}
+	if aws.ToInt64(source.ContentLength) > maxSingleCopySize {
+		return source, d.copyMultipart(ctx, srcKey, dstKey, source)
 	}
 	_, err = d.client.CopyObject(ctx, &s3.CopyObjectInput{
 		Bucket:            aws.String(d.bucket),
 		Key:               aws.String(dstKey),
 		CopySource:        aws.String(copySource(d.bucket, srcKey)),
-		CopySourceIfMatch: aws.String(revision),
+		CopySourceIfMatch: source.ETag,
 		MetadataDirective: types.MetadataDirectiveCopy,
 	})
-	return revision, wrapError(err)
+	return source, wrapError(err)
 }
 
 // copySource escapes keys and preserves the distinct object ARN form used by access points.
@@ -757,7 +768,7 @@ func copySource(bucket, key string) string {
 	return bucket + "/" + strings.ReplaceAll(url.QueryEscape(key), "+", "%20")
 }
 
-// DeleteMoveFile deletes the source only while its copied entity tag is current.
+// DeleteMoveFile rechecks the copied revision before requesting an ETag-conditional delete.
 func (d *driver) DeleteMoveFile(ctx context.Context, src, revision string) error {
 	ctx = normalizeContext(ctx)
 	if err := ctx.Err(); err != nil {
@@ -768,10 +779,17 @@ func (d *driver) DeleteMoveFile(ctx context.Context, src, revision string) error
 		return err
 	}
 	if d.stripPrefix(key) == "" || revision == "" {
-		return fmt.Errorf("%w: conditional deletion requires an object path and ETag", storagecore.ErrForbidden)
+		return fmt.Errorf("%w: conditional deletion requires an object path and revision token", storagecore.ErrForbidden)
+	}
+	source, err := d.client.HeadObject(ctx, &s3.HeadObjectInput{Bucket: aws.String(d.bucket), Key: aws.String(key)})
+	if err != nil {
+		return wrapError(err)
+	}
+	if aws.ToString(source.ETag) == "" || moveRevision(source) != revision {
+		return fmt.Errorf("%w: S3 source changed after copy", storagecore.ErrConflict)
 	}
 	_, err = d.client.DeleteObject(ctx, &s3.DeleteObjectInput{
-		Bucket: aws.String(d.bucket), Key: aws.String(key), IfMatch: aws.String(revision),
+		Bucket: aws.String(d.bucket), Key: aws.String(key), IfMatch: source.ETag,
 	})
 	return wrapError(err)
 }
