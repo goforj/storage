@@ -3,15 +3,18 @@ package s3storage
 import (
 	"context"
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"maps"
 	"net/url"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/s3/types"
+	"github.com/aws/smithy-go/transport/http"
 	"github.com/goforj/storage/storagecore"
 )
 
@@ -24,6 +27,94 @@ type multipartCopyAPI interface {
 	multipartControl
 	UploadPartCopy(context.Context, *s3.UploadPartCopyInput, ...func(*s3.Options)) (*s3.UploadPartCopyOutput, error)
 	GetObjectTagging(context.Context, *s3.GetObjectTaggingInput, ...func(*s3.Options)) (*s3.GetObjectTaggingOutput, error)
+}
+
+// CopyFileFrom attempts a single provider-side copy between compatible S3 disks.
+// A false result with no error leaves the caller free to stream using both disks' credentials.
+func (d *driver) CopyFileFrom(ctx context.Context, from storagecore.Storage, src, dst string) (bool, error) {
+	source, ok := from.(*driver)
+	if !ok {
+		return false, nil
+	}
+	credentials, compatible := d.copyCredentials(ctx, source)
+	if !compatible {
+		return false, nil
+	}
+	srcKey, err := source.fileKey(src)
+	if err != nil {
+		return false, err
+	}
+	dstKey, err := d.fileKey(dst)
+	if err != nil {
+		return false, err
+	}
+	head, err := source.client.HeadObject(ctx, &s3.HeadObjectInput{Bucket: aws.String(source.bucket), Key: aws.String(srcKey)})
+	if copyRejected(err) {
+		return false, nil
+	}
+	if err != nil {
+		return false, wrapError(err)
+	}
+	if source.bucket == d.bucket && srcKey == dstKey {
+		return true, nil
+	}
+	if head.ContentLength == nil || *head.ContentLength > maxSingleCopySize || aws.ToString(head.ETag) == "" {
+		return false, nil
+	}
+
+	copyFrom := copySource(source.bucket, srcKey)
+	if version := aws.ToString(head.VersionId); version != "" {
+		copyFrom += "?versionId=" + url.QueryEscape(version)
+	}
+	err = d.copyObject(ctx, copyFrom, dstKey, head.ETag, func(opts *s3.Options) {
+		opts.Credentials = aws.CredentialsProviderFunc(func(context.Context) (aws.Credentials, error) {
+			return credentials, nil
+		})
+	})
+	if copyRejected(err) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
+// copyCredentials checks that the same principal can address both ordinary buckets.
+func (d *driver) copyCredentials(ctx context.Context, source *driver) (aws.Credentials, bool) {
+	dstClient, dstOK := d.client.(*s3.Client)
+	srcClient, srcOK := source.client.(*s3.Client)
+	if !dstOK || !srcOK || d.endpoint != source.endpoint ||
+		strings.Contains(d.bucket, ":") || strings.Contains(source.bucket, ":") {
+		return aws.Credentials{}, false
+	}
+	dstOpts, srcOpts := dstClient.Options(), srcClient.Options()
+	if dstOpts.Region != srcOpts.Region || dstOpts.UsePathStyle != srcOpts.UsePathStyle ||
+		dstOpts.EndpointOptions != srcOpts.EndpointOptions || dstOpts.UseAccelerate != srcOpts.UseAccelerate ||
+		dstOpts.Credentials == nil || srcOpts.Credentials == nil {
+		return aws.Credentials{}, false
+	}
+	dstCreds, err := dstOpts.Credentials.Retrieve(ctx)
+	if err != nil || !dstCreds.HasKeys() {
+		return aws.Credentials{}, false
+	}
+	srcCreds, err := srcOpts.Credentials.Retrieve(ctx)
+	if err != nil || dstCreds.AccessKeyID != srcCreds.AccessKeyID ||
+		dstCreds.SecretAccessKey != srcCreds.SecretAccessKey || dstCreds.SessionToken != srcCreds.SessionToken {
+		return aws.Credentials{}, false
+	}
+	return dstCreds, true
+}
+
+// copyRejected permits streaming only after an explicit provider rejection of CopyObject.
+func copyRejected(err error) bool {
+	var responseErr *http.ResponseError
+	if !errors.As(err, &responseErr) {
+		return false
+	}
+	switch responseErr.HTTPStatusCode() {
+	case 401, 403, 501:
+		return true
+	default:
+		return false
+	}
 }
 
 // moveRevision fingerprints the fields returned by HEAD that can change independently of the ETag.

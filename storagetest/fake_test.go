@@ -2,6 +2,7 @@ package storagetest
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/goforj/storage"
@@ -11,10 +12,14 @@ import (
 // TestFake verifies that the default fake provides an immediately usable in-memory disk.
 func TestFake(t *testing.T) {
 	store := Fake(t)
-	if err := store.Put(context.Background(), "photo.jpg", []byte("ok")); err != nil {
-		t.Fatalf("Put: %v", err)
+	if err := storage.WriteStream(t.Context(), store, "photo.jpg", strings.NewReader("ok")); err != nil {
+		t.Fatalf("WriteStream: %v", err)
 	}
-	got, err := store.Get(context.Background(), "photo.jpg")
+	destination := Fake(t)
+	if err := storage.CopyFile(t.Context(), store, "photo.jpg", destination, "copy.jpg"); err != nil {
+		t.Fatalf("CopyFile: %v", err)
+	}
+	got, err := destination.Get(t.Context(), "copy.jpg")
 	if err != nil {
 		t.Fatalf("Get: %v", err)
 	}

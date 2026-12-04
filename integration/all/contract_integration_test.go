@@ -60,7 +60,7 @@ func TestStorageContract_AllDrivers(t *testing.T) {
 			storagetest.RunStorageContractTests(t, store)
 			verifyWalk(t, store)
 			switch fx.name {
-			case "local", "s3", "gcs", "azureblob":
+			case "local", "memory", "s3", "gcs", "azureblob":
 				verifyBoundedReads(t, store, true)
 			default:
 				verifyBoundedReads(t, store, false)

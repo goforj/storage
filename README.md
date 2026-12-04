@@ -163,7 +163,7 @@ Use `storage.WriteStream` to write from an `io.Reader` to a local, S3, GCS, or A
 
 The [CSV import example](examples/import_csv/main.go) streams an HTTP response into S3. To run it, start the RustFS service from the [backup example](examples/backup/README.md). Run `go run ./import_csv <export-url>` from `examples` with a working HTTP export URL. The command writes the response to `exports/orders.csv`.
 
-When the source is another disk, pass both disks to `storage.CopyFile`. The source must support streaming reads. The destination must support streaming writes. The copy transfers file contents, replaces an existing destination, and keeps the source.
+When the source is another disk, pass both disks to `storage.CopyFile`. For S3 disks on the same endpoint and region with matching credentials, a copy up to 5 GiB can stay on the provider. Other copies stream through the application and require a streaming reader and writer. The copy replaces an existing destination and keeps the source.
 
 ```go
 err := storage.CopyFile(ctx, local, "exports/orders.csv", archive, "orders.csv")
@@ -201,7 +201,7 @@ The upload request can replace an existing object at that path. Choose the path 
 
 ## Testing with fakes
 
-Pass `storagetest.Fake(t)` to the code under test. Use `AssertExists`, `AssertMissing`, or `AssertContents` to check what it wrote. Use `storagetest.FakeManager` when the code selects a disk by name.
+Pass `storagetest.Fake(t)` to the code under test. Use `AssertExists`, `AssertMissing`, or `AssertContents` to check what it wrote. The fake buffers streamed writes in memory and replaces a file once the input reaches EOF. Use `storagetest.FakeManager` when the code selects a disk by name.
 
 ```go
 func TestWriteNote(t *testing.T) {

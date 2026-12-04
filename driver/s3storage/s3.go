@@ -39,6 +39,7 @@ type driver struct {
 	presign         s3PresignAPI
 	bucket          string
 	prefix          string
+	endpoint        string
 }
 
 type s3API interface {
@@ -173,6 +174,7 @@ func newFromDiskConfig(ctx context.Context, cfg storagecore.ResolvedConfig) (sto
 		presign:         presign,
 		bucket:          cfg.S3Bucket,
 		prefix:          prefix,
+		endpoint:        endpoint,
 	}, nil
 }
 
@@ -750,14 +752,19 @@ func (d *driver) copyFile(ctx context.Context, src, dst string) (*s3.HeadObjectO
 	if aws.ToInt64(source.ContentLength) > maxSingleCopySize {
 		return source, d.copyMultipart(ctx, srcKey, dstKey, source)
 	}
-	_, err = d.client.CopyObject(ctx, &s3.CopyObjectInput{
+	return source, d.copyObject(ctx, copySource(d.bucket, srcKey), dstKey, source.ETag)
+}
+
+// copyObject replaces the destination only when the provider accepts the source precondition.
+func (d *driver) copyObject(ctx context.Context, from, dst string, etag *string, options ...func(*s3.Options)) error {
+	_, err := d.client.CopyObject(ctx, &s3.CopyObjectInput{
 		Bucket:            aws.String(d.bucket),
-		Key:               aws.String(dstKey),
-		CopySource:        aws.String(copySource(d.bucket, srcKey)),
-		CopySourceIfMatch: source.ETag,
+		Key:               aws.String(dst),
+		CopySource:        aws.String(from),
+		CopySourceIfMatch: etag,
 		MetadataDirective: types.MetadataDirectiveCopy,
-	})
-	return source, wrapError(err)
+	}, options...)
+	return wrapError(err)
 }
 
 // copySource escapes keys and preserves the distinct object ARN form used by access points.

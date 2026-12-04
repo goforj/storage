@@ -97,16 +97,16 @@ func (d *driver) ReadStream(ctx context.Context, p string) (io.ReadCloser, error
 	if err != nil {
 		return nil, err
 	}
-	return io.NopCloser(&readStream{ctx: ctx, reader: bytes.NewReader(data)}), nil
+	return io.NopCloser(&contextReader{ctx: ctx, reader: bytes.NewReader(data)}), nil
 }
 
-type readStream struct {
+type contextReader struct {
 	ctx    context.Context
-	reader *bytes.Reader
+	reader io.Reader
 }
 
-// Read checks cancellation before reading the in-memory snapshot.
-func (r *readStream) Read(p []byte) (int, error) {
+// Read checks cancellation before reading the next chunk.
+func (r *contextReader) Read(p []byte) (int, error) {
 	if err := r.ctx.Err(); err != nil {
 		return 0, err
 	}
@@ -141,13 +141,48 @@ func (d *driver) Put(ctx context.Context, p string, contents []byte) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	key, err := d.key(p)
+	key, err := d.writeKey(p)
 	if err != nil {
 		return err
 	}
-	if d.stripPrefix(key) == "" {
-		return fmt.Errorf("%w: logical root cannot be used as an object", storagecore.ErrForbidden)
+	return d.publish(ctx, key, slices.Clone(contents))
+}
+
+// WriteStream stores the entire stream in memory and publishes it only after EOF.
+// The caller owns src and must unblock a pending Read if it cannot observe cancellation.
+func (d *driver) WriteStream(ctx context.Context, p string, src io.Reader) error {
+	ctx = normalizeContext(ctx)
+	if err := ctx.Err(); err != nil {
+		return err
 	}
+	if src == nil {
+		return fmt.Errorf("%w: an upload reader is required", storagecore.ErrForbidden)
+	}
+	key, err := d.writeKey(p)
+	if err != nil {
+		return err
+	}
+	data, err := io.ReadAll(&contextReader{ctx: ctx, reader: src})
+	if err != nil {
+		return err
+	}
+	return d.publish(ctx, key, data)
+}
+
+// writeKey rejects attempts to replace the disk root with a file.
+func (d *driver) writeKey(p string) (string, error) {
+	key, err := d.key(p)
+	if err != nil {
+		return "", err
+	}
+	if d.stripPrefix(key) == "" {
+		return "", fmt.Errorf("%w: logical root cannot be used as an object", storagecore.ErrForbidden)
+	}
+	return key, nil
+}
+
+// publish transfers ownership of the buffered contents to the disk.
+func (d *driver) publish(ctx context.Context, key string, data []byte) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if err := ctx.Err(); err != nil {
@@ -157,10 +192,7 @@ func (d *driver) Put(ctx context.Context, p string, contents []byte) error {
 		return err
 	}
 	d.ensureDirChainLocked(key)
-	d.objects[key] = object{
-		data:    slices.Clone(contents),
-		modTime: time.Now().UTC(),
-	}
+	d.objects[key] = object{data: data, modTime: time.Now().UTC()}
 	return nil
 }
 
