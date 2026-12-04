@@ -233,6 +233,7 @@ type PagedStorage interface {
 	//	if err := disk.Put(context.Background(), "docs/b.txt", []byte("b")); err != nil {
 	//		log.Fatal(err)
 	//	}
+	//
 	//	paged, ok := disk.(storage.PagedStorage)
 	//	if !ok {
 	//		log.Fatal("disk does not support pagination")
@@ -248,6 +249,8 @@ type PagedStorage interface {
 	//			// docs/a.txt
 	//			// docs/b.txt
 	//		}
+	//
+	//		// A full page can also be the last page.
 	//		if !page.HasMore {
 	//			break
 	//		}

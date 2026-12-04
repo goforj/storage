@@ -39,10 +39,13 @@ func main() {
 	if err != nil {
 		log.Fatalf("build S3 disk: %v", err)
 	}
+
 	objects, err := storage.Objects(disk)
 	if err != nil {
 		log.Fatalf("open object streaming API: %v", err)
 	}
+
+	// A sized upload requires the exact byte count before the reader is consumed.
 	body := strings.NewReader("hello from storage")
 	info, err := objects.PutObject(ctx, "stream.txt", body, storagecore.PutObjectOptions{
 		Size: body.Size(),

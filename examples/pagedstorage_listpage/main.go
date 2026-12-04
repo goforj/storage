@@ -28,6 +28,7 @@ func main() {
 	if err := disk.Put(context.Background(), "docs/b.txt", []byte("b")); err != nil {
 		log.Fatal(err)
 	}
+
 	paged, ok := disk.(storage.PagedStorage)
 	if !ok {
 		log.Fatal("disk does not support pagination")
@@ -43,6 +44,8 @@ func main() {
 			// docs/a.txt
 			// docs/b.txt
 		}
+
+		// A full page can also be the last page.
 		if !page.HasMore {
 			break
 		}

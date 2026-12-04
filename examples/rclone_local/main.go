@@ -33,6 +33,7 @@ func run(ctx context.Context) (err error) {
 	}
 	defer func() { err = errors.Join(err, os.RemoveAll(root)) }()
 
+	// Keep the demo files under sandbox inside the configured remote.
 	cfg := storage.Config{
 		Default: "rclone",
 		Disks: map[storage.DiskName]storage.DriverConfig{
@@ -49,6 +50,7 @@ func run(ctx context.Context) (err error) {
 		return fmt.Errorf("manager: %w", err)
 	}
 	defer func() { err = errors.Join(err, mgr.Close()) }()
+
 	fs := mgr.Default()
 
 	if err := fs.Put(ctx, "folder/file.txt", []byte("hello rclone local")); err != nil {

@@ -466,6 +466,7 @@ if err := disk.Put(context.Background(), "docs/a.txt", []byte("a")); err != nil 
 if err := disk.Put(context.Background(), "docs/b.txt", []byte("b")); err != nil {
 	log.Fatal(err)
 }
+
 paged, ok := disk.(storage.PagedStorage)
 if !ok {
 	log.Fatal("disk does not support pagination")
@@ -481,6 +482,8 @@ for offset := 0; ; {
 		// docs/a.txt
 		// docs/b.txt
 	}
+
+	// A full page can also be the last page.
 	if !page.HasMore {
 		break
 	}
@@ -584,6 +587,7 @@ manager, err := storage.New(context.Background(), storage.Config{
 if err != nil {
 	log.Fatal(err)
 }
+
 uploads, err := manager.Disk("uploads")
 if err != nil {
 	log.Fatal(err)
@@ -592,7 +596,8 @@ if err != nil {
 if err := uploads.Put(context.Background(), "notes/hello.txt", []byte("hello")); err != nil {
 	log.Fatal(err)
 }
-// Both disks use the same path without sharing files.
+
+// Check the same path on the default disk to verify that the disks are independent.
 exists, err := manager.Default().Exists(context.Background(), "notes/hello.txt")
 if err != nil {
 	log.Fatal(err)
@@ -641,10 +646,13 @@ disk, err := storage.Build(ctx, s3storage.Config{
 if err != nil {
 	log.Fatalf("build S3 disk: %v", err)
 }
+
 objects, err := storage.Objects(disk)
 if err != nil {
 	log.Fatalf("open object streaming API: %v", err)
 }
+
+// A sized upload requires the exact byte count before the reader is consumed.
 body := strings.NewReader("hello from storage")
 info, err := objects.PutObject(ctx, "stream.txt", body, storagecore.PutObjectOptions{
 	Size: body.Size(),

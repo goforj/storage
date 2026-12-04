@@ -33,6 +33,7 @@ type Manager struct {
 //	if err != nil {
 //		log.Fatal(err)
 //	}
+//
 //	uploads, err := manager.Disk("uploads")
 //	if err != nil {
 //		log.Fatal(err)
@@ -41,7 +42,8 @@ type Manager struct {
 //	if err := uploads.Put(context.Background(), "notes/hello.txt", []byte("hello")); err != nil {
 //		log.Fatal(err)
 //	}
-//	// Both disks use the same path without sharing files.
+//
+//	// Check the same path on the default disk to verify that the disks are independent.
 //	exists, err := manager.Default().Exists(context.Background(), "notes/hello.txt")
 //	if err != nil {
 //		log.Fatal(err)
