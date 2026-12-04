@@ -1442,3 +1442,20 @@ func TestDropboxListingRejectsAliases(t *testing.T) {
 		}
 	}
 }
+
+// TestDropboxBoundedDownload keeps the response open for the caller and supports early close.
+func TestDropboxBoundedDownload(t *testing.T) {
+	body := &trackedReadCloser{reader: strings.NewReader("download")}
+	disk := &driver{client: &fakeDropbox{getReader: body}}
+	reader, err := disk.ReadStream(t.Context(), "file.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	contents, err := storagecore.ReadWithLimit(t.Context(), reader, 3)
+	if contents != nil || !errors.Is(err, storagecore.ErrTooLarge) || body.closed {
+		t.Fatalf("bounded read = %q, %v, closed = %v", contents, err, body.closed)
+	}
+	if err := reader.Close(); err != nil || !body.closed {
+		t.Fatalf("close = %v, closed = %v", err, body.closed)
+	}
+}

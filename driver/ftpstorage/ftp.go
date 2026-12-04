@@ -321,6 +321,22 @@ func (d *driver) Close() error {
 
 // Get downloads one object, retrying a stale connection before returning any bytes.
 func (d *driver) Get(ctx context.Context, p string) ([]byte, error) {
+	return d.readFile(ctx, p, func(ctx context.Context, reader io.Reader) ([]byte, error) {
+		var contents bytes.Buffer
+		_, err := copyContext(ctx, &contents, reader)
+		return contents.Bytes(), err
+	})
+}
+
+// GetWithLimit reads within the byte limit while retaining the remote session.
+func (d *driver) GetWithLimit(ctx context.Context, p string, limit int64) ([]byte, error) {
+	return d.readFile(ctx, p, func(ctx context.Context, reader io.Reader) ([]byte, error) {
+		return storagecore.ReadWithLimit(ctx, reader, limit)
+	})
+}
+
+// readFile keeps transfer and cleanup inside the leased session.
+func (d *driver) readFile(ctx context.Context, p string, read func(context.Context, io.Reader) ([]byte, error)) ([]byte, error) {
 	ctx = normalizeContext(ctx)
 	if err := d.closedError(); err != nil {
 		return nil, err
@@ -336,16 +352,14 @@ func (d *driver) Get(ctx context.Context, p string) ([]byte, error) {
 		return nil, fmt.Errorf("%w: logical root cannot be read as an object", storagecore.ErrForbidden)
 	}
 	var data []byte
-	err = d.withConnRetry(ctx, func(c ftpConn) error {
+	err = d.runSession(ctx, func(ctx context.Context, c ftpConn) error {
 		r, err := c.Retr(fp)
 		if err != nil {
 			return err
 		}
-		var contents bytes.Buffer
-		_, err = copyContext(ctx, &contents, r)
-		data = contents.Bytes()
+		data, err = read(ctx, r)
 		return joinCleanup(err, r.Close())
-	})
+	}, true)
 	if err != nil {
 		return nil, wrapError(err)
 	}

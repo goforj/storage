@@ -61,7 +61,9 @@ func TestStorageContract_AllDrivers(t *testing.T) {
 			verifyWalk(t, store)
 			switch fx.name {
 			case "local", "s3", "gcs", "azureblob":
-				verifyStreamReads(t, store, true)
+				verifyBoundedReads(t, store, true)
+			default:
+				verifyBoundedReads(t, store, false)
 			}
 			if fx.name == "gcs" || fx.name == "azureblob" {
 				verifyCloudStreamWrites(t, store)
@@ -75,8 +77,8 @@ func TestStorageContract_AllDrivers(t *testing.T) {
 	}
 }
 
-// verifyStreamReads exercises the logical namespace through both buffered and streaming APIs.
-func verifyStreamReads(t *testing.T, disk storage.Storage, canWriteStream bool) {
+// verifyBoundedReads checks the shared limit regardless of the driver's transfer method.
+func verifyBoundedReads(t *testing.T, disk storage.Storage, canWriteStream bool) {
 	t.Helper()
 	ctx := t.Context()
 	const path = "stream/report.txt"
@@ -96,6 +98,19 @@ func verifyStreamReads(t *testing.T, disk storage.Storage, canWriteStream bool) 
 	if got, err := storage.GetWithLimit(ctx, disk, path, 1); got != nil || !errors.Is(err, storage.ErrTooLarge) {
 		t.Fatalf("GetWithLimit overflow = %q, %v", got, err)
 	}
+	if got, err := storage.GetWithLimit(ctx, disk, path, int64(len(contents))); err != nil || string(got) != contents {
+		t.Fatalf("GetWithLimit after overflow = %q, %v", got, err)
+	}
+	if err := disk.Put(ctx, "stream/empty.txt", nil); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := storage.GetWithLimit(ctx, disk, "stream/empty.txt", 0); err != nil || len(got) != 0 {
+		t.Fatalf("GetWithLimit empty file = %q, %v", got, err)
+	}
+	if _, err := storage.GetWithLimit(ctx, disk, "stream/missing.txt", 0); !errors.Is(err, storage.ErrNotFound) {
+		t.Fatalf("GetWithLimit missing file = %v", err)
+	}
+
 }
 
 // verifyCloudStreamWrites checks cross-disk copying and preservation of an object after a bad source read.

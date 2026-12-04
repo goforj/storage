@@ -101,6 +101,28 @@ func newFromDiskConfig(ctx context.Context, cfg storagecore.ResolvedConfig) (sto
 // Get reads a file while observing cancellation and always closes the download body.
 func (d *driver) Get(ctx context.Context, p string) ([]byte, error) {
 	ctx = normalizeContext(ctx)
+	content, err := d.ReadStream(ctx, p)
+	if err != nil {
+		return nil, err
+	}
+	var data bytes.Buffer
+	_, err = copyContext(ctx, &data, content)
+	closeErr := content.Close()
+	if err != nil {
+		return nil, joinCleanup(wrapError(err), wrapError(closeErr))
+	}
+	if closeErr != nil {
+		return nil, wrapError(closeErr)
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	return data.Bytes(), nil
+}
+
+// ReadStream opens a Dropbox download for the caller to close.
+func (d *driver) ReadStream(ctx context.Context, p string) (io.ReadCloser, error) {
+	ctx = normalizeContext(ctx)
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -128,19 +150,7 @@ func (d *driver) Get(ctx context.Context, p string) ([]byte, error) {
 		}
 		return nil, joinCleanup(wrapError(err), wrapError(content.Close()))
 	}
-	var data bytes.Buffer
-	_, err = copyContext(ctx, &data, content)
-	closeErr := content.Close()
-	if err != nil {
-		return nil, joinCleanup(wrapError(err), wrapError(closeErr))
-	}
-	if closeErr != nil {
-		return nil, wrapError(closeErr)
-	}
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-	return data.Bytes(), nil
+	return content, nil
 }
 
 // Put replaces a file after recursively ensuring its parent folders exist.

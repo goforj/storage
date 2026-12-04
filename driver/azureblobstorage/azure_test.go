@@ -331,3 +331,61 @@ func TestOversizedUploadDoesNotRead(t *testing.T) {
 		}
 	}
 }
+
+// TestMoveListingValidatesProviderPages checks the move-specific traversal before it can copy files.
+func TestMoveListingValidatesProviderPages(t *testing.T) {
+	const properties = "<Properties><Content-Length>0</Content-Length></Properties>"
+	const metadata = "<Metadata><goforj_directory>true</goforj_directory></Metadata>"
+	const file = "<Blob><Name>scope/tree/file</Name></Blob>"
+	const rootMarker = "<Blob><Name>scope/tree/</Name>" + properties + metadata + "</Blob>"
+	const nestedFile = "<Blob><Name>scope/tree/nested/file</Name></Blob>"
+	const nestedMarker = "<Blob><Name>scope/tree/nested/</Name>" + properties + metadata + "</Blob>"
+	stop := errors.New("stop visiting entries")
+	for _, test := range []struct {
+		name     string
+		blobs    string
+		status   int
+		visitErr error
+		want     error
+	}{
+		{name: "missing segment"},
+		{name: "explicit root and inferred directory", blobs: rootMarker + nestedFile + nestedMarker},
+		{name: "listing forbidden", status: http.StatusForbidden, want: storagecore.ErrForbidden},
+		{name: "outside source", blobs: "<Blob><Name>elsewhere/file</Name></Blob>", want: storagecore.ErrUnsupported},
+		{name: "empty path component", blobs: "<Blob><Name>scope/tree//</Name>" + properties + metadata + "</Blob>", want: storagecore.ErrUnsupported},
+		{name: "nonportable key", blobs: "<Blob><Name>scope/tree/nested//file</Name></Blob>", want: storagecore.ErrUnsupported},
+		{name: "marker without properties", blobs: "<Blob><Name>scope/tree/dir/</Name>" + metadata + "</Blob>", want: storagecore.ErrConflict},
+		{name: "callback failure", blobs: file, visitErr: stop, want: stop},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Query().Get("prefix") != "scope/tree/" || r.URL.Query().Get("include") != "metadata" {
+					t.Errorf("unexpected listing query %s", r.URL.RawQuery)
+				}
+				if test.status != 0 {
+					w.WriteHeader(test.status)
+					return
+				}
+				segment := ""
+				if test.blobs != "" {
+					segment = "<Blobs>" + test.blobs + "</Blobs>"
+				}
+				_, _ = io.WriteString(w, "<EnumerationResults>"+segment+"</EnumerationResults>")
+			}))
+			defer server.Close()
+			disk, err := New(t.Context(), Config{
+				Container: "backups", Prefix: "scope", ConnectionString: "BlobEndpoint=" + server.URL + ";SharedAccessSignature=example",
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer disk.Close()
+			err = (azureMoveTree{disk.(*driver)}).Walk(t.Context(), "tree", func(storagecore.Entry) error {
+				return test.visitErr
+			})
+			if !errors.Is(err, test.want) {
+				t.Fatalf("Walk = %v, want %v", err, test.want)
+			}
+		})
+	}
+}

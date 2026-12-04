@@ -502,7 +502,7 @@ func (d *driver) Move(ctx context.Context, src, dst string) error {
 		return err
 	}
 	if entry.IsDir {
-		return storagecore.MoveDir(ctx, d, source, target)
+		return storagecore.MoveDir(ctx, azureMoveTree{d}, source, target)
 	}
 	revision, err := d.CopyMoveFile(ctx, source, target)
 	if err != nil {

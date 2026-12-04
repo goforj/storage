@@ -271,12 +271,21 @@ func (d *backend) List(ctx context.Context, name string) ([]storagecore.Entry, e
 
 // Get downloads the resource into the caller's byte slice.
 func (d *backend) Get(ctx context.Context, name string) ([]byte, error) {
+	reader, err := d.ReadStream(ctx, name)
+	if err != nil {
+		return nil, err
+	}
+	defer reader.Close()
+	return io.ReadAll(reader)
+}
+
+// ReadStream opens the remote file without buffering its contents.
+func (d *backend) ReadStream(ctx context.Context, name string) (io.ReadCloser, error) {
 	resp, err := d.http.Request(ctx, http.MethodGet, d.resource(name), nil, nil)
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
-	return io.ReadAll(resp.Body)
+	return resp.Body, nil
 }
 
 // Put replaces a file through WebDAV PUT.

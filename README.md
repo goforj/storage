@@ -120,7 +120,7 @@ go get github.com/goforj/storage github.com/goforj/storage/driver/s3storage
 
 ## Driver Matrix
 
-All drivers read and write byte slices. S3 and Azure Blob also support [streaming objects](#objects). Select a driver badge for its configuration reference.
+All drivers read and write byte slices and support [bounded reads](#getwithlimit). S3 and Azure Blob also support [streaming objects](#objects). Select a driver badge for its configuration reference.
 
 | Driver | Use it for | File copy | File or directory move | Access URL |
 | ---: | --- | --- | --- | --- |
@@ -137,19 +137,25 @@ All drivers read and write byte slices. S3 and Azure Blob also support [streamin
 | <a href="https://pkg.go.dev/github.com/goforj/storage/driver/googledrivestorage"><img src="https://img.shields.io/badge/googledrive-4285F4?logo=googledrive&logoColor=white" alt="googledrive"></a> | Google Drive folders and Shared Drives | Provider copy, unused destination | Rename or reparent by ID | Unsupported |
 | <a href="https://pkg.go.dev/github.com/goforj/storage/driver/onedrivestorage"><img src="https://img.shields.io/badge/onedrive-0078D4?logo=files&logoColor=white" alt="onedrive"></a> | OneDrive and SharePoint document libraries | Buffered download and upload | Rename or reparent by ID | Unsupported |
 | <a href="https://pkg.go.dev/github.com/goforj/storage/driver/webdavstorage"><img src="https://img.shields.io/badge/webdav-64748B?logo=files&logoColor=white" alt="webdav"></a> | WebDAV collections such as Nextcloud | Server COPY, unused destination | Server MOVE | Unsupported |
-| <a href="https://pkg.go.dev/github.com/goforj/storage/driver/rclonestorage"><img src="https://img.shields.io/badge/rclone-5A45FF?logo=rclone&logoColor=white" alt="rclone"></a> | Any configured Rclone remote, subject to its capabilities | Provider-native or streamed | Copy, then delete for files. Directories use copy, then content-checked delete. | Remote-dependent |
+| <a href="https://pkg.go.dev/github.com/goforj/storage/driver/rclonestorage"><img src="https://img.shields.io/badge/rclone-5A45FF?logo=rclone&logoColor=white" alt="rclone"></a> | Any configured Rclone remote, subject to its capabilities | Provider-native or streamed | Native rename for local files when available. Other moves verify the copy before deleting. | Remote-dependent |
 
 If a backend would benefit from a first-class driver, [open an issue](https://github.com/goforj/storage/issues/new) and tell us what you need it to support. For other backends, see the [full list of Rclone backends](https://rclone.org/overview/). See the [inline Rclone example](examples/rclone_local/main.go) for a local write and read.
 
+Use Rclone with trusted remotes and directory trees. Its local remote follows the filesystem's symlink behavior. Use the first-party local driver when operations must stay inside a filesystem root.
+
 <a id="directories-and-access"></a>
 
-**Directory deletion**
+**Directory operations**
 
 - Dropbox, Google Drive, OneDrive, and WebDAV return `ErrUnsupported`.
 - S3, GCS, and Azure Blob delete only empty directory markers.
 - Other drivers delete empty directories. Rclone depends on the remote.
 
+Azure Blob directory moves return `ErrConflict` before writing the destination if a blob shares a path with a virtual directory or a trailing-slash key is backed by an object other than an empty directory marker.
+
 ## Transfer files
+
+Use `storage.GetWithLimit` when a request or job reads a file into memory. For example, cap a report at 8 MiB with `storage.GetWithLimit(ctx, disk, "reports/annual.csv", 8<<20)`. An oversized file returns `storage.ErrTooLarge`.
 
 Use `storage.WriteStream` to write from an `io.Reader` to a local, S3, GCS, or Azure Blob disk. The caller closes the reader. The stream can have an unknown length. The write replaces the destination after the reader reaches EOF.
 
@@ -595,9 +601,9 @@ if err := manager.Close(); err != nil {
 
 ### <a id="getwithlimit"></a>GetWithLimit
 
-GetWithLimit reads a file into memory with a caller-supplied byte limit. It returns `ErrTooLarge` and no data if the file exceeds the limit. A zero limit accepts only an empty file. Drivers without streaming reads return `ErrUnsupported`.
+GetWithLimit reads a file into memory with a caller-supplied byte limit. It returns `ErrTooLarge` and no data if the file exceeds the limit. A zero limit accepts only an empty file. All first-class drivers support bounded reads. A custom driver must support streamed or bounded reads.
 
-Local, S3, GCS, and Azure Blob support bounded reads and `storage.ReadStream`. All four also support `storage.WriteStream` and commit the replacement after the stream reaches EOF.
+Use a limit your application can afford to hold in memory. Use `storage.ReadStream` to process larger files on drivers that expose a stream.
 
 See the [local streaming example](examples/local_stream/main.go) for a write and read.
 

@@ -190,6 +190,16 @@ func (d *backend) List(ctx context.Context, name string) ([]storagecore.Entry, e
 
 // Get follows Graph's download redirect without forwarding authorization to the download host.
 func (d *backend) Get(ctx context.Context, name string) ([]byte, error) {
+	reader, err := d.ReadStream(ctx, name)
+	if err != nil {
+		return nil, err
+	}
+	defer reader.Close()
+	return io.ReadAll(reader)
+}
+
+// ReadStream opens the remote file without buffering its contents.
+func (d *backend) ReadStream(ctx context.Context, name string) (io.ReadCloser, error) {
 	file, err := d.resolve(ctx, name)
 	if err != nil {
 		return nil, err
@@ -198,8 +208,7 @@ func (d *backend) Get(ctx context.Context, name string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
-	return io.ReadAll(resp.Body)
+	return resp.Body, nil
 }
 
 // download opens the resolved item ID so a renamed path cannot select a different file.
