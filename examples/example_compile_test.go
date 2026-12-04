@@ -65,7 +65,7 @@ func TestExampleOutput(t *testing.T) {
 	}{
 		{"new", "On the default disk: false\n"},
 		{"local_stream", "hello from storage\n"},
-		{"pagedstorage_listpage", "docs/a.txt\ndocs/b.txt\n"},
+		{"listpage", "docs/a.txt\ndocs/b.txt\n"},
 		{"storage_move", "hello\n"},
 		{"storage_put", "docs/readme.txt 5\n"},
 		{"storage_url", "URL unsupported: true\n"},

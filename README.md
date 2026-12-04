@@ -253,16 +253,11 @@ Pass a context to constructors and operations. Replace `storage.BuildContext(ctx
 
 ## Cursor pagination
 
-Use `storage.CursorStorage` on S3 or Google Cloud Storage (GCS) to list immediate children one backend page at a time. Start with an empty cursor. Pass `NextCursor` back with the same disk and path until it is empty.
+Use `storage.ListCursorPage` on S3 or Google Cloud Storage (GCS) to list immediate children one backend page at a time. Start with an empty cursor. Pass `NextCursor` back with the same disk and path until it is empty.
 
 ```go
-pager, ok := disk.(storage.CursorStorage)
-if !ok {
-	return storage.ErrUnsupported
-}
-
 for cursor := ""; ; {
-	page, err := pager.ListCursorPage(ctx, "reports", cursor, 50)
+	page, err := storage.ListCursorPage(ctx, disk, "reports", cursor, 50)
 	if err != nil {
 		return err
 	}
@@ -289,7 +284,7 @@ See the [package documentation](https://pkg.go.dev/github.com/goforj/storage) fo
 | Group | Functions |
 |------:|-----------|
 | **Files** | [Delete](#storage-delete) · [Get](#storage-get) · [Move](#storage-move) · [Put](#storage-put) · [URL](#storage-url) |
-| **Directories** | [CountFiles](#countfiles) · [PagedStorage.ListPage](#pagedstorage-listpage) · [PaginateEntries](#paginateentries) · [List](#storage-list) · [Walk](#storage-walk) |
+| **Directories** | [CountFiles](#countfiles) · [ListPage](#listpage) · [PaginateEntries](#paginateentries) · [List](#storage-list) · [Walk](#storage-walk) |
 | **Construction** | [Build](#build) |
 | **Manager** | [New](#new) |
 | **Streaming** | [GetWithLimit](#getwithlimit) · [Objects](#objects) |
@@ -449,11 +444,12 @@ fmt.Println(total)
 // 2
 ```
 
-### <a id="pagedstorage-listpage"></a>PagedStorage.ListPage
+### <a id="listpage"></a>ListPage
 
-ListPage returns one page of immediate children under path.
-
-The limit bounds the returned entries. Most drivers fetch the full current listing on each call. Use [cursor pagination](#cursor-pagination) for immediate children on S3 and GCS, or WalkObjects on S3 and Azure Blob for a flat object listing.
+ListPage returns one offset-based page of immediate children under path.
+It uses the driver's paging method when available and otherwise pages the result of List.
+The limit bounds the returned entries. A driver may still fetch the full listing.
+Use [cursor pagination](#cursor-pagination) to fetch one provider page on S3 or GCS.
 
 ```go
 disk, err := storage.Build(context.Background(), memorystorage.Config{})
@@ -467,13 +463,8 @@ if err := disk.Put(context.Background(), "docs/b.txt", []byte("b")); err != nil 
 	log.Fatal(err)
 }
 
-paged, ok := disk.(storage.PagedStorage)
-if !ok {
-	log.Fatal("disk does not support pagination")
-}
-
 for offset := 0; ; {
-	page, err := paged.ListPage(context.Background(), "docs", offset, 1)
+	page, err := storage.ListPage(context.Background(), disk, "docs", offset, 1)
 	if err != nil {
 		log.Fatal(err)
 	}
