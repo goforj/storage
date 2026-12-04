@@ -541,13 +541,100 @@ func (d *driver) Move(ctx context.Context, src, dst string) error {
 	if srcPath == dstPath {
 		return nil
 	}
-	if srcEntry.IsDir {
-		return storagecore.MoveDir(ctx, d, src, dst)
+	if features := d.fs.Features(); features != nil && features.CaseInsensitive && strings.EqualFold(srcPath, dstPath) {
+		return fmt.Errorf("%w: source and destination may refer to the same object", storagecore.ErrConflict)
 	}
-	if err := d.Copy(ctx, src, dst); err != nil {
+	move := rcloneMoveTree{d}
+	if srcEntry.IsDir {
+		return storagecore.MoveDir(ctx, move, src, dst)
+	}
+	revision, err := move.CopyMoveFile(ctx, srcPath, dstPath)
+	if err != nil {
 		return err
 	}
-	return d.Delete(ctx, src)
+	return move.DeleteMoveFile(ctx, srcPath, revision)
+}
+
+// rcloneMoveTree lets file and directory moves verify content without buffering entire files.
+type rcloneMoveTree struct {
+	*driver
+}
+
+// CopyMoveFile verifies that the destination contains the observed source bytes.
+// Move and storagecore.MoveDir supply normalized paths.
+func (d rcloneMoveTree) CopyMoveFile(ctx context.Context, src, dst string) (string, error) {
+	source, err := d.fs.NewObject(ctx, storagecore.JoinPrefix(d.prefix, src))
+	if err != nil {
+		return "", wrapError(err)
+	}
+	revision, err := moveChecksum(ctx, source)
+	if err != nil {
+		return "", fmt.Errorf("storage: read move source %q: %w", src, err)
+	}
+	destinationPath := storagecore.JoinPrefix(d.prefix, dst)
+	if err := d.copyObject(ctx, source, destinationPath); err != nil {
+		return "", err
+	}
+	destination, err := d.fs.NewObject(ctx, destinationPath)
+	if err != nil {
+		return "", wrapError(err)
+	}
+	copied, err := moveChecksum(ctx, destination)
+	if err != nil {
+		return "", fmt.Errorf("storage: verify move destination %q: %w", dst, err)
+	}
+	if copied != revision {
+		return "", fmt.Errorf("%w: copy of %q differs from the observed source", storagecore.ErrConflict, src)
+	}
+	return revision, nil
+}
+
+// DeleteMoveFile preserves an observed rewrite. Callers must reserve the source through removal.
+func (d rcloneMoveTree) DeleteMoveFile(ctx context.Context, src, revision string) error {
+	source, err := d.fs.NewObject(ctx, storagecore.JoinPrefix(d.prefix, src))
+	if err != nil {
+		return wrapError(err)
+	}
+	current, err := moveChecksum(ctx, source)
+	if err != nil {
+		return fmt.Errorf("storage: verify move source %q: %w", src, err)
+	}
+	if current != revision {
+		return fmt.Errorf("%w: source %q changed after copy", storagecore.ErrConflict, src)
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	return wrapError(source.Remove(ctx))
+}
+
+// DeleteMoveDirectory only removes directories, even if a file takes the path after Stat.
+func (d rcloneMoveTree) DeleteMoveDirectory(ctx context.Context, name string) error {
+	entry, err := d.Stat(ctx, name)
+	if err != nil {
+		return err
+	}
+	if !entry.IsDir {
+		return fmt.Errorf("%w: moved directory %q was replaced by a file", storagecore.ErrConflict, name)
+	}
+	return wrapError(d.fs.Rmdir(ctx, storagecore.JoinPrefix(d.prefix, entry.Path)))
+}
+
+// moveChecksum hashes an object with bounded memory and preserves read and close failures.
+func moveChecksum(ctx context.Context, obj fs.Object) (string, error) {
+	reader, err := obj.Open(ctx)
+	if err != nil {
+		return "", wrapError(err)
+	}
+	digest := sha256.New()
+	readErr := copyContext(ctx, digest, reader)
+	if err := joinCleanup(wrapError(readErr), wrapError(reader.Close())); err != nil {
+		return "", err
+	}
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("%x", digest.Sum(nil)), nil
 }
 
 // URL uses the backend's PublicLink feature and preserves unsupported distinctions.

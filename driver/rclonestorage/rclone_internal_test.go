@@ -809,6 +809,7 @@ type fakeFs struct {
 	newObjectFunc func(ctx context.Context, remote string) (fs.Object, error)
 	putFunc       func(ctx context.Context, in io.Reader, src fs.ObjectInfo, options ...fs.OpenOption) (fs.Object, error)
 	mkdirFunc     func(ctx context.Context, dir string) error
+	rmdirFunc     func(ctx context.Context, dir string) error
 }
 
 // newFakeFs creates an rclone filesystem double with an empty feature set.
@@ -875,8 +876,11 @@ func (f *fakeFs) Mkdir(ctx context.Context, dir string) error {
 	return nil
 }
 
-// Rmdir makes fake empty-directory removal succeed.
+// Rmdir delegates removal when a fixture hook is installed.
 func (f *fakeFs) Rmdir(ctx context.Context, dir string) error {
+	if f.rmdirFunc != nil {
+		return f.rmdirFunc(ctx, dir)
+	}
 	return nil
 }
 
@@ -932,6 +936,7 @@ func (d *fakeDirectory) ID() string {
 type fakeObject struct {
 	fakeDirEntry
 	openRC    io.ReadCloser
+	open      func() io.ReadCloser
 	openErr   error
 	removeErr error
 	remove    func()
@@ -956,6 +961,9 @@ func (o *fakeObject) SetModTime(ctx context.Context, t time.Time) error {
 func (o *fakeObject) Open(ctx context.Context, options ...fs.OpenOption) (io.ReadCloser, error) {
 	if o.openErr != nil {
 		return nil, o.openErr
+	}
+	if o.open != nil {
+		return o.open(), nil
 	}
 	if o.openRC != nil {
 		return o.openRC, nil
@@ -1302,10 +1310,17 @@ func TestRcloneMovePreservesSourceOnUploadFailure(t *testing.T) {
 	disk := &driver{fs: fsys}
 	const payload = "source data"
 	reader := &copyTrackingReader{Reader: strings.NewReader(payload)}
+	first := true
 	source := &fakeObject{
 		fakeDirEntry: fakeDirEntry{remote: "source", fsys: fsys, size: int64(len(payload))},
-		openRC:       reader,
-		remove:       func() { t.Error("failed upload triggered source deletion") },
+		open: func() io.ReadCloser {
+			if first {
+				first = false
+				return io.NopCloser(strings.NewReader(payload))
+			}
+			return reader
+		},
+		remove: func() { t.Error("failed upload triggered source deletion") },
 	}
 	fsys.newObjectFunc = func(_ context.Context, name string) (fs.Object, error) {
 		if name != source.Remote() {
@@ -1329,5 +1344,163 @@ func TestRcloneMovePreservesSourceOnUploadFailure(t *testing.T) {
 	}
 	if reader.closed != 1 {
 		t.Fatalf("source reader closes = %d", reader.closed)
+	}
+}
+
+// TestRcloneMoveVerifiesBytesBeforeRemoval covers same-size rewrites and copy verification failures.
+func TestRcloneMoveVerifiesBytesBeforeRemoval(t *testing.T) {
+	const original = "original"
+	const rewritten = "replaced"
+	readErr := errors.New("verification read failed")
+	closeErr := errors.New("verification close failed")
+	for _, tc := range []struct {
+		name                     string
+		replacement              string
+		damageCopy               bool
+		sourceOpenErr            error
+		destinationReadErr       error
+		destinationCloseErr      error
+		hideDestination          bool
+		removeSourceDuringCopy   bool
+		removeErr                error
+		cancelDuringVerification bool
+		want                     error
+	}{
+		{name: "unchanged"},
+		{name: "source rewritten during copy", replacement: rewritten, want: storagecore.ErrConflict},
+		{name: "destination bytes differ", damageCopy: true, want: storagecore.ErrConflict},
+		{name: "source read fails before copy", sourceOpenErr: readErr, want: readErr},
+		{name: "destination cannot be read", destinationReadErr: readErr, want: readErr},
+		{name: "destination close failed", destinationCloseErr: closeErr, want: closeErr},
+		{name: "destination disappeared", hideDestination: true, want: storagecore.ErrNotFound},
+		{name: "source disappeared after copy", removeSourceDuringCopy: true, want: storagecore.ErrNotFound},
+		{name: "source remove denied", removeErr: fs.ErrorPermissionDenied, want: storagecore.ErrForbidden},
+		{name: "canceled while verifying source", cancelDuringVerification: true, want: context.Canceled},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			ctx, cfg := fs.AddConfig(ctx)
+			cfg.BufferSize = 0
+			fsys := newFakeFs()
+			disk := &driver{fs: fsys}
+			body := original
+			var destination *fakeObject
+			removed := false
+			fsys.newObjectFunc = func(_ context.Context, name string) (fs.Object, error) {
+				switch name {
+				case "source":
+					if destination != nil && tc.removeSourceDuringCopy {
+						return nil, fs.ErrorObjectNotFound
+					}
+					payload := body
+					return &fakeObject{
+						fakeDirEntry: fakeDirEntry{remote: name, fsys: fsys, size: int64(len(payload))},
+						openErr:      tc.sourceOpenErr,
+						open: func() io.ReadCloser {
+							if destination != nil && tc.cancelDuringVerification {
+								cancel()
+							}
+							return io.NopCloser(strings.NewReader(payload))
+						},
+						remove:    func() { removed = tc.removeErr == nil },
+						removeErr: tc.removeErr,
+					}, nil
+				case "destination":
+					if destination != nil && !tc.hideDestination {
+						return destination, nil
+					}
+				}
+				return nil, fs.ErrorObjectNotFound
+			}
+			fsys.putFunc = func(_ context.Context, reader io.Reader, info fs.ObjectInfo, _ ...fs.OpenOption) (fs.Object, error) {
+				data, err := io.ReadAll(reader)
+				if err != nil || string(data) != original {
+					t.Fatalf("copied %q, error %v", data, err)
+				}
+				if tc.replacement != "" {
+					body = tc.replacement
+				}
+				payload := string(data)
+				if tc.damageCopy {
+					payload = rewritten
+				}
+				destination = &fakeObject{
+					fakeDirEntry: fakeDirEntry{remote: info.Remote(), fsys: fsys, size: int64(len(payload))},
+					open: func() io.ReadCloser {
+						if tc.destinationReadErr != nil {
+							return errReadCloser{err: tc.destinationReadErr}
+						}
+						if tc.destinationCloseErr != nil {
+							return &rcloneCloseReader{closeErr: tc.destinationCloseErr}
+						}
+						return io.NopCloser(strings.NewReader(payload))
+					},
+				}
+				return destination, nil
+			}
+			if err := disk.Move(ctx, "source", "destination"); !errors.Is(err, tc.want) {
+				t.Fatalf("Move error = %v, want %v", err, tc.want)
+			}
+			if removed != (tc.want == nil) {
+				t.Fatalf("source removed = %v, error = %v", removed, tc.want)
+			}
+			if tc.sourceOpenErr != nil && destination != nil {
+				t.Fatal("move wrote a destination before verifying the source")
+			}
+		})
+	}
+}
+
+// TestRcloneMoveDirectoryCleanupNeverRemovesFiles checks a path replaced before or after Stat.
+func TestRcloneMoveDirectoryCleanupNeverRemovesFiles(t *testing.T) {
+	for _, beforeStat := range []bool{true, false} {
+		fsys := newFakeFs()
+		tree := rcloneMoveTree{&driver{fs: fsys, prefix: "tenant"}}
+		stats := 0
+		fsys.newObjectFunc = func(_ context.Context, name string) (fs.Object, error) {
+			stats++
+			if !beforeStat && stats == 1 {
+				return nil, fs.ErrorIsDir
+			}
+			return &fakeObject{
+				fakeDirEntry: fakeDirEntry{remote: name, fsys: fsys},
+				remove:       func() { t.Error("directory cleanup deleted a file") },
+			}, nil
+		}
+		rmdirErr := errors.New("directory no longer exists")
+		fsys.rmdirFunc = func(_ context.Context, name string) error {
+			if beforeStat || name != "tenant/source" {
+				t.Fatalf("unexpected Rmdir on %q", name)
+			}
+			return rmdirErr
+		}
+		want := rmdirErr
+		if beforeStat {
+			want = storagecore.ErrConflict
+		}
+		if err := tree.DeleteMoveDirectory(t.Context(), "source"); !errors.Is(err, want) {
+			t.Fatalf("DeleteMoveDirectory returned %v, want %v", err, want)
+		}
+	}
+}
+
+// TestRcloneMoveRejectsCaseAliases prevents a copy-then-delete of the same object.
+func TestRcloneMoveRejectsCaseAliases(t *testing.T) {
+	fsys := newFakeFs()
+	fsys.features.CaseInsensitive = true
+	fsys.newObjectFunc = func(_ context.Context, name string) (fs.Object, error) {
+		return &fakeObject{
+			fakeDirEntry: fakeDirEntry{remote: name, fsys: fsys},
+			open: func() io.ReadCloser {
+				t.Fatal("alias move opened the source")
+				return nil
+			},
+			remove: func() { t.Fatal("alias move deleted the source") },
+		}, nil
+	}
+	disk := &driver{fs: fsys}
+	if err := disk.Move(t.Context(), "Note.txt", "note.txt"); !errors.Is(err, storagecore.ErrConflict) {
+		t.Fatalf("Move error = %v, want ErrConflict", err)
 	}
 }

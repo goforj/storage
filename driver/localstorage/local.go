@@ -34,7 +34,7 @@ type driver struct {
 
 // Config defines local storage rooted at a filesystem path.
 //
-// Enable BufferedWrites for scratch files, caches, or other data you can recreate. Put and Copy still replace files atomically. By default they sync file data before replacement. Buffered writes let the OS flush later, so a crash can lose a write that already returned successfully.
+// Put and Copy replace files atomically. By default they sync file contents before replacement. A power loss can still lose the directory update because the parent directory is unsynced. Enable BufferedWrites for data you can recreate, such as scratch files or caches, to let the OS flush file contents later.
 // @group GoDoc
 type Config struct {
 	Root   string
@@ -66,7 +66,7 @@ func (d *driver) Close() error { return nil }
 
 // New constructs local storage rooted at cfg.Root with an optional prefix.
 //
-// Use `BufferedWrites` for data you can recreate. Replacement stays atomic, but a crash can lose a write that already returned successfully.
+// Use `BufferedWrites` for data you can recreate. The default syncs file contents before replacement. In either mode, a power loss can lose the directory update because the parent directory is unsynced.
 // @group Driver Constructors
 //
 // Example: local storage
