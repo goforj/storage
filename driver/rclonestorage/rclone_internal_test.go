@@ -1377,6 +1377,7 @@ func TestRcloneMoveVerifiesBytesBeforeRemoval(t *testing.T) {
 		removeErr                error
 		nativeMoveErr            error
 		disappearBeforeRename    bool
+		disappearBeforeCopy      bool
 		cancelDuringVerification bool
 		want                     error
 	}{
@@ -1384,6 +1385,7 @@ func TestRcloneMoveVerifiesBytesBeforeRemoval(t *testing.T) {
 		{name: "native rename unavailable", nativeMoveErr: fs.ErrorCantMove},
 		{name: "native rename denied", nativeMoveErr: fs.ErrorPermissionDenied, want: storagecore.ErrForbidden},
 		{name: "source disappeared before native rename", disappearBeforeRename: true, want: storagecore.ErrNotFound},
+		{name: "source disappeared before copy", disappearBeforeCopy: true, want: storagecore.ErrNotFound},
 		{name: "source rewritten during copy", replacement: rewritten, want: storagecore.ErrConflict},
 		{name: "destination bytes differ", damageCopy: true, want: storagecore.ErrConflict},
 		{name: "source read fails before copy", sourceOpenErr: readErr, want: readErr},
@@ -1421,7 +1423,7 @@ func TestRcloneMoveVerifiesBytesBeforeRemoval(t *testing.T) {
 				switch name {
 				case "source":
 					sourceLookups++
-					if tc.disappearBeforeRename && sourceLookups > 1 {
+					if (tc.disappearBeforeRename || tc.disappearBeforeCopy) && sourceLookups > 1 {
 						return nil, fs.ErrorObjectNotFound
 					}
 					if destination != nil && tc.removeSourceDuringCopy {
@@ -1519,6 +1521,22 @@ func TestRcloneMoveDirectoryCleanupNeverRemovesFiles(t *testing.T) {
 		if err := tree.DeleteMoveDirectory(t.Context(), "source"); !errors.Is(err, want) {
 			t.Fatalf("DeleteMoveDirectory returned %v, want %v", err, want)
 		}
+	}
+}
+
+// TestRcloneMoveDirectoryCleanupPreservesLookupErrors verifies failed inspection never reaches removal.
+func TestRcloneMoveDirectoryCleanupPreservesLookupErrors(t *testing.T) {
+	fsys := newFakeFs()
+	fsys.newObjectFunc = func(context.Context, string) (fs.Object, error) {
+		return nil, fs.ErrorPermissionDenied
+	}
+	fsys.rmdirFunc = func(context.Context, string) error {
+		t.Fatal("directory cleanup attempted removal after inspection failed")
+		return nil
+	}
+	tree := rcloneMoveTree{&driver{fs: fsys}}
+	if err := tree.DeleteMoveDirectory(t.Context(), "source"); !errors.Is(err, storagecore.ErrForbidden) {
+		t.Fatalf("DeleteMoveDirectory = %v, want ErrForbidden", err)
 	}
 }
 
@@ -1644,4 +1662,44 @@ func TestRcloneMoveChecksUnicodeAliasesBeforeCopy(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestRcloneMoveCancellationAfterRead covers cancellation after EOF and just before removal.
+func TestRcloneMoveCancellationAfterRead(t *testing.T) {
+	fsys := newFakeFs()
+	source := &fakeObject{
+		fakeDirEntry: fakeDirEntry{remote: "source", fsys: fsys},
+		remove:       func() { t.Fatal("canceled move removed the source") },
+	}
+	fsys.newObjectFunc = func(context.Context, string) (fs.Object, error) {
+		return source, nil
+	}
+	checksum, err := moveChecksum(t.Context(), source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, cancelAt := range []int{2, 3} {
+		// The empty reader needs one context check to reach EOF. The
+		// next two checks happen after close and immediately before remove.
+		ctx := &rcloneMoveCancelContext{Context: t.Context(), cancelAt: cancelAt}
+		tree := rcloneMoveTree{&driver{fs: fsys}}
+		if err := tree.DeleteMoveFile(ctx, "source", checksum); !errors.Is(err, context.Canceled) {
+			t.Fatalf("DeleteMoveFile with cancellation at check %d = %v", cancelAt, err)
+		}
+	}
+}
+
+type rcloneMoveCancelContext struct {
+	context.Context
+	checks   int
+	cancelAt int
+}
+
+// Err reports cancellation at a specific checkpoint in the move.
+func (c *rcloneMoveCancelContext) Err() error {
+	c.checks++
+	if c.checks >= c.cancelAt {
+		return context.Canceled
+	}
+	return c.Context.Err()
 }

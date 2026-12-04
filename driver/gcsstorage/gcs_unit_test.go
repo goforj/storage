@@ -1215,11 +1215,13 @@ func TestGCSDirectoryCleanupPinsMarkerGeneration(t *testing.T) {
 	}
 }
 
-// TestGCSMoveWalkRejectsUnrepresentableSources checks both orders of a file and directory collision.
+// TestGCSMoveWalkRejectsUnrepresentableSources covers file collisions with implicit and explicit directories.
 func TestGCSMoveWalkRejectsUnrepresentableSources(t *testing.T) {
 	file := &storage.ObjectAttrs{Name: "dir/path"}
 	child := &storage.ObjectAttrs{Name: "dir/path/child"}
-	for _, objects := range [][]*storage.ObjectAttrs{{file, child}, {child, file}} {
+	marker := &storage.ObjectAttrs{Name: "dir/path/"}
+	nestedMarker := &storage.ObjectAttrs{Name: "dir/path/nested/"}
+	for _, objects := range [][]*storage.ObjectAttrs{{file, child}, {child, file}, {file, marker}, {file, nestedMarker}} {
 		bucket := &fakeGCSBucket{object: &fakeGCSObject{attrsErr: storage.ErrObjectNotExist}, objects: objects}
 		tree := gcsMoveTree{&driver{client: fakeGCSClient{bucket: bucket}}}
 		err := tree.Walk(t.Context(), "dir", func(storagecore.Entry) error {
