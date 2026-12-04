@@ -688,6 +688,18 @@ func TestRcloneLocalDirectoryAndRootContracts(t *testing.T) {
 			if err := d.Move(context.Background(), "missing", "missing"); !errors.Is(err, storagecore.ErrNotFound) {
 				t.Fatalf("Move missing same path error = %v", err)
 			}
+			if err := d.Put(t.Context(), "replacement.txt", []byte("new")); err != nil {
+				t.Fatal(err)
+			}
+			if err := d.Move(t.Context(), "replacement.txt", "same.txt"); err != nil {
+				t.Fatalf("Move over an existing file: %v", err)
+			}
+			if data, err := d.Get(t.Context(), "same.txt"); err != nil || string(data) != "new" {
+				t.Fatalf("Get replaced file = %q, %v", data, err)
+			}
+			if _, err := d.Get(t.Context(), "replacement.txt"); !errors.Is(err, storagecore.ErrNotFound) {
+				t.Fatalf("Get moved source = %v, want ErrNotFound", err)
+			}
 
 			for name, err := range map[string]error{
 				"put":         d.Put(context.Background(), "", []byte("root")),
@@ -1363,10 +1375,13 @@ func TestRcloneMoveVerifiesBytesBeforeRemoval(t *testing.T) {
 		hideDestination          bool
 		removeSourceDuringCopy   bool
 		removeErr                error
+		nativeMoveErr            error
 		cancelDuringVerification bool
 		want                     error
 	}{
 		{name: "unchanged"},
+		{name: "native rename unavailable", nativeMoveErr: fs.ErrorCantMove},
+		{name: "native rename denied", nativeMoveErr: fs.ErrorPermissionDenied, want: storagecore.ErrForbidden},
 		{name: "source rewritten during copy", replacement: rewritten, want: storagecore.ErrConflict},
 		{name: "destination bytes differ", damageCopy: true, want: storagecore.ErrConflict},
 		{name: "source read fails before copy", sourceOpenErr: readErr, want: readErr},
@@ -1383,6 +1398,15 @@ func TestRcloneMoveVerifiesBytesBeforeRemoval(t *testing.T) {
 			ctx, cfg := fs.AddConfig(ctx)
 			cfg.BufferSize = 0
 			fsys := newFakeFs()
+			if tc.nativeMoveErr != nil {
+				fsys.features.IsLocal = true
+				fsys.features.Move = func(_ context.Context, source fs.Object, destination string) (fs.Object, error) {
+					if source.Remote() != "source" || destination != "destination" {
+						t.Fatalf("native rename %q to %q", source.Remote(), destination)
+					}
+					return nil, tc.nativeMoveErr
+				}
+			}
 			disk := &driver{fs: fsys}
 			body := original
 			var destination *fakeObject
@@ -1445,6 +1469,9 @@ func TestRcloneMoveVerifiesBytesBeforeRemoval(t *testing.T) {
 			if removed != (tc.want == nil) {
 				t.Fatalf("source removed = %v, error = %v", removed, tc.want)
 			}
+			if errors.Is(tc.nativeMoveErr, fs.ErrorPermissionDenied) && destination != nil {
+				t.Fatal("move copied a file after a native rename was denied")
+			}
 			if tc.sourceOpenErr != nil && destination != nil {
 				t.Fatal("move wrote a destination before verifying the source")
 			}
@@ -1502,5 +1529,109 @@ func TestRcloneMoveRejectsCaseAliases(t *testing.T) {
 	disk := &driver{fs: fsys}
 	if err := disk.Move(t.Context(), "Note.txt", "note.txt"); !errors.Is(err, storagecore.ErrConflict) {
 		t.Fatalf("Move error = %v, want ErrConflict", err)
+	}
+}
+
+// TestRcloneLocalMovePreservesAliases exercises native rename through two names for one file.
+func TestRcloneLocalMovePreservesAliases(t *testing.T) {
+	t.Run("Unicode names", func(t *testing.T) {
+		root := t.TempDir()
+		const source = "caf\u00e9.txt"
+		const destination = "cafe\u0301.txt"
+		srcPath, dstPath := filepath.Join(root, source), filepath.Join(root, destination)
+		if err := os.WriteFile(srcPath, []byte("keep this"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		srcInfo, err := os.Stat(srcPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		dstInfo, err := os.Stat(dstPath)
+		if errors.Is(err, os.ErrNotExist) {
+			t.Skip("filesystem keeps the two Unicode spellings distinct")
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !os.SameFile(srcInfo, dstInfo) {
+			t.Fatal("expected both paths to identify the same file")
+		}
+		assertRcloneLocalAliasMove(t, root, source, destination, true)
+	})
+
+	t.Run("symlinked parent", func(t *testing.T) {
+		root := t.TempDir()
+		if err := os.Mkdir(filepath.Join(root, "real"), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink("real", filepath.Join(root, "alias")); err != nil {
+			t.Skipf("creating the directory symlink: %v", err)
+		}
+		if err := os.WriteFile(filepath.Join(root, "real", "note.txt"), []byte("keep this"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		assertRcloneLocalAliasMove(t, root, "real/note.txt", "alias/note.txt", true)
+		assertRcloneLocalAliasMove(t, root, "real/note.txt", "alias/note.txt", false)
+	})
+}
+
+// assertRcloneLocalAliasMove checks that a move leaves both names readable.
+func assertRcloneLocalAliasMove(t *testing.T, root, source, destination string, native bool) {
+	t.Helper()
+	remote, err := fs.NewFs(t.Context(), root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var want error
+	if !native {
+		remote.Features().Move = nil
+		want = storagecore.ErrConflict
+	}
+	disk := &driver{fs: remote}
+	if err := disk.Move(t.Context(), source, destination); !errors.Is(err, want) {
+		t.Fatalf("Move = %v, want %v", err, want)
+	}
+	for _, name := range []string{source, destination} {
+		contents, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(name)))
+		if err != nil || string(contents) != "keep this" {
+			t.Fatalf("read %q = %q, %v", name, contents, err)
+		}
+	}
+}
+
+// TestRcloneMoveChecksUnicodeAliasesBeforeCopy verifies the fallback with and without a destination.
+func TestRcloneMoveChecksUnicodeAliasesBeforeCopy(t *testing.T) {
+	const source = "caf\u00e9.txt"
+	reachedCopy := errors.New("copy opened the source")
+	for _, test := range []struct {
+		name            string
+		destination     string
+		caseInsensitive bool
+		probeErr        error
+		want            error
+	}{
+		{name: "equivalent existing name", destination: "cafe\u0301.txt", want: storagecore.ErrConflict},
+		{name: "case and Unicode alias", destination: "CAFE\u0301.txt", caseInsensitive: true, want: storagecore.ErrConflict},
+		{name: "alternate name available", destination: "cafe\u0301.txt", probeErr: fs.ErrorObjectNotFound, want: reachedCopy},
+		{name: "lookup denied", destination: "cafe\u0301.txt", probeErr: fs.ErrorPermissionDenied, want: storagecore.ErrForbidden},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			fsys := newFakeFs()
+			fsys.features.CaseInsensitive = test.caseInsensitive
+			fsys.newObjectFunc = func(_ context.Context, name string) (fs.Object, error) {
+				if name == test.destination && test.probeErr != nil {
+					return nil, test.probeErr
+				}
+				return &fakeObject{
+					fakeDirEntry: fakeDirEntry{remote: name, fsys: fsys},
+					openErr:      reachedCopy,
+					remove:       func() { t.Fatal("alias caused source removal") },
+				}, nil
+			}
+			disk := &driver{fs: fsys}
+			if err := disk.Move(t.Context(), source, test.destination); !errors.Is(err, test.want) {
+				t.Fatalf("Move error = %v, want %v", err, test.want)
+			}
+		})
 	}
 }

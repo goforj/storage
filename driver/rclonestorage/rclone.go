@@ -514,7 +514,7 @@ func (d *driver) copyObject(ctx context.Context, source fs.Object, destination s
 	return wrapError(err)
 }
 
-// Move delegates trees to storagecore and otherwise copies before deleting.
+// Move uses native local file renames or verifies a copy before deleting the source.
 func (d *driver) Move(ctx context.Context, src, dst string) error {
 	ctx = normalizeContext(ctx)
 	if err := d.closedError(); err != nil {
@@ -541,18 +541,61 @@ func (d *driver) Move(ctx context.Context, src, dst string) error {
 	if srcPath == dstPath {
 		return nil
 	}
-	if features := d.fs.Features(); features != nil && features.CaseInsensitive && strings.EqualFold(srcPath, dstPath) {
+	features := d.fs.Features()
+	caseInsensitive := features != nil && features.CaseInsensitive
+	local := features != nil && features.IsLocal
+	if caseInsensitive && strings.EqualFold(srcPath, dstPath) {
 		return fmt.Errorf("%w: source and destination may refer to the same object", storagecore.ErrConflict)
 	}
 	move := rcloneMoveTree{d}
 	if srcEntry.IsDir {
 		return storagecore.MoveDir(ctx, move, src, dst)
 	}
+	srcKey := storagecore.JoinPrefix(d.prefix, srcPath)
+	dstKey := storagecore.JoinPrefix(d.prefix, dstPath)
+	if local && features.Move != nil {
+		source, err := d.fs.NewObject(ctx, srcKey)
+		if err != nil {
+			return wrapError(err)
+		}
+		// A native rename handles filesystem aliases that string comparison
+		// cannot detect, such as equivalent paths through symlinked parents.
+		if _, err := features.Move(ctx, source, dstKey); !errors.Is(err, fs.ErrorCantMove) {
+			return wrapError(err)
+		}
+	}
+	if err := d.checkMoveDestination(ctx, srcKey, dstKey, caseInsensitive, local); err != nil {
+		return err
+	}
 	revision, err := move.CopyMoveFile(ctx, srcPath, dstPath)
 	if err != nil {
 		return err
 	}
 	return move.DeleteMoveFile(ctx, srcPath, revision)
+}
+
+// checkMoveDestination prevents copy-then-delete from overwriting a possible alias.
+func (d *driver) checkMoveDestination(ctx context.Context, src, dst string, caseInsensitive, local bool) error {
+	if !local {
+		srcName := operations.ToNormal(src, true, false)
+		dstName := operations.ToNormal(dst, true, false)
+		if srcName != dstName && !(caseInsensitive && strings.EqualFold(srcName, dstName)) {
+			return nil
+		}
+	}
+
+	// A filesystem can alias paths through mounts or symlinks. If native
+	// rename is unavailable, only copy a local file to an unused name.
+	if _, err := d.fs.NewObject(ctx, dst); err != nil {
+		if isNotFound(err) {
+			return nil
+		}
+		return wrapError(err)
+	}
+	if local {
+		return fmt.Errorf("%w: native rename unavailable and destination already exists", storagecore.ErrConflict)
+	}
+	return fmt.Errorf("%w: source and destination may refer to the same object", storagecore.ErrConflict)
 }
 
 // rcloneMoveTree lets file and directory moves verify content without buffering entire files.
