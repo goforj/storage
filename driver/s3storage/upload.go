@@ -19,11 +19,15 @@ const (
 	streamMaxParts  = 10_000
 )
 
-type multipartAPI interface {
+type multipartControl interface {
 	CreateMultipartUpload(context.Context, *s3.CreateMultipartUploadInput, ...func(*s3.Options)) (*s3.CreateMultipartUploadOutput, error)
-	UploadPart(context.Context, *s3.UploadPartInput, ...func(*s3.Options)) (*s3.UploadPartOutput, error)
 	CompleteMultipartUpload(context.Context, *s3.CompleteMultipartUploadInput, ...func(*s3.Options)) (*s3.CompleteMultipartUploadOutput, error)
 	AbortMultipartUpload(context.Context, *s3.AbortMultipartUploadInput, ...func(*s3.Options)) (*s3.AbortMultipartUploadOutput, error)
+}
+
+type multipartAPI interface {
+	multipartControl
+	UploadPart(context.Context, *s3.UploadPartInput, ...func(*s3.Options)) (*s3.UploadPartOutput, error)
 }
 
 // WriteStream replaces a logical file using one bounded buffer, even for a reader of unknown size.
@@ -85,17 +89,7 @@ func uploadParts(ctx context.Context, client multipartAPI, bucket, key string, s
 	}
 	uploadID := start.UploadId
 	defer func() {
-		if err == nil {
-			return
-		}
-		cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
-		defer cancel()
-		_, abortErr := client.AbortMultipartUpload(cleanupCtx, &s3.AbortMultipartUploadInput{
-			Bucket: bucketName, Key: objectKey, UploadId: uploadID,
-		})
-		if abortErr != nil {
-			err = joinCleanup(err, fmt.Errorf("storage: abort S3 multipart upload: %w", wrapError(abortErr)))
-		}
+		err = abortFailedMultipart(ctx, client, bucketName, objectKey, uploadID, err)
 	}()
 
 	parts := make([]types.CompletedPart, 0)
@@ -135,6 +129,22 @@ func uploadParts(ctx context.Context, client multipartAPI, bucket, key string, s
 		MultipartUpload: &types.CompletedMultipartUpload{Parts: parts},
 	})
 	return wrapError(err)
+}
+
+// abortFailedMultipart releases uncommitted parts even if the request was canceled.
+func abortFailedMultipart(ctx context.Context, client multipartControl, bucket, key, uploadID *string, err error) error {
+	if err == nil {
+		return nil
+	}
+	cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	_, abortErr := client.AbortMultipartUpload(cleanupCtx, &s3.AbortMultipartUploadInput{
+		Bucket: bucket, Key: key, UploadId: uploadID,
+	})
+	if abortErr != nil {
+		return joinCleanup(err, fmt.Errorf("storage: abort S3 multipart upload: %w", wrapError(abortErr)))
+	}
+	return err
 }
 
 // readUploadPart fills one part and preserves a source error even when it arrives with a full part.

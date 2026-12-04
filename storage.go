@@ -162,6 +162,8 @@ type Storage interface {
 	// For directory moves implemented as copy and delete, reserve the destination
 	// for the move. If copying fails, the driver rolls back entries it copied. If source deletion fails, the complete destination and some source entries can both remain.
 	//
+	// S3 rechecks the copied source before requesting an ETag-conditional delete. Pause source metadata and tag edits during the move. On general-purpose buckets, metadata can change without changing the ETag used by the delete.
+	//
 	// Rclone uses a native rename for local files when available. If the rename is unavailable, the destination must be unused. For Rclone moves that copy and delete, reserve the destination and pause source writes until the move returns. Rclone verifies the copy before deleting the source. When verification detects a change, the move returns ErrConflict and keeps the source.
 	// @group Files
 	//
