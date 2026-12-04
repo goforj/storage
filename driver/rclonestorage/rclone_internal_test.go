@@ -1376,12 +1376,14 @@ func TestRcloneMoveVerifiesBytesBeforeRemoval(t *testing.T) {
 		removeSourceDuringCopy   bool
 		removeErr                error
 		nativeMoveErr            error
+		disappearBeforeRename    bool
 		cancelDuringVerification bool
 		want                     error
 	}{
 		{name: "unchanged"},
 		{name: "native rename unavailable", nativeMoveErr: fs.ErrorCantMove},
 		{name: "native rename denied", nativeMoveErr: fs.ErrorPermissionDenied, want: storagecore.ErrForbidden},
+		{name: "source disappeared before native rename", disappearBeforeRename: true, want: storagecore.ErrNotFound},
 		{name: "source rewritten during copy", replacement: rewritten, want: storagecore.ErrConflict},
 		{name: "destination bytes differ", damageCopy: true, want: storagecore.ErrConflict},
 		{name: "source read fails before copy", sourceOpenErr: readErr, want: readErr},
@@ -1398,9 +1400,12 @@ func TestRcloneMoveVerifiesBytesBeforeRemoval(t *testing.T) {
 			ctx, cfg := fs.AddConfig(ctx)
 			cfg.BufferSize = 0
 			fsys := newFakeFs()
-			if tc.nativeMoveErr != nil {
+			if tc.nativeMoveErr != nil || tc.disappearBeforeRename {
 				fsys.features.IsLocal = true
 				fsys.features.Move = func(_ context.Context, source fs.Object, destination string) (fs.Object, error) {
+					if tc.disappearBeforeRename {
+						t.Fatal("rename invoked after the source disappeared")
+					}
 					if source.Remote() != "source" || destination != "destination" {
 						t.Fatalf("native rename %q to %q", source.Remote(), destination)
 					}
@@ -1411,9 +1416,14 @@ func TestRcloneMoveVerifiesBytesBeforeRemoval(t *testing.T) {
 			body := original
 			var destination *fakeObject
 			removed := false
+			sourceLookups := 0
 			fsys.newObjectFunc = func(_ context.Context, name string) (fs.Object, error) {
 				switch name {
 				case "source":
+					sourceLookups++
+					if tc.disappearBeforeRename && sourceLookups > 1 {
+						return nil, fs.ErrorObjectNotFound
+					}
 					if destination != nil && tc.removeSourceDuringCopy {
 						return nil, fs.ErrorObjectNotFound
 					}
