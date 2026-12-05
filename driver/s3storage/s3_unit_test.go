@@ -1172,3 +1172,54 @@ func TestS3MoveGuardFailures(t *testing.T) {
 		t.Fatal("invalid guard reached a provider mutation")
 	}
 }
+
+// TestS3IncompleteDirectoryListing checks that consumers never receive a partial directory as a success.
+func TestS3IncompleteDirectoryListing(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		tokens []*string
+	}{
+		{name: "missing continuation", tokens: []*string{nil}},
+		{name: "empty continuation", tokens: []*string{aws.String("")}},
+		{name: "repeated continuation", tokens: []*string{aws.String("next"), aws.String("next")}},
+		{name: "continuation cycle", tokens: []*string{aws.String("first"), aws.String("second"), aws.String("first")}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			for _, operation := range []string{"List", "ListPage", "Walk"} {
+				t.Run(operation, func(t *testing.T) {
+					client := &fakeS3{}
+					for _, token := range tc.tokens {
+						client.listSeq = append(client.listSeq, &s3.ListObjectsV2Output{
+							Contents:              []types.Object{{Key: aws.String("pre/file.txt"), Size: aws.Int64(1)}},
+							IsTruncated:           aws.Bool(true),
+							NextContinuationToken: token,
+						})
+					}
+					disk := &driver{client: client, bucket: "bucket", prefix: "pre"}
+					ctx := context.Background()
+					var entries []storagecore.Entry
+					var err error
+					switch operation {
+					case "List":
+						entries, err = disk.List(ctx, "")
+					case "ListPage":
+						var page storagecore.ListPageResult
+						page, err = disk.ListPage(ctx, "", 0, 1)
+						entries = page.Entries
+					case "Walk":
+						err = disk.Walk(ctx, "", func(entry storagecore.Entry) error {
+							entries = append(entries, entry)
+							return nil
+						})
+					}
+					if !errors.Is(err, storagecore.ErrUnsupported) || len(entries) != 0 {
+						t.Fatalf("%s = %v, %v, want no entries and ErrUnsupported", operation, entries, err)
+					}
+					if len(client.listInputs) != len(tc.tokens) {
+						t.Fatalf("list calls = %d, want %d", len(client.listInputs), len(tc.tokens))
+					}
+				})
+			}
+		})
+	}
+}

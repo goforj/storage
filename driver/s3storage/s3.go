@@ -494,6 +494,7 @@ func (d *driver) List(ctx context.Context, p string) ([]storagecore.Entry, error
 	}
 
 	entryByPath := make(map[string]storagecore.Entry)
+	seenTokens := make(map[string]struct{})
 	var token *string
 	for {
 		if err := ctx.Err(); err != nil {
@@ -541,11 +542,13 @@ func (d *driver) List(ctx context.Context, p string) ([]storagecore.Entry, error
 				IsDir: false,
 			}
 		}
-		if aws.ToBool(out.IsTruncated) && out.NextContinuationToken != nil {
-			token = out.NextContinuationToken
-			continue
+		if !aws.ToBool(out.IsTruncated) {
+			break
 		}
-		break
+		token, err = nextListingToken(out, seenTokens)
+		if err != nil {
+			return nil, err
+		}
 	}
 	entries := make([]storagecore.Entry, 0, len(entryByPath))
 	for _, entry := range entryByPath {
@@ -555,6 +558,16 @@ func (d *driver) List(ctx context.Context, p string) ([]storagecore.Entry, error
 		return strings.Compare(a.Path, b.Path)
 	})
 	return entries, nil
+}
+
+// nextListingToken rejects a truncated listing that cannot advance to a fresh page.
+func nextListingToken(page *s3.ListObjectsV2Output, seen map[string]struct{}) (*string, error) {
+	next := aws.ToString(page.NextContinuationToken)
+	if _, repeated := seen[next]; next == "" || repeated {
+		return nil, fmt.Errorf("%w: S3 directory listing did not advance", storagecore.ErrUnsupported)
+	}
+	seen[next] = struct{}{}
+	return page.NextContinuationToken, nil
 }
 
 // ListPage paginates the driver's deterministic logical listing.
@@ -605,11 +618,10 @@ func (d *driver) Walk(ctx context.Context, p string, fn func(storagecore.Entry) 
 func (d *driver) walkDirectory(ctx context.Context, requestedPath, prefix string, separateKinds bool, fn func(storagecore.Entry) error) error {
 	entryByPath := map[string]storagecore.Entry{}
 	directoryEntries := entryByPath
-	var seenTokens map[string]struct{}
 	if separateKinds {
 		directoryEntries = map[string]storagecore.Entry{}
-		seenTokens = make(map[string]struct{})
 	}
+	seenTokens := make(map[string]struct{})
 	found := requestedPath == ""
 	var token *string
 	for {
@@ -668,18 +680,13 @@ func (d *driver) walkDirectory(ctx context.Context, requestedPath, prefix string
 				IsDir: false,
 			}
 		}
-		if separateKinds && aws.ToBool(out.IsTruncated) {
-			next := aws.ToString(out.NextContinuationToken)
-			if _, seen := seenTokens[next]; next == "" || seen {
-				return fmt.Errorf("%w: S3 directory listing did not advance", storagecore.ErrUnsupported)
-			}
-			seenTokens[next] = struct{}{}
+		if !aws.ToBool(out.IsTruncated) {
+			break
 		}
-		if aws.ToBool(out.IsTruncated) && out.NextContinuationToken != nil {
-			token = out.NextContinuationToken
-			continue
+		token, err = nextListingToken(out, seenTokens)
+		if err != nil {
+			return err
 		}
-		break
 	}
 	if !found {
 		return fmt.Errorf("%w: object not found", storagecore.ErrNotFound)
