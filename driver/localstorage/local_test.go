@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/goforj/storage/storagecore"
+	"goforj.dev/storage/storagecore"
 )
 
 // TestLocalStorageBuildAndIO verifies construction and basic local file round trips.

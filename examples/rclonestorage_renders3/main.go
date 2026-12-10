@@ -5,7 +5,7 @@ package main
 
 import (
 	"fmt"
-	"github.com/goforj/storage/driver/rclonestorage"
+	"goforj.dev/storage/driver/rclonestorage"
 	"log"
 	"strings"
 )

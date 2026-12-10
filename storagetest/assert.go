@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"testing"
 
-	"github.com/goforj/storage"
+	"goforj.dev/storage"
 )
 
 // AssertExists reports a failure if path is absent from the disk.

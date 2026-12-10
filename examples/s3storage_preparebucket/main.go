@@ -6,7 +6,7 @@ package main
 import (
 	"context"
 	"fmt"
-	"github.com/goforj/storage/driver/s3storage"
+	"goforj.dev/storage/driver/s3storage"
 	"log"
 	"time"
 )

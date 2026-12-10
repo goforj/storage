@@ -23,7 +23,7 @@ import (
 	"google.golang.org/api/option"
 	storageapi "google.golang.org/api/storage/v1"
 
-	"github.com/goforj/storage/storagecore"
+	"goforj.dev/storage/storagecore"
 )
 
 // init registers package integration before callers construct storage.

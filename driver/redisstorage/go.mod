@@ -1,12 +1,12 @@
-module github.com/goforj/storage/driver/redisstorage
+module goforj.dev/storage/driver/redisstorage
 
 go 1.26.0
 
 require (
 	github.com/alicebob/miniredis/v2 v2.40.0
-	github.com/goforj/storage/storagecore v0.19.1
 	github.com/redis/go-redis/v9 v9.24.0
 	github.com/testcontainers/testcontainers-go v0.45.0
+	goforj.dev/storage/storagecore v0.20.0
 )
 
 require (

@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/fsouza/fake-gcs-server/fakestorage"
-	"github.com/goforj/storage/storagecore"
+	"goforj.dev/storage/storagecore"
 )
 
 // TestGCSStorageWithFakeServer verifies CRUD, listing, walking, and emulator URL behavior over HTTP.

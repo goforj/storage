@@ -19,7 +19,7 @@ import (
 	"time"
 
 	"github.com/cloudsoda/go-smb2"
-	"github.com/goforj/storage/storagecore"
+	"goforj.dev/storage/storagecore"
 )
 
 var (

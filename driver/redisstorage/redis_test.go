@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/goforj/storage/storagecore"
+	"goforj.dev/storage/storagecore"
 )
 
 // TestConfigResolvedConfig verifies every Redis config field survives shared resolution.

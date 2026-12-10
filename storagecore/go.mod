@@ -1,3 +1,3 @@
-module github.com/goforj/storage/storagecore
+module goforj.dev/storage/storagecore
 
 go 1.24.4

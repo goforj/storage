@@ -21,7 +21,7 @@ The centralized matrix currently covers:
 - `sftp`
 - representative `rclone_local`
 
-The contract itself lives in `github.com/goforj/storage/storagetest`.
+The contract itself lives in `goforj.dev/storage/storagetest`.
 
 ## Why this module exists
 

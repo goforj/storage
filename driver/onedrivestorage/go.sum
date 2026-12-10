@@ -1,2 +1,2 @@
-github.com/goforj/storage/storagecore v0.19.1 h1:a3FkK4aROLyw6F2/rI55BGTFXpqVXpSzDEbtH/jIE4Y=
-github.com/goforj/storage/storagecore v0.19.1/go.mod h1:n6epEk/dinioVPKa8VkWduaf0b1ggcnycXRmd6nURCY=
+goforj.dev/storage/storagecore v0.20.0 h1:vvM19yFANuxGfTHTYNM3F344mRChLJ/lwLM9gGgheEw=
+goforj.dev/storage/storagecore v0.20.0/go.mod h1:3huF6kpcbf3zERUJYJ9HT1tgLBKKoHMiujdLnPLFXBM=

@@ -3,7 +3,7 @@ package storage
 import (
 	"context"
 
-	"github.com/goforj/storage/storagecore"
+	"goforj.dev/storage/storagecore"
 )
 
 // EntryMutator changes entries on disks that can address files and directories separately.

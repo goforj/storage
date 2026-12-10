@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/goforj/storage/storagecore"
+	"goforj.dev/storage/storagecore"
 )
 
 // init registers package integration before callers construct storage.

@@ -17,12 +17,12 @@ import (
 	"time"
 
 	"github.com/Azure/azure-sdk-for-go/sdk/storage/azblob"
-	"github.com/goforj/storage"
-	"github.com/goforj/storage/driver/azureblobstorage"
-	"github.com/goforj/storage/driver/smbstorage"
-	"github.com/goforj/storage/storagecore"
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/wait"
+	"goforj.dev/storage"
+	"goforj.dev/storage/driver/azureblobstorage"
+	"goforj.dev/storage/driver/smbstorage"
+	"goforj.dev/storage/storagecore"
 )
 
 const (

@@ -1,62 +1,62 @@
-module github.com/goforj/storage/integration
+module goforj.dev/storage/integration
 
 go 1.26.0
 
 require (
 	github.com/Azure/azure-sdk-for-go/sdk/storage/azblob v1.8.3
 	github.com/fsouza/fake-gcs-server v1.56.1
-	github.com/goforj/storage v0.19.1
-	github.com/goforj/storage/driver/azureblobstorage v0.19.1
-	github.com/goforj/storage/driver/ftpstorage v0.19.1
-	github.com/goforj/storage/driver/gcsstorage v0.19.1
-	github.com/goforj/storage/driver/googledrivestorage v0.19.1
-	github.com/goforj/storage/driver/localstorage v0.19.1
-	github.com/goforj/storage/driver/memorystorage v0.19.1
-	github.com/goforj/storage/driver/onedrivestorage v0.19.1
-	github.com/goforj/storage/driver/rclonestorage v0.19.1
-	github.com/goforj/storage/driver/redisstorage v0.19.1
-	github.com/goforj/storage/driver/s3storage v0.19.1
-	github.com/goforj/storage/driver/sftpstorage v0.19.1
-	github.com/goforj/storage/driver/smbstorage v0.19.1
-	github.com/goforj/storage/driver/webdavstorage v0.19.1
-	github.com/goforj/storage/storagecore v0.19.1
-	github.com/goforj/storage/storagetest v0.19.1
 	github.com/goftp/server v0.0.0-20200708154336-f64f7c2d8a42
 	github.com/testcontainers/testcontainers-go v0.45.0
+	goforj.dev/storage v0.20.0
+	goforj.dev/storage/driver/azureblobstorage v0.20.0
+	goforj.dev/storage/driver/ftpstorage v0.20.0
+	goforj.dev/storage/driver/gcsstorage v0.20.0
+	goforj.dev/storage/driver/googledrivestorage v0.20.0
+	goforj.dev/storage/driver/localstorage v0.20.0
+	goforj.dev/storage/driver/memorystorage v0.20.0
+	goforj.dev/storage/driver/onedrivestorage v0.20.0
+	goforj.dev/storage/driver/rclonestorage v0.20.0
+	goforj.dev/storage/driver/redisstorage v0.20.0
+	goforj.dev/storage/driver/s3storage v0.20.0
+	goforj.dev/storage/driver/sftpstorage v0.20.0
+	goforj.dev/storage/driver/smbstorage v0.20.0
+	goforj.dev/storage/driver/webdavstorage v0.20.0
+	goforj.dev/storage/storagecore v0.20.0
+	goforj.dev/storage/storagetest v0.20.0
 	golang.org/x/crypto v0.59.0
 )
 
-replace github.com/goforj/storage/storagetest => ../storagetest
+replace goforj.dev/storage/storagetest => ../storagetest
 
-replace github.com/goforj/storage => ./..
+replace goforj.dev/storage => ./..
 
-replace github.com/goforj/storage/storagecore => ../storagecore
+replace goforj.dev/storage/storagecore => ../storagecore
 
-replace github.com/goforj/storage/driver/azureblobstorage => ../driver/azureblobstorage
+replace goforj.dev/storage/driver/azureblobstorage => ../driver/azureblobstorage
 
-replace github.com/goforj/storage/driver/ftpstorage => ../driver/ftpstorage
+replace goforj.dev/storage/driver/ftpstorage => ../driver/ftpstorage
 
-replace github.com/goforj/storage/driver/gcsstorage => ../driver/gcsstorage
+replace goforj.dev/storage/driver/gcsstorage => ../driver/gcsstorage
 
-replace github.com/goforj/storage/driver/localstorage => ../driver/localstorage
+replace goforj.dev/storage/driver/localstorage => ../driver/localstorage
 
-replace github.com/goforj/storage/driver/memorystorage => ../driver/memorystorage
+replace goforj.dev/storage/driver/memorystorage => ../driver/memorystorage
 
-replace github.com/goforj/storage/driver/rclonestorage => ../driver/rclonestorage
+replace goforj.dev/storage/driver/rclonestorage => ../driver/rclonestorage
 
-replace github.com/goforj/storage/driver/redisstorage => ../driver/redisstorage
+replace goforj.dev/storage/driver/redisstorage => ../driver/redisstorage
 
-replace github.com/goforj/storage/driver/s3storage => ../driver/s3storage
+replace goforj.dev/storage/driver/s3storage => ../driver/s3storage
 
-replace github.com/goforj/storage/driver/sftpstorage => ../driver/sftpstorage
+replace goforj.dev/storage/driver/sftpstorage => ../driver/sftpstorage
 
-replace github.com/goforj/storage/driver/smbstorage => ../driver/smbstorage
+replace goforj.dev/storage/driver/smbstorage => ../driver/smbstorage
 
-replace github.com/goforj/storage/driver/googledrivestorage => ../driver/googledrivestorage
+replace goforj.dev/storage/driver/googledrivestorage => ../driver/googledrivestorage
 
-replace github.com/goforj/storage/driver/onedrivestorage => ../driver/onedrivestorage
+replace goforj.dev/storage/driver/onedrivestorage => ../driver/onedrivestorage
 
-replace github.com/goforj/storage/driver/webdavstorage => ../driver/webdavstorage
+replace goforj.dev/storage/driver/webdavstorage => ../driver/webdavstorage
 
 require (
 	cel.dev/expr v0.25.3 // indirect

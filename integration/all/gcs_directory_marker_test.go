@@ -11,8 +11,8 @@ import (
 	"testing"
 
 	"github.com/fsouza/fake-gcs-server/fakestorage"
-	"github.com/goforj/storage"
-	"github.com/goforj/storage/driver/gcsstorage"
+	"goforj.dev/storage"
+	"goforj.dev/storage/driver/gcsstorage"
 )
 
 // TestGCSDirectoryOperationsPreserveRawObjects checks the GCS JSON API calls against an emulator.

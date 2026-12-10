@@ -8,8 +8,8 @@ import (
 	"log"
 	"os"
 
-	"github.com/goforj/storage"
-	"github.com/goforj/storage/driver/rclonestorage"
+	"goforj.dev/storage"
+	"goforj.dev/storage/driver/rclonestorage"
 )
 
 const inlineConfig = `

@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	"github.com/goforj/storage"
-	"github.com/goforj/storage/driver/memorystorage"
+	"goforj.dev/storage"
+	"goforj.dev/storage/driver/memorystorage"
 )
 
 // Fake returns an in-memory storage backend for tests.

@@ -6,7 +6,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/goforj/storage/storagecore"
+	"goforj.dev/storage/storagecore"
 )
 
 // TestValidateRenameNameRejectsWindowsSpecialPaths verifies the direct leaf

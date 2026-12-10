@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/goforj/storage/storagecore"
+	"goforj.dev/storage/storagecore"
 )
 
 type fullErrorReader struct{ err error }

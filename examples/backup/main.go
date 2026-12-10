@@ -9,9 +9,9 @@ import (
 	"log"
 	"time"
 
-	"github.com/goforj/storage"
-	"github.com/goforj/storage/driver/localstorage"
-	"github.com/goforj/storage/driver/s3storage"
+	"goforj.dev/storage"
+	"goforj.dev/storage/driver/localstorage"
+	"goforj.dev/storage/driver/s3storage"
 )
 
 // main selects the disk and gives the demo a deadline for bucket setup and storage operations.

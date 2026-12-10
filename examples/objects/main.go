@@ -6,9 +6,9 @@ package main
 import (
 	"context"
 	"fmt"
-	"github.com/goforj/storage"
-	"github.com/goforj/storage/driver/s3storage"
-	"github.com/goforj/storage/storagecore"
+	"goforj.dev/storage"
+	"goforj.dev/storage/driver/s3storage"
+	"goforj.dev/storage/storagecore"
 	"log"
 	"strings"
 )

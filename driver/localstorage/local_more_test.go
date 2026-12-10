@@ -9,7 +9,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/goforj/storage/storagecore"
+	"goforj.dev/storage/storagecore"
 )
 
 // TestLocalResolvedConfigAndPrefixValidation verifies config mapping and prefix traversal rejection.

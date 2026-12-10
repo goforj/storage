@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/goforj/storage/storagecore"
+	"goforj.dev/storage/storagecore"
 )
 
 // ErrTooLarge reports that a file exceeds the requested byte limit.

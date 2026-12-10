@@ -9,8 +9,8 @@ import (
 	"os"
 	"strings"
 
-	"github.com/goforj/storage"
-	"github.com/goforj/storage/driver/localstorage"
+	"goforj.dev/storage"
+	"goforj.dev/storage/driver/localstorage"
 )
 
 // main runs a local streaming write and read.

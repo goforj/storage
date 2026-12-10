@@ -5,7 +5,7 @@ package main
 
 import (
 	"context"
-	"github.com/goforj/storage/driver/smbstorage"
+	"goforj.dev/storage/driver/smbstorage"
 	"log"
 	"os"
 )

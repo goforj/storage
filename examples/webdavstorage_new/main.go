@@ -5,7 +5,7 @@ package main
 
 import (
 	"context"
-	"github.com/goforj/storage/driver/webdavstorage"
+	"goforj.dev/storage/driver/webdavstorage"
 	"log"
 	"os"
 )

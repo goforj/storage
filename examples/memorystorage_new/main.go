@@ -5,7 +5,7 @@ package main
 
 import (
 	"context"
-	"github.com/goforj/storage/driver/memorystorage"
+	"goforj.dev/storage/driver/memorystorage"
 	"log"
 )
 

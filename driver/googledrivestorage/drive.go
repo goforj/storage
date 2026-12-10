@@ -17,7 +17,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/goforj/storage/storagecore"
+	"goforj.dev/storage/storagecore"
 )
 
 // Config scopes the disk to a Google Drive folder or Shared Drive.

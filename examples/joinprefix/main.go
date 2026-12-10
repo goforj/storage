@@ -5,7 +5,7 @@ package main
 
 import (
 	"fmt"
-	"github.com/goforj/storage"
+	"goforj.dev/storage"
 )
 
 // main keeps this generated storage example executable so documentation drift fails during compilation.

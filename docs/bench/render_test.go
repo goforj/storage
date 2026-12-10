@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/goforj/storage"
+	"goforj.dev/storage"
 )
 
 // TestRenderBenchmarks exposes benchmark documentation generation behind the benchrender tag.

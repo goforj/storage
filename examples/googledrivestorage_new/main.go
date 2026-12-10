@@ -5,7 +5,7 @@ package main
 
 import (
 	"context"
-	"github.com/goforj/storage/driver/googledrivestorage"
+	"goforj.dev/storage/driver/googledrivestorage"
 	"log"
 	"os"
 )

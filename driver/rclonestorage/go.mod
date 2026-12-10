@@ -1,12 +1,12 @@
-module github.com/goforj/storage/driver/rclonestorage
+module goforj.dev/storage/driver/rclonestorage
 
 go 1.26.0
 
 require (
-	github.com/goforj/storage/storagecore v0.19.1
 	github.com/johannesboyne/gofakes3 v1.3.0
 	github.com/rclone/rclone v1.76.0
 	github.com/unknwon/goconfig v1.0.0
+	goforj.dev/storage/storagecore v0.20.0
 )
 
 require (

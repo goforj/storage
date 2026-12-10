@@ -1,5 +1,5 @@
-module github.com/goforj/storage/driver/googledrivestorage
+module goforj.dev/storage/driver/googledrivestorage
 
 go 1.24.4
 
-require github.com/goforj/storage/storagecore v0.19.1
+require goforj.dev/storage/storagecore v0.20.0

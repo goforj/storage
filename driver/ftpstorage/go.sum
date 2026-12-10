@@ -1,5 +1,3 @@
-github.com/goforj/storage/storagecore v0.19.1 h1:a3FkK4aROLyw6F2/rI55BGTFXpqVXpSzDEbtH/jIE4Y=
-github.com/goforj/storage/storagecore v0.19.1/go.mod h1:n6epEk/dinioVPKa8VkWduaf0b1ggcnycXRmd6nURCY=
 github.com/goftp/file-driver v0.0.0-20180502053751-5d604a0fc0c9 h1:cC0Hbb+18DJ4i6ybqDybvj4wdIDS4vnD0QEci98PgM8=
 github.com/goftp/file-driver v0.0.0-20180502053751-5d604a0fc0c9/go.mod h1:GpOj6zuVBG3Inr9qjEnuVTgBlk2lZ1S9DcoFiXWyKss=
 github.com/goftp/server v0.0.0-20200708154336-f64f7c2d8a42 h1:JdOp2qR5PF4O75tzHeqrwnDDv8oHDptWyTbyYS4fD8E=
@@ -10,3 +8,5 @@ github.com/stretchr/testify v1.12.1 h1:EuwCh5fleGS7H32xRwO3wRGT7DxrDhLAT6FF8MpWD
 github.com/stretchr/testify v1.12.1/go.mod h1:MDEgiDPPsNp5cuIrHPPCyornHKgEVbtFUmoNlxoYthg=
 go.yaml.in/yaml/v3 v3.0.5 h1:N6y/pJk8buWs9NY5ERU2HSMfm+IuD/OtfdAnq6kESPw=
 go.yaml.in/yaml/v3 v3.0.5/go.mod h1:HVTZu1O7/Vkt2N+BFy8Zza+lnLsABggaTM2ZpNIGuKg=
+goforj.dev/storage/storagecore v0.20.0 h1:vvM19yFANuxGfTHTYNM3F344mRChLJ/lwLM9gGgheEw=
+goforj.dev/storage/storagecore v0.20.0/go.mod h1:3huF6kpcbf3zERUJYJ9HT1tgLBKKoHMiujdLnPLFXBM=

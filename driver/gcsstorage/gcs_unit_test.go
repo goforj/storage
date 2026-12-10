@@ -15,7 +15,7 @@ import (
 	"google.golang.org/api/iterator"
 	storageapi "google.golang.org/api/storage/v1"
 
-	"github.com/goforj/storage/storagecore"
+	"goforj.dev/storage/storagecore"
 )
 
 // TestGCSConstructors verifies bucket, prefix, and emulator URL validation.

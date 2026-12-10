@@ -1,5 +1,5 @@
-module github.com/goforj/storage/driver/webdavstorage
+module goforj.dev/storage/driver/webdavstorage
 
 go 1.24.4
 
-require github.com/goforj/storage/storagecore v0.19.1
+require goforj.dev/storage/storagecore v0.20.0

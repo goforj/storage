@@ -5,7 +5,7 @@ package main
 
 import (
 	"context"
-	"github.com/goforj/storage/driver/gcsstorage"
+	"goforj.dev/storage/driver/gcsstorage"
 	"log"
 )
 

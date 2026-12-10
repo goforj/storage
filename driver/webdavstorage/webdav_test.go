@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/goforj/storage/storagecore"
+	"goforj.dev/storage/storagecore"
 )
 
 const responseStart = `<multistatus xmlns="DAV:">`

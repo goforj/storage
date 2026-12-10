@@ -5,7 +5,7 @@ package main
 
 import (
 	"fmt"
-	"github.com/goforj/storage"
+	"goforj.dev/storage"
 	"log"
 )
 
