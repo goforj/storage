@@ -7,8 +7,8 @@ import (
 	"slices"
 	"strings"
 
-	"goforj.dev/storage/storagecore"
 	"github.com/redis/go-redis/v9"
+	"goforj.dev/storage/storagecore"
 )
 
 type indexSchema uint8

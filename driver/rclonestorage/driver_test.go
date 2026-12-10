@@ -11,9 +11,9 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"goforj.dev/storage/storagecore"
 	"github.com/johannesboyne/gofakes3"
 	"github.com/johannesboyne/gofakes3/backend/s3mem"
+	"goforj.dev/storage/storagecore"
 )
 
 // TestRcloneStorageBuildsLocalAndS3Backends verifies rendered local and S3 remotes construct usable stores.

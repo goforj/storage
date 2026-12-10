@@ -9,8 +9,8 @@ import (
 	"sync"
 	"time"
 
-	"goforj.dev/storage/storagecore"
 	"github.com/pkg/sftp"
+	"goforj.dev/storage/storagecore"
 )
 
 const (

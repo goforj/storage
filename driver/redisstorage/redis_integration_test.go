@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"goforj.dev/storage/storagecore"
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/wait"
+	"goforj.dev/storage/storagecore"
 )
 
 // TestRedisStorageBuildAndIO verifies a real Redis container supports construction and object round trips.

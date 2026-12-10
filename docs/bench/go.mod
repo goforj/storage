@@ -4,6 +4,8 @@ go 1.26.0
 
 require (
 	github.com/fsouza/fake-gcs-server v1.56.1
+	github.com/goftp/server v0.0.0-20200708154336-f64f7c2d8a42
+	github.com/testcontainers/testcontainers-go v0.45.0
 	goforj.dev/storage v0.20.0
 	goforj.dev/storage/driver/ftpstorage v0.20.0
 	goforj.dev/storage/driver/gcsstorage v0.20.0
@@ -15,8 +17,6 @@ require (
 	goforj.dev/storage/driver/sftpstorage v0.20.0
 	goforj.dev/storage/storagecore v0.20.0
 	goforj.dev/storage/storagetest v0.20.0
-	github.com/goftp/server v0.0.0-20200708154336-f64f7c2d8a42
-	github.com/testcontainers/testcontainers-go v0.45.0
 )
 
 require (

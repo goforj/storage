@@ -15,8 +15,8 @@ import (
 	"testing"
 	"time"
 
-	"goforj.dev/storage/storagecore"
 	"github.com/jlaffaye/ftp"
+	"goforj.dev/storage/storagecore"
 )
 
 // TestFTPConstructors verifies registry identity, required host validation, and TLS option constraints.

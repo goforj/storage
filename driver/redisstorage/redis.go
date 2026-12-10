@@ -12,8 +12,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"goforj.dev/storage/storagecore"
 	"github.com/redis/go-redis/v9"
+	"goforj.dev/storage/storagecore"
 )
 
 // init registers package integration before callers construct storage.

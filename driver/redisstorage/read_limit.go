@@ -5,8 +5,8 @@ import (
 	"errors"
 	"fmt"
 
-	"goforj.dev/storage/storagecore"
 	"github.com/redis/go-redis/v9"
+	"goforj.dev/storage/storagecore"
 )
 
 const boundedGetScript = `

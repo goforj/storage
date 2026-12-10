@@ -21,6 +21,9 @@ import (
 	"time"
 
 	"github.com/fsouza/fake-gcs-server/fakestorage"
+	"github.com/goftp/server"
+	"github.com/testcontainers/testcontainers-go"
+	"github.com/testcontainers/testcontainers-go/wait"
 	"goforj.dev/storage"
 	"goforj.dev/storage/driver/ftpstorage"
 	"goforj.dev/storage/driver/gcsstorage"
@@ -32,9 +35,6 @@ import (
 	"goforj.dev/storage/driver/sftpstorage"
 	"goforj.dev/storage/storagecore"
 	"goforj.dev/storage/storagetest"
-	"github.com/goftp/server"
-	"github.com/testcontainers/testcontainers-go"
-	"github.com/testcontainers/testcontainers-go/wait"
 	"golang.org/x/crypto/ssh"
 	"golang.org/x/crypto/ssh/knownhosts"
 )
