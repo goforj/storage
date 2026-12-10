@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/Azure/azure-sdk-for-go/sdk/storage/azblob/container"
-	"github.com/goforj/storage/storagecore"
+	"goforj.dev/storage/storagecore"
 )
 
 // azureMoveTree gives directory moves a lossless view of the source namespace.

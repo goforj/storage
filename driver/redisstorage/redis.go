@@ -12,7 +12,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/goforj/storage/storagecore"
+	"goforj.dev/storage/storagecore"
 	"github.com/redis/go-redis/v9"
 )
 

@@ -5,7 +5,7 @@ package main
 
 import (
 	"context"
-	"github.com/goforj/storage/driver/azureblobstorage"
+	"goforj.dev/storage/driver/azureblobstorage"
 	"log"
 	"os"
 )

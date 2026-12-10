@@ -5,7 +5,7 @@ package main
 
 import (
 	"context"
-	"github.com/goforj/storage/driver/dropboxstorage"
+	"goforj.dev/storage/driver/dropboxstorage"
 	"log"
 	"os"
 )

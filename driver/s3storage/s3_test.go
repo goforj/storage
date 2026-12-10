@@ -15,7 +15,7 @@ import (
 	"github.com/johannesboyne/gofakes3/backend/s3mem"
 	"github.com/stretchr/testify/require"
 
-	"github.com/goforj/storage/storagecore"
+	"goforj.dev/storage/storagecore"
 )
 
 // TestS3StorageWithFakeS3 exercises the public driver contract against an HTTP-compatible S3 server.

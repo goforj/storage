@@ -10,7 +10,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/s3/types"
-	"github.com/goforj/storage/storagecore"
+	"goforj.dev/storage/storagecore"
 )
 
 // objectKey preserves opaque keys while keeping all access within the configured prefix.

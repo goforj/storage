@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/goforj/storage/storagecore"
+	"goforj.dev/storage/storagecore"
 )
 
 // TestFTPCanceledOverwrite exercises a hung final reply and recovery through real passive sockets.

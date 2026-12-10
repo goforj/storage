@@ -5,7 +5,7 @@ package main
 
 import (
 	"context"
-	"github.com/goforj/storage/driver/redisstorage"
+	"goforj.dev/storage/driver/redisstorage"
 	"log"
 )
 

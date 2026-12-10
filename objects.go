@@ -1,6 +1,6 @@
 package storage
 
-import "github.com/goforj/storage/storagecore"
+import "goforj.dev/storage/storagecore"
 
 // Objects returns a driver's streaming object capability. Each streaming call
 // takes its own context. Unsupported drivers return ErrUnsupported.

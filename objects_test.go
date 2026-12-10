@@ -6,7 +6,7 @@ import (
 	"io"
 	"testing"
 
-	"github.com/goforj/storage/storagecore"
+	"goforj.dev/storage/storagecore"
 )
 
 // streamFixture exposes the optional capability without adding it to the base Storage interface.

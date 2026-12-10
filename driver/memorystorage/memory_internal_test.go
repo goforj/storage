@@ -7,7 +7,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/goforj/storage/storagecore"
+	"goforj.dev/storage/storagecore"
 )
 
 // TestMemoryRemainingBranches exercises validation, pagination, directory, and

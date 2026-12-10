@@ -1,10 +1,10 @@
-module github.com/goforj/storage/driver/dropboxstorage
+module goforj.dev/storage/driver/dropboxstorage
 
 go 1.26.0
 
 require (
 	github.com/dropbox/dropbox-sdk-go-unofficial/v6 v6.6.4
-	github.com/goforj/storage/storagecore v0.19.1
+	goforj.dev/storage/storagecore v0.20.0
 )
 
 require golang.org/x/oauth2 v0.38.0 // indirect

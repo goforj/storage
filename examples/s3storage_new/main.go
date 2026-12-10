@@ -5,7 +5,7 @@ package main
 
 import (
 	"context"
-	"github.com/goforj/storage/driver/s3storage"
+	"goforj.dev/storage/driver/s3storage"
 	"log"
 )
 

@@ -9,7 +9,7 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/goforj/storage/storagecore"
+	"goforj.dev/storage/storagecore"
 )
 
 // rootedMkdirAll uses Root for every component so each platform retains its

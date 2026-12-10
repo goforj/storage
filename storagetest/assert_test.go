@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/goforj/storage"
+	"goforj.dev/storage"
 )
 
 type recordingTest struct {

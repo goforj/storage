@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/goforj/storage"
+	"goforj.dev/storage"
 )
 
 // RunStorageContractTests executes the shared contract against any Storage implementation.

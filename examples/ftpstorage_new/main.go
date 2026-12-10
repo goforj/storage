@@ -5,7 +5,7 @@ package main
 
 import (
 	"context"
-	"github.com/goforj/storage/driver/ftpstorage"
+	"goforj.dev/storage/driver/ftpstorage"
 	"log"
 	"os"
 )

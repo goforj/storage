@@ -13,7 +13,7 @@ import (
 	"path"
 	"strings"
 
-	"github.com/goforj/storage/storagecore"
+	"goforj.dev/storage/storagecore"
 )
 
 // Config scopes Graph operations to one drive and optionally an existing folder.

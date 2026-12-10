@@ -5,7 +5,7 @@ package main
 
 import (
 	"context"
-	"github.com/goforj/storage/driver/onedrivestorage"
+	"goforj.dev/storage/driver/onedrivestorage"
 	"log"
 	"os"
 )

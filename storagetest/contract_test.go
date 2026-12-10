@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/goforj/storage"
-	"github.com/goforj/storage/storagecore"
+	"goforj.dev/storage"
+	"goforj.dev/storage/storagecore"
 )
 
 type contractMemoryStorage struct {

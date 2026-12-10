@@ -10,8 +10,8 @@ import (
 	"os"
 	"testing"
 
-	"github.com/goforj/storage"
-	"github.com/goforj/storage/storagecore"
+	"goforj.dev/storage"
+	"goforj.dev/storage/storagecore"
 )
 
 // BenchmarkS3Objects compares the byte-slice and streaming APIs against the same RustFS bucket.

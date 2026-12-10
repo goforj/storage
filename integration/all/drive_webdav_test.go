@@ -18,11 +18,11 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/goforj/storage"
-	"github.com/goforj/storage/driver/googledrivestorage"
-	"github.com/goforj/storage/driver/onedrivestorage"
-	"github.com/goforj/storage/driver/webdavstorage"
-	"github.com/goforj/storage/storagecore"
+	"goforj.dev/storage"
+	"goforj.dev/storage/driver/googledrivestorage"
+	"goforj.dev/storage/driver/onedrivestorage"
+	"goforj.dev/storage/driver/webdavstorage"
+	"goforj.dev/storage/storagecore"
 	"golang.org/x/net/webdav"
 )
 

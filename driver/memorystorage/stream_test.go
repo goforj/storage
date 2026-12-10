@@ -8,8 +8,8 @@ import (
 	"testing"
 	"testing/iotest"
 
-	"github.com/goforj/storage/driver/memorystorage"
-	"github.com/goforj/storage/storagecore"
+	"goforj.dev/storage/driver/memorystorage"
+	"goforj.dev/storage/storagecore"
 )
 
 type readerFunc func([]byte) (int, error)

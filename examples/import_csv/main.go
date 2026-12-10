@@ -10,8 +10,8 @@ import (
 	"os"
 	"time"
 
-	"github.com/goforj/storage"
-	"github.com/goforj/storage/driver/s3storage"
+	"goforj.dev/storage"
+	"goforj.dev/storage/driver/s3storage"
 )
 
 // main imports one HTTP response with a deadline for the transfer.

@@ -14,7 +14,7 @@ import (
 
 	storageapi "google.golang.org/api/storage/v1"
 
-	"github.com/goforj/storage/storagecore"
+	"goforj.dev/storage/storagecore"
 )
 
 // TestCursorPageRequests verifies that a short page or directory marker never triggers a second call.

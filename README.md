@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <a href="https://pkg.go.dev/github.com/goforj/storage"><img src="https://pkg.go.dev/badge/github.com/goforj/storage.svg" alt="Go Reference"></a>
+  <a href="https://pkg.go.dev/goforj.dev/storage"><img src="https://pkg.go.dev/badge/goforj.dev/storage.svg" alt="Go Reference"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT"></a>
   <a href="https://github.com/goforj/storage/actions/workflows/ci.yml"><img src="https://github.com/goforj/storage/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="https://golang.org"><img src="https://img.shields.io/badge/go-1.24%2F1.25%2F1.26+-blue?logo=go" alt="Go version"></a>
@@ -39,7 +39,7 @@ Read, write, and list files through one Go interface. Choose a driver for each d
 Write and read a file on a local disk. Open an existing Go module that uses Go 1.25.0 or newer, then add Storage and the local driver.
 
 ```sh
-go get github.com/goforj/storage github.com/goforj/storage/driver/localstorage
+go get goforj.dev/storage goforj.dev/storage/driver/localstorage
 ```
 
 ```go
@@ -50,8 +50,8 @@ import (
 	"fmt"
 	"log"
 
-	"github.com/goforj/storage"
-	"github.com/goforj/storage/driver/localstorage"
+	"goforj.dev/storage"
+	"goforj.dev/storage/driver/localstorage"
 )
 
 func main() {
@@ -112,7 +112,7 @@ Run the same [backup job](examples/backup/README.md) on a local disk or on RustF
 Add the Storage module and the driver you use. For S3, run the following command in your Go module.
 
 ```sh
-go get github.com/goforj/storage github.com/goforj/storage/driver/s3storage
+go get goforj.dev/storage goforj.dev/storage/driver/s3storage
 ```
 
 <a id="capability-matrix"></a>
@@ -124,20 +124,20 @@ All drivers read and write byte slices and support [bounded reads](#getwithlimit
 
 | Driver | Use it for | File copy | File or directory move | Access URL |
 | ---: | --- | --- | --- | --- |
-| <a href="https://pkg.go.dev/github.com/goforj/storage/driver/localstorage"><img src="https://img.shields.io/badge/local-4C8EDA?logo=files&logoColor=white" alt="local"></a> | Files on a local or mounted filesystem | Streamed, atomic replace | Native rename | Unsupported |
-| <a href="https://pkg.go.dev/github.com/goforj/storage/driver/memorystorage"><img src="https://img.shields.io/badge/memory-667085?logo=buffer&logoColor=white" alt="memory"></a> | In-process storage and application tests | In-memory clone | Atomic rekey for files. Directories use copy, then content-checked delete. | Unsupported |
-| <a href="https://pkg.go.dev/github.com/goforj/storage/driver/redisstorage"><img src="https://img.shields.io/badge/redis-CB3837?logo=redis&logoColor=white" alt="redis"></a> | Small blobs shared across processes | Whole value, transactional | Transactional for files. Directories use copy, then revision-checked delete. | Unsupported |
-| <a href="https://pkg.go.dev/github.com/goforj/storage/driver/ftpstorage"><img src="https://img.shields.io/badge/ftp-FF8C00?logo=filezilla&logoColor=white" alt="ftp"></a> | Existing FTP servers | Streamed, staged upload | Server rename | Unsupported |
-| <a href="https://pkg.go.dev/github.com/goforj/storage/driver/sftpstorage"><img src="https://img.shields.io/badge/sftp-1F6FEB?logo=gnu-bash&logoColor=white" alt="sftp"></a> | File transfers over SSH | Streamed, atomic replace | POSIX rename | Unsupported |
-| <a href="https://pkg.go.dev/github.com/goforj/storage/driver/s3storage"><img src="https://img.shields.io/badge/s3-569A31?logo=files&logoColor=white" alt="s3"></a> | Amazon S3 and compatible stores such as RustFS | Server-side, including multipart | Copy, recheck source, then conditional delete | Signed GET, 15 min |
-| <a href="https://pkg.go.dev/github.com/goforj/storage/driver/gcsstorage"><img src="https://img.shields.io/badge/gcs-4285F4?logo=googlecloud&logoColor=white" alt="gcs"></a> | Google Cloud Storage buckets | Server-side, preserves metadata | Copy, then generation-checked delete | Signed GET, 15 min on GCS |
-| <a href="https://pkg.go.dev/github.com/goforj/storage/driver/azureblobstorage"><img src="https://img.shields.io/badge/azureblob-0078D4?logo=files&logoColor=white" alt="azureblob"></a> | Azure Blob Storage containers | Streamed, preserves portable metadata | Copy, then ETag-checked delete | Read SAS, 15 min with account key |
-| <a href="https://pkg.go.dev/github.com/goforj/storage/driver/smbstorage"><img src="https://img.shields.io/badge/smb-2563EB?logo=files&logoColor=white" alt="smb"></a> | Direct connections to Windows and NAS file shares | Streamed, staged replacement | Server rename | Unsupported |
-| <a href="https://pkg.go.dev/github.com/goforj/storage/driver/dropboxstorage"><img src="https://img.shields.io/badge/dropbox-0061FF?logo=dropbox&logoColor=white" alt="dropbox"></a> | Dropbox files and folders | Buffered download and upload | Provider move | Temporary file link |
-| <a href="https://pkg.go.dev/github.com/goforj/storage/driver/googledrivestorage"><img src="https://img.shields.io/badge/googledrive-4285F4?logo=googledrive&logoColor=white" alt="googledrive"></a> | Google Drive folders and Shared Drives | Provider copy, unused destination | Rename or reparent by ID | Unsupported |
-| <a href="https://pkg.go.dev/github.com/goforj/storage/driver/onedrivestorage"><img src="https://img.shields.io/badge/onedrive-0078D4?logo=files&logoColor=white" alt="onedrive"></a> | OneDrive and SharePoint document libraries | Buffered download and upload | Rename or reparent by ID | Unsupported |
-| <a href="https://pkg.go.dev/github.com/goforj/storage/driver/webdavstorage"><img src="https://img.shields.io/badge/webdav-64748B?logo=files&logoColor=white" alt="webdav"></a> | WebDAV collections such as Nextcloud | Server COPY, unused destination | Server MOVE | Unsupported |
-| <a href="https://pkg.go.dev/github.com/goforj/storage/driver/rclonestorage"><img src="https://img.shields.io/badge/rclone-5A45FF?logo=rclone&logoColor=white" alt="rclone"></a> | Any configured Rclone remote, subject to its capabilities | Provider-native or streamed | Native rename for local files when available. Other moves verify the copy before deleting. | Remote-dependent |
+| <a href="https://pkg.go.dev/goforj.dev/storage/driver/localstorage"><img src="https://img.shields.io/badge/local-4C8EDA?logo=files&logoColor=white" alt="local"></a> | Files on a local or mounted filesystem | Streamed, atomic replace | Native rename | Unsupported |
+| <a href="https://pkg.go.dev/goforj.dev/storage/driver/memorystorage"><img src="https://img.shields.io/badge/memory-667085?logo=buffer&logoColor=white" alt="memory"></a> | In-process storage and application tests | In-memory clone | Atomic rekey for files. Directories use copy, then content-checked delete. | Unsupported |
+| <a href="https://pkg.go.dev/goforj.dev/storage/driver/redisstorage"><img src="https://img.shields.io/badge/redis-CB3837?logo=redis&logoColor=white" alt="redis"></a> | Small blobs shared across processes | Whole value, transactional | Transactional for files. Directories use copy, then revision-checked delete. | Unsupported |
+| <a href="https://pkg.go.dev/goforj.dev/storage/driver/ftpstorage"><img src="https://img.shields.io/badge/ftp-FF8C00?logo=filezilla&logoColor=white" alt="ftp"></a> | Existing FTP servers | Streamed, staged upload | Server rename | Unsupported |
+| <a href="https://pkg.go.dev/goforj.dev/storage/driver/sftpstorage"><img src="https://img.shields.io/badge/sftp-1F6FEB?logo=gnu-bash&logoColor=white" alt="sftp"></a> | File transfers over SSH | Streamed, atomic replace | POSIX rename | Unsupported |
+| <a href="https://pkg.go.dev/goforj.dev/storage/driver/s3storage"><img src="https://img.shields.io/badge/s3-569A31?logo=files&logoColor=white" alt="s3"></a> | Amazon S3 and compatible stores such as RustFS | Server-side, including multipart | Copy, recheck source, then conditional delete | Signed GET, 15 min |
+| <a href="https://pkg.go.dev/goforj.dev/storage/driver/gcsstorage"><img src="https://img.shields.io/badge/gcs-4285F4?logo=googlecloud&logoColor=white" alt="gcs"></a> | Google Cloud Storage buckets | Server-side, preserves metadata | Copy, then generation-checked delete | Signed GET, 15 min on GCS |
+| <a href="https://pkg.go.dev/goforj.dev/storage/driver/azureblobstorage"><img src="https://img.shields.io/badge/azureblob-0078D4?logo=files&logoColor=white" alt="azureblob"></a> | Azure Blob Storage containers | Streamed, preserves portable metadata | Copy, then ETag-checked delete | Read SAS, 15 min with account key |
+| <a href="https://pkg.go.dev/goforj.dev/storage/driver/smbstorage"><img src="https://img.shields.io/badge/smb-2563EB?logo=files&logoColor=white" alt="smb"></a> | Direct connections to Windows and NAS file shares | Streamed, staged replacement | Server rename | Unsupported |
+| <a href="https://pkg.go.dev/goforj.dev/storage/driver/dropboxstorage"><img src="https://img.shields.io/badge/dropbox-0061FF?logo=dropbox&logoColor=white" alt="dropbox"></a> | Dropbox files and folders | Buffered download and upload | Provider move | Temporary file link |
+| <a href="https://pkg.go.dev/goforj.dev/storage/driver/googledrivestorage"><img src="https://img.shields.io/badge/googledrive-4285F4?logo=googledrive&logoColor=white" alt="googledrive"></a> | Google Drive folders and Shared Drives | Provider copy, unused destination | Rename or reparent by ID | Unsupported |
+| <a href="https://pkg.go.dev/goforj.dev/storage/driver/onedrivestorage"><img src="https://img.shields.io/badge/onedrive-0078D4?logo=files&logoColor=white" alt="onedrive"></a> | OneDrive and SharePoint document libraries | Buffered download and upload | Rename or reparent by ID | Unsupported |
+| <a href="https://pkg.go.dev/goforj.dev/storage/driver/webdavstorage"><img src="https://img.shields.io/badge/webdav-64748B?logo=files&logoColor=white" alt="webdav"></a> | WebDAV collections such as Nextcloud | Server COPY, unused destination | Server MOVE | Unsupported |
+| <a href="https://pkg.go.dev/goforj.dev/storage/driver/rclonestorage"><img src="https://img.shields.io/badge/rclone-5A45FF?logo=rclone&logoColor=white" alt="rclone"></a> | Any configured Rclone remote, subject to its capabilities | Provider-native or streamed | Native rename for local files when available. Other moves verify the copy before deleting. | Remote-dependent |
 
 If a backend would benefit from a first-class driver, [open an issue](https://github.com/goforj/storage/issues/new) and tell us what you need it to support. For other backends, see the [full list of Rclone backends](https://rclone.org/overview/). See the [inline Rclone example](examples/rclone_local/main.go) for a local write and read.
 
@@ -275,7 +275,7 @@ S3 and GCS accept limits from 1 to 1,000. The provider can return a short or emp
 
 ## API reference
 
-See the [package documentation](https://pkg.go.dev/github.com/goforj/storage) for the full API.
+See the [package documentation](https://pkg.go.dev/goforj.dev/storage) for the full API.
 
 <!-- api:embed:start -->
 

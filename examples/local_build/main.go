@@ -8,7 +8,7 @@ import (
 	"log"
 	"os"
 
-	"github.com/goforj/storage/driver/localstorage"
+	"goforj.dev/storage/driver/localstorage"
 )
 
 // main constructs an isolated local disk and demonstrates a write/read round trip.

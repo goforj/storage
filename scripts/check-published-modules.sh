@@ -43,15 +43,15 @@ for dir in "${published_modules[@]}"; do
     continue
   fi
 
-  if find_matches 'github\.com/goforj/storage[^ ]* v0\.0\.0\b' "$modfile" >/dev/null; then
+  if find_matches 'goforj\.dev/storage[^ ]* v0\.0\.0\b' "$modfile" >/dev/null; then
     echo "invalid sibling v0.0.0 requirement in $modfile" >&2
-    find_matches 'github\.com/goforj/storage[^ ]* v0\.0\.0\b' "$modfile" >&2
+    find_matches 'goforj\.dev/storage[^ ]* v0\.0\.0\b' "$modfile" >&2
     status=1
   fi
 
-  if find_matches '^[[:space:]]*(replace[[:space:]]+)?github\.com/goforj/storage[^[:space:]]*[[:space:]]*=>' "$modfile" >/dev/null; then
+  if find_matches '^[[:space:]]*(replace[[:space:]]+)?goforj\.dev/storage[^[:space:]]*[[:space:]]*=>' "$modfile" >/dev/null; then
     echo "invalid committed sibling replace in $modfile" >&2
-    find_matches '^[[:space:]]*(replace[[:space:]]+)?github\.com/goforj/storage[^[:space:]]*[[:space:]]*=>' "$modfile" >&2
+    find_matches '^[[:space:]]*(replace[[:space:]]+)?goforj\.dev/storage[^[:space:]]*[[:space:]]*=>' "$modfile" >&2
     status=1
   fi
 done

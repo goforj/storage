@@ -3,7 +3,7 @@ package storage
 import (
 	"context"
 
-	"github.com/goforj/storage/storagecore"
+	"goforj.dev/storage/storagecore"
 )
 
 // Storage is the public interface for interacting with a storage backend.

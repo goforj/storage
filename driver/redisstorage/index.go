@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/goforj/storage/storagecore"
+	"goforj.dev/storage/storagecore"
 	"github.com/redis/go-redis/v9"
 )
 

@@ -1,4 +1,4 @@
-module github.com/goforj/storage/driver/azureblobstorage
+module goforj.dev/storage/driver/azureblobstorage
 
 go 1.25.0
 
@@ -6,7 +6,7 @@ require (
 	github.com/Azure/azure-sdk-for-go/sdk/azcore v1.23.3
 	github.com/Azure/azure-sdk-for-go/sdk/azidentity v1.15.0
 	github.com/Azure/azure-sdk-for-go/sdk/storage/azblob v1.8.3
-	github.com/goforj/storage/storagecore v0.19.1
+	goforj.dev/storage/storagecore v0.20.0
 )
 
 require (

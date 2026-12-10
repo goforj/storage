@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/goforj/storage/storagecore"
+	"goforj.dev/storage/storagecore"
 	"github.com/pkg/sftp"
 )
 

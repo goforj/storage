@@ -1,8 +1,8 @@
-module github.com/goforj/storage/driver/localstorage
+module goforj.dev/storage/driver/localstorage
 
 go 1.25.0
 
 require (
-	github.com/goforj/storage/storagecore v0.19.1
+	goforj.dev/storage/storagecore v0.20.0
 	golang.org/x/sys v0.47.0
 )

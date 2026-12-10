@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/goforj/storage"
-	"github.com/goforj/storage/driver/memorystorage"
+	"goforj.dev/storage"
+	"goforj.dev/storage/driver/memorystorage"
 )
 
 // TestFake verifies that the default fake provides an immediately usable in-memory disk.
