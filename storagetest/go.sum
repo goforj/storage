@@ -219,6 +219,12 @@ go.shabbyrobe.org/gocovmerge v0.0.0-20230507111327-fa4f82cfbf4d h1:Ns9kd1Rwzw7t0
 go.shabbyrobe.org/gocovmerge v0.0.0-20230507111327-fa4f82cfbf4d/go.mod h1:92Uoe3l++MlthCm+koNi0tcUCX3anayogF0Pa/sp24k=
 go.yaml.in/yaml/v3 v3.0.5 h1:N6y/pJk8buWs9NY5ERU2HSMfm+IuD/OtfdAnq6kESPw=
 go.yaml.in/yaml/v3 v3.0.5/go.mod h1:HVTZu1O7/Vkt2N+BFy8Zza+lnLsABggaTM2ZpNIGuKg=
+goforj.dev/storage v0.20.0 h1:3QpQ5a5zt2QerHq3Gexfqehol30uwCAynMhBLIiWtBU=
+goforj.dev/storage v0.20.0/go.mod h1:8SRl0sewfweL4NN72vJ0QnA1S6cOMho6xpJ4Rcbe2Ks=
+goforj.dev/storage/driver/memorystorage v0.20.0 h1:ueCQBWRSUuIsj7ZNj3csXvGrUV0WXXzMFXMyHeiy+LA=
+goforj.dev/storage/driver/memorystorage v0.20.0/go.mod h1:nv0ZWdHwNOFZAfcfgmuoaqXNJt0Ui0kk6VlZiRPaA7k=
+goforj.dev/storage/storagecore v0.20.0 h1:vvM19yFANuxGfTHTYNM3F344mRChLJ/lwLM9gGgheEw=
+goforj.dev/storage/storagecore v0.20.0/go.mod h1:3huF6kpcbf3zERUJYJ9HT1tgLBKKoHMiujdLnPLFXBM=
 golang.org/x/crypto v0.0.0-20190308221718-c2843e01d9a2/go.mod h1:djNgcEr1/C05ACkg1iLfiJU5Ep61QUkGW8qpdssI0+w=
 golang.org/x/crypto v0.0.0-20200622213623-75b288015ac9/go.mod h1:LzIPMQfyMNhhGPhUkYOs5KpL4U8rLKemX1yGLhDgUto=
 golang.org/x/crypto v0.59.0 h1:xS2jhqYbzNrpvkWP2YTDf4TJwBy3ykR03i8vFDxEc7c=
