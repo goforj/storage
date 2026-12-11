@@ -22,7 +22,7 @@ jobs:
           - { module: driver/googledrivestorage, go-version: '1.24.4' }
           - { module: driver/onedrivestorage, go-version: '1.24.4' }
           - { module: driver/webdavstorage, go-version: '1.24.4' }
-          - { module: driver/azureblobstorage, go-version: '1.25.0' }
+          - { module: driver/azureblobstorage, go-version: '1.26.0' }
           - { module: driver/smbstorage, go-version: '1.25.0' }
           - { module: driver/dropboxstorage, go-version: '1.26.0' }
           - { module: driver/ftpstorage, go-version: '1.24.4' }

@@ -50,7 +50,6 @@ updates:
   # These modules retain Go 1.25.0.
   - package-ecosystem: gomod
     directories:
-      - /driver/azureblobstorage
       - /driver/localstorage
       - /driver/smbstorage
     schedule:
@@ -76,6 +75,7 @@ updates:
   - package-ecosystem: gomod
     directories:
       - /docs/bench
+      - /driver/azureblobstorage
       - /driver/dropboxstorage
       - /driver/gcsstorage
       - /driver/rclonestorage
