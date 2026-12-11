@@ -72,6 +72,7 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
         with:
           go-version: '1.26.x'
+          check-latest: true
       - run: |
           GOBIN="$RUNNER_TEMP/bin" go install golang.org/x/vuln/cmd/govulncheck@v1.7.0
           PATH="$RUNNER_TEMP/bin:$PATH" bash scripts/test-govulncheck-allowlist.sh
