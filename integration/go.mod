@@ -3,26 +3,26 @@ module goforj.dev/storage/integration
 go 1.26.0
 
 require (
-	github.com/Azure/azure-sdk-for-go/sdk/storage/azblob v1.8.3
+	github.com/Azure/azure-sdk-for-go/sdk/storage/azblob v1.8.4
 	github.com/fsouza/fake-gcs-server v1.56.1
 	github.com/goftp/server v0.0.0-20200708154336-f64f7c2d8a42
 	github.com/testcontainers/testcontainers-go v0.45.0
 	goforj.dev/storage v0.20.0
-	goforj.dev/storage/driver/azureblobstorage v0.20.1
+	goforj.dev/storage/driver/azureblobstorage v0.20.2
 	goforj.dev/storage/driver/ftpstorage v0.20.0
 	goforj.dev/storage/driver/gcsstorage v0.20.0
 	goforj.dev/storage/driver/googledrivestorage v0.20.0
 	goforj.dev/storage/driver/localstorage v0.20.0
 	goforj.dev/storage/driver/memorystorage v0.20.0
 	goforj.dev/storage/driver/onedrivestorage v0.20.0
-	goforj.dev/storage/driver/rclonestorage v0.20.0
-	goforj.dev/storage/driver/redisstorage v0.20.0
+	goforj.dev/storage/driver/rclonestorage v0.20.1
+	goforj.dev/storage/driver/redisstorage v0.20.1
 	goforj.dev/storage/driver/s3storage v0.20.1
 	goforj.dev/storage/driver/sftpstorage v0.20.0
 	goforj.dev/storage/driver/smbstorage v0.20.0
 	goforj.dev/storage/driver/webdavstorage v0.20.0
 	goforj.dev/storage/storagecore v0.20.0
-	goforj.dev/storage/storagetest v0.20.0
+	goforj.dev/storage/storagetest v0.20.1
 	golang.org/x/crypto v0.61.0
 )
 
@@ -69,7 +69,7 @@ require (
 	cloud.google.com/go/pubsub/v2 v2.6.2 // indirect
 	cloud.google.com/go/storage v1.71.1 // indirect
 	dario.cat/mergo v1.0.2 // indirect
-	github.com/Azure/azure-sdk-for-go/sdk/azcore v1.23.3 // indirect
+	github.com/Azure/azure-sdk-for-go/sdk/azcore v1.24.0 // indirect
 	github.com/Azure/azure-sdk-for-go/sdk/azidentity v1.15.0 // indirect
 	github.com/Azure/azure-sdk-for-go/sdk/internal v1.13.0 // indirect
 	github.com/Azure/azure-sdk-for-go/sdk/storage/azfile v1.7.1 // indirect
@@ -146,7 +146,7 @@ require (
 	github.com/docker/go-connections v0.8.2 // indirect
 	github.com/docker/go-units v0.5.0 // indirect
 	github.com/dromara/dongle v1.0.1 // indirect
-	github.com/dropbox/dropbox-sdk-go-unofficial/v6 v6.6.2 // indirect
+	github.com/dropbox/dropbox-sdk-go-unofficial/v6 v6.6.4 // indirect
 	github.com/ebitengine/purego v0.11.1 // indirect
 	github.com/emersion/go-message v0.18.2 // indirect
 	github.com/emersion/go-vcard v0.0.0-20260618161152-d854b7e0e2d3 // indirect
@@ -248,7 +248,7 @@ require (
 	github.com/rclone/Proton-API-Bridge v1.0.5 // indirect
 	github.com/rclone/go-proton-api v1.0.4 // indirect
 	github.com/rclone/rclone v1.76.0 // indirect
-	github.com/redis/go-redis/v9 v9.24.0 // indirect
+	github.com/redis/go-redis/v9 v9.24.1 // indirect
 	github.com/relvacode/iso8601 v1.7.0 // indirect
 	github.com/rfjakob/eme v1.2.0 // indirect
 	github.com/sabhiram/go-gitignore v0.0.0-20210923224102-525f6e181f06 // indirect
@@ -288,7 +288,7 @@ require (
 	go.opentelemetry.io/otel/trace v1.47.0 // indirect
 	go.uber.org/atomic v1.12.0 // indirect
 	go.yaml.in/yaml/v2 v2.4.4 // indirect
-	go.yaml.in/yaml/v3 v3.0.5 // indirect
+	go.yaml.in/yaml/v3 v3.0.6 // indirect
 	golang.org/x/exp v0.0.0-20260813180055-c1d0aacb2297 // indirect
 	golang.org/x/image v0.47.0 // indirect
 	golang.org/x/net v0.65.0

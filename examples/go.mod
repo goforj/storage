@@ -3,9 +3,9 @@ module goforj.dev/storage/examples
 go 1.26.0
 
 require (
-	github.com/Azure/azure-sdk-for-go/sdk/storage/azblob v1.8.3
+	github.com/Azure/azure-sdk-for-go/sdk/storage/azblob v1.8.4
 	goforj.dev/storage v0.20.0
-	goforj.dev/storage/driver/azureblobstorage v0.20.1
+	goforj.dev/storage/driver/azureblobstorage v0.20.2
 	goforj.dev/storage/driver/dropboxstorage v0.20.0
 	goforj.dev/storage/driver/ftpstorage v0.20.0
 	goforj.dev/storage/driver/gcsstorage v0.20.0
@@ -13,8 +13,8 @@ require (
 	goforj.dev/storage/driver/localstorage v0.20.0
 	goforj.dev/storage/driver/memorystorage v0.20.0
 	goforj.dev/storage/driver/onedrivestorage v0.20.0
-	goforj.dev/storage/driver/rclonestorage v0.20.0
-	goforj.dev/storage/driver/redisstorage v0.20.0
+	goforj.dev/storage/driver/rclonestorage v0.20.1
+	goforj.dev/storage/driver/redisstorage v0.20.1
 	goforj.dev/storage/driver/s3storage v0.20.1
 	goforj.dev/storage/driver/sftpstorage v0.20.0
 	goforj.dev/storage/driver/smbstorage v0.20.0
@@ -63,7 +63,7 @@ require (
 	cloud.google.com/go/iam v1.15.1 // indirect
 	cloud.google.com/go/monitoring v1.31.0 // indirect
 	cloud.google.com/go/storage v1.71.1 // indirect
-	github.com/Azure/azure-sdk-for-go/sdk/azcore v1.23.3 // indirect
+	github.com/Azure/azure-sdk-for-go/sdk/azcore v1.24.0 // indirect
 	github.com/Azure/azure-sdk-for-go/sdk/azidentity v1.15.0 // indirect
 	github.com/Azure/azure-sdk-for-go/sdk/internal v1.13.0 // indirect
 	github.com/Azure/azure-sdk-for-go/sdk/storage/azfile v1.7.1 // indirect
@@ -217,7 +217,7 @@ require (
 	github.com/rclone/Proton-API-Bridge v1.0.5 // indirect
 	github.com/rclone/go-proton-api v1.0.4 // indirect
 	github.com/rclone/rclone v1.76.0 // indirect
-	github.com/redis/go-redis/v9 v9.24.0 // indirect
+	github.com/redis/go-redis/v9 v9.24.1 // indirect
 	github.com/relvacode/iso8601 v1.7.0 // indirect
 	github.com/rfjakob/eme v1.2.0 // indirect
 	github.com/sabhiram/go-gitignore v0.0.0-20210923224102-525f6e181f06 // indirect
@@ -256,7 +256,7 @@ require (
 	go.opentelemetry.io/otel/trace v1.47.0 // indirect
 	go.uber.org/atomic v1.12.0 // indirect
 	go.yaml.in/yaml/v2 v2.4.4 // indirect
-	go.yaml.in/yaml/v3 v3.0.5 // indirect
+	go.yaml.in/yaml/v3 v3.0.6 // indirect
 	golang.org/x/crypto v0.61.0 // indirect
 	golang.org/x/exp v0.0.0-20260813180055-c1d0aacb2297 // indirect
 	golang.org/x/image v0.47.0 // indirect
