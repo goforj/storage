@@ -5,7 +5,7 @@ go 1.26.0
 require (
 	github.com/Azure/azure-sdk-for-go/sdk/storage/azblob v1.8.4
 	goforj.dev/storage v0.20.0
-	goforj.dev/storage/driver/azureblobstorage v0.20.1
+	goforj.dev/storage/driver/azureblobstorage v0.20.2
 	goforj.dev/storage/driver/dropboxstorage v0.20.0
 	goforj.dev/storage/driver/ftpstorage v0.20.0
 	goforj.dev/storage/driver/gcsstorage v0.20.0
@@ -13,8 +13,8 @@ require (
 	goforj.dev/storage/driver/localstorage v0.20.0
 	goforj.dev/storage/driver/memorystorage v0.20.0
 	goforj.dev/storage/driver/onedrivestorage v0.20.0
-	goforj.dev/storage/driver/rclonestorage v0.20.0
-	goforj.dev/storage/driver/redisstorage v0.20.0
+	goforj.dev/storage/driver/rclonestorage v0.20.1
+	goforj.dev/storage/driver/redisstorage v0.20.1
 	goforj.dev/storage/driver/s3storage v0.20.1
 	goforj.dev/storage/driver/sftpstorage v0.20.0
 	goforj.dev/storage/driver/smbstorage v0.20.0

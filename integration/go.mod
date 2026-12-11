@@ -8,21 +8,21 @@ require (
 	github.com/goftp/server v0.0.0-20200708154336-f64f7c2d8a42
 	github.com/testcontainers/testcontainers-go v0.45.0
 	goforj.dev/storage v0.20.0
-	goforj.dev/storage/driver/azureblobstorage v0.20.1
+	goforj.dev/storage/driver/azureblobstorage v0.20.2
 	goforj.dev/storage/driver/ftpstorage v0.20.0
 	goforj.dev/storage/driver/gcsstorage v0.20.0
 	goforj.dev/storage/driver/googledrivestorage v0.20.0
 	goforj.dev/storage/driver/localstorage v0.20.0
 	goforj.dev/storage/driver/memorystorage v0.20.0
 	goforj.dev/storage/driver/onedrivestorage v0.20.0
-	goforj.dev/storage/driver/rclonestorage v0.20.0
-	goforj.dev/storage/driver/redisstorage v0.20.0
+	goforj.dev/storage/driver/rclonestorage v0.20.1
+	goforj.dev/storage/driver/redisstorage v0.20.1
 	goforj.dev/storage/driver/s3storage v0.20.1
 	goforj.dev/storage/driver/sftpstorage v0.20.0
 	goforj.dev/storage/driver/smbstorage v0.20.0
 	goforj.dev/storage/driver/webdavstorage v0.20.0
 	goforj.dev/storage/storagecore v0.20.0
-	goforj.dev/storage/storagetest v0.20.0
+	goforj.dev/storage/storagetest v0.20.1
 	golang.org/x/crypto v0.61.0
 )
 
