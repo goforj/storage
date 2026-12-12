@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
 	"os"
 
 	"goforj.dev/storage/driver/localstorage"
@@ -14,7 +13,8 @@ import (
 // main constructs an isolated local disk and demonstrates a write/read round trip.
 func main() {
 	if err := run(context.Background()); err != nil {
-		log.Fatal(err)
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
 	}
 }
 

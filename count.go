@@ -20,20 +20,20 @@ type fileCounterWalker interface {
 //	ctx := context.Background()
 //	disk, err := storage.Build(ctx, memorystorage.Config{})
 //	if err != nil {
-//		log.Fatal(err)
+//		return err
 //	}
 //	defer disk.Close()
 //
 //	if err := disk.Put(ctx, "docs/readme.txt", []byte("hello")); err != nil {
-//		log.Fatal(err)
+//		return err
 //	}
 //	if err := disk.Put(ctx, "docs/archive/guide.txt", []byte("guide")); err != nil {
-//		log.Fatal(err)
+//		return err
 //	}
 //
 //	total, err := storage.CountFiles(ctx, disk, "docs")
 //	if err != nil {
-//		log.Fatal(err)
+//		return err
 //	}
 //	fmt.Println(total)
 //	// 2

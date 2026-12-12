@@ -7,12 +7,12 @@ import (
 	"context"
 	"fmt"
 	"goforj.dev/storage/driver/s3storage"
-	"log"
+	"os"
 	"time"
 )
 
-// main keeps this generated storage example executable so documentation drift fails during compilation.
-func main() {
+// run demonstrates PrepareBucket.
+func run() error {
 	// PrepareBucket creates a missing bucket using the same configuration and credentials as the driver.
 	// Existing buckets are unchanged. Permission failures never trigger a creation attempt.
 
@@ -30,8 +30,17 @@ func main() {
 		SecretAccessKey: "storage-demo-password",
 	}
 	if err := s3storage.PrepareBucket(ctx, cfg); err != nil {
-		log.Fatalf("prepare S3 bucket: %v", err)
+		return fmt.Errorf("prepare S3 bucket: %w", err)
 	}
 	fmt.Println("bucket ready")
 	// bucket ready
+	return nil
+}
+
+// main reports failures after run finishes any deferred cleanup.
+func main() {
+	if err := run(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
 }

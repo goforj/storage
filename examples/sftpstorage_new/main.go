@@ -5,13 +5,13 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"goforj.dev/storage/driver/sftpstorage"
-	"log"
 	"os"
 )
 
-// main keeps this generated storage example executable so documentation drift fails during compilation.
-func main() {
+// run demonstrates New.
+func run() error {
 	// New connects to an SFTP server and verifies its host key. Set SFTP_KEY_PATH to your private key file and SFTP_KNOWN_HOSTS to a known_hosts file that contains the server's key.
 	//
 	// After canceling a write, let cleanup finish before closing the disk. A `.storage-tmp-` file may remain if cleanup cannot reach the server.
@@ -24,7 +24,16 @@ func main() {
 		KnownHostsPath: os.Getenv("SFTP_KNOWN_HOSTS"),
 	})
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 	defer disk.Close()
+	return nil
+}
+
+// main reports failures after run finishes any deferred cleanup.
+func main() {
+	if err := run(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
 }

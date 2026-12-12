@@ -8,11 +8,11 @@ import (
 	"fmt"
 	"goforj.dev/storage"
 	"goforj.dev/storage/driver/memorystorage"
-	"log"
+	"os"
 )
 
-// main keeps this generated storage example executable so documentation drift fails during compilation.
-func main() {
+// run demonstrates ListPage.
+func run() error {
 	// ListPage returns one offset-based page of immediate children under path.
 	// It uses the driver's paging method when available and otherwise pages the result of List.
 	// The limit bounds the returned entries. A driver may still fetch the full listing.
@@ -21,19 +21,19 @@ func main() {
 	// Example: list one child at a time
 	disk, err := storage.Build(context.Background(), memorystorage.Config{})
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 	if err := disk.Put(context.Background(), "docs/a.txt", []byte("a")); err != nil {
-		log.Fatal(err)
+		return err
 	}
 	if err := disk.Put(context.Background(), "docs/b.txt", []byte("b")); err != nil {
-		log.Fatal(err)
+		return err
 	}
 
 	for offset := 0; ; {
 		page, err := storage.ListPage(context.Background(), disk, "docs", offset, 1)
 		if err != nil {
-			log.Fatal(err)
+			return err
 		}
 		for _, entry := range page.Entries {
 			fmt.Println(entry.Path)
@@ -46,5 +46,14 @@ func main() {
 			break
 		}
 		offset += len(page.Entries)
+	}
+	return nil
+}
+
+// main reports failures after run finishes any deferred cleanup.
+func main() {
+	if err := run(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
 	}
 }

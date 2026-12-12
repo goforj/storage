@@ -8,11 +8,11 @@ import (
 	"fmt"
 	"goforj.dev/storage"
 	"goforj.dev/storage/driver/memorystorage"
-	"log"
+	"os"
 )
 
-// main keeps this generated storage example executable so documentation drift fails during compilation.
-func main() {
+// run demonstrates New.
+func run() error {
 	// New opens the configured disks. Set `Default` to one of their names and call `manager.Close()` at shutdown to close them all.
 
 	// Example: build a manager with named disks
@@ -24,27 +24,36 @@ func main() {
 		},
 	})
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 
 	uploads, err := manager.Disk("uploads")
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 
 	if err := uploads.Put(context.Background(), "notes/hello.txt", []byte("hello")); err != nil {
-		log.Fatal(err)
+		return err
 	}
 
 	// Check the same path on the default disk to verify that the disks are independent.
 	exists, err := manager.Default().Exists(context.Background(), "notes/hello.txt")
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 	fmt.Println("On the default disk:", exists)
 	// On the default disk: false
 
 	if err := manager.Close(); err != nil {
-		log.Fatal(err)
+		return err
+	}
+	return nil
+}
+
+// main reports failures after run finishes any deferred cleanup.
+func main() {
+	if err := run(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
 	}
 }

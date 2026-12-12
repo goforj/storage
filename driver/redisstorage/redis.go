@@ -88,7 +88,7 @@ func (c Config) ResolvedConfig() storagecore.ResolvedConfig {
 //		Prefix: "scratch",
 //	})
 //	if err != nil {
-//		log.Fatal(err)
+//		return err
 //	}
 //	defer disk.Close()
 func New(ctx context.Context, cfg Config) (storagecore.Storage, error) {

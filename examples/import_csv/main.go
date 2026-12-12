@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
 	"net/http"
 	"os"
 	"time"
@@ -17,13 +16,16 @@ import (
 // main imports one HTTP response with a deadline for the transfer.
 func main() {
 	if len(os.Args) != 2 {
-		log.Fatal("usage: import_csv <export URL>")
+		fmt.Fprintln(os.Stderr, "usage: import_csv <export URL>")
+		os.Exit(1)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
-	defer cancel()
 
-	if err := run(ctx, os.Args[1]); err != nil {
-		log.Fatal(err)
+	err := run(ctx, os.Args[1])
+	cancel()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
 	}
 }
 

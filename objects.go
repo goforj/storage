@@ -26,12 +26,12 @@ import "goforj.dev/storage/storagecore"
 //		SecretAccessKey: "storage-demo-password",
 //	})
 //	if err != nil {
-//		log.Fatalf("build S3 disk: %v", err)
+//		return fmt.Errorf("build S3 disk: %w", err)
 //	}
 //
 //	objects, err := storage.Objects(disk)
 //	if err != nil {
-//		log.Fatalf("open object streaming API: %v", err)
+//		return fmt.Errorf("open object streaming API: %w", err)
 //	}
 //
 //	// A sized upload requires the exact byte count before the reader is consumed.
@@ -40,7 +40,7 @@ import "goforj.dev/storage/storagecore"
 //		Size: body.Size(),
 //	})
 //	if err != nil {
-//		log.Fatalf("upload object: %v", err)
+//		return fmt.Errorf("upload object: %w", err)
 //	}
 //	fmt.Println(info.Key, info.Size)
 //	// stream.txt 18

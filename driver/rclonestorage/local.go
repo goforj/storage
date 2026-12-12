@@ -18,7 +18,7 @@ type LocalRemote struct {
 //
 //	cfg, err := rclonestorage.RenderLocal(rclonestorage.LocalRemote{Name: "local"})
 //	if err != nil {
-//		log.Fatal(err)
+//		return err
 //	}
 //	fmt.Print(cfg)
 //	// [local]

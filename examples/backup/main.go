@@ -6,7 +6,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"log"
+	"os"
 	"time"
 
 	"goforj.dev/storage"
@@ -21,10 +21,12 @@ func main() {
 	flag.Parse()
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
 
-	if err := run(ctx, *backend, *root); err != nil {
-		log.Fatal(err)
+	err := run(ctx, *backend, *root)
+	cancel()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
 	}
 }
 

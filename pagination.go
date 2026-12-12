@@ -12,19 +12,19 @@ import "context"
 //
 //	disk, err := storage.Build(context.Background(), memorystorage.Config{})
 //	if err != nil {
-//		log.Fatal(err)
+//		return err
 //	}
 //	if err := disk.Put(context.Background(), "docs/a.txt", []byte("a")); err != nil {
-//		log.Fatal(err)
+//		return err
 //	}
 //	if err := disk.Put(context.Background(), "docs/b.txt", []byte("b")); err != nil {
-//		log.Fatal(err)
+//		return err
 //	}
 //
 //	for offset := 0; ; {
 //		page, err := storage.ListPage(context.Background(), disk, "docs", offset, 1)
 //		if err != nil {
-//			log.Fatal(err)
+//			return err
 //		}
 //		for _, entry := range page.Entries {
 //			fmt.Println(entry.Path)

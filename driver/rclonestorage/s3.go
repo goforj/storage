@@ -31,7 +31,7 @@ type S3Remote struct {
 //		SecretAccessKey: "example-secret",
 //	})
 //	if err != nil {
-//		log.Fatal(err)
+//		return err
 //	}
 //
 //	// Show the remote name without logging credentials.

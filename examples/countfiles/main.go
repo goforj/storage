@@ -8,11 +8,11 @@ import (
 	"fmt"
 	"goforj.dev/storage"
 	"goforj.dev/storage/driver/memorystorage"
-	"log"
+	"os"
 )
 
-// main keeps this generated storage example executable so documentation drift fails during compilation.
-func main() {
+// run demonstrates CountFiles.
+func run() error {
 	// CountFiles returns the recursive count of non-directory entries under path.
 	//
 	// CountFiles uses Walk under the hood, so it works across drivers that support
@@ -22,21 +22,30 @@ func main() {
 	ctx := context.Background()
 	disk, err := storage.Build(ctx, memorystorage.Config{})
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 	defer disk.Close()
 
 	if err := disk.Put(ctx, "docs/readme.txt", []byte("hello")); err != nil {
-		log.Fatal(err)
+		return err
 	}
 	if err := disk.Put(ctx, "docs/archive/guide.txt", []byte("guide")); err != nil {
-		log.Fatal(err)
+		return err
 	}
 
 	total, err := storage.CountFiles(ctx, disk, "docs")
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 	fmt.Println(total)
 	// 2
+	return nil
+}
+
+// main reports failures after run finishes any deferred cleanup.
+func main() {
+	if err := run(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
 }

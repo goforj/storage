@@ -8,26 +8,35 @@ import (
 	"fmt"
 	"goforj.dev/storage"
 	"goforj.dev/storage/driver/memorystorage"
-	"log"
+	"os"
 )
 
-// main keeps this generated storage example executable so documentation drift fails during compilation.
-func main() {
+// run demonstrates Put.
+func run() error {
 	// Put writes an object at path, overwriting any existing object.
 
 	// Example: write an object
 	disk, err := storage.Build(context.Background(), memorystorage.Config{})
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 	if err := disk.Put(context.Background(), "docs/readme.txt", []byte("hello")); err != nil {
-		log.Fatal(err)
+		return err
 	}
 
 	entry, err := disk.Stat(context.Background(), "docs/readme.txt")
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 	fmt.Println(entry.Path, entry.Size)
 	// docs/readme.txt 5
+	return nil
+}
+
+// main reports failures after run finishes any deferred cleanup.
+func main() {
+	if err := run(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
 }

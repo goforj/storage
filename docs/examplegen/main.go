@@ -526,6 +526,12 @@ func writeExampleMain(base, slug string, fd *FuncDoc, ex Example, importPath str
 		}
 	}
 
+	fallible := returnsError(ex.Code)
+	if fallible {
+		imports["fmt"] = true
+		imports["os"] = true
+	}
+
 	if len(imports) == 1 {
 		for imp := range imports {
 			buf.WriteString("import " + fmt.Sprintf("%q", imp) + "\n\n")
@@ -543,8 +549,12 @@ func writeExampleMain(base, slug string, fd *FuncDoc, ex Example, importPath str
 		buf.WriteString(")\n\n")
 	}
 
-	buf.WriteString("// main keeps this generated storage example executable so documentation drift fails during compilation.\n")
-	buf.WriteString("func main() {\n")
+	if fallible {
+		fmt.Fprintf(&buf, "// run demonstrates %s.\nfunc run() error {\n", fd.Name)
+	} else {
+		buf.WriteString("// main keeps this generated storage example executable so documentation drift fails during compilation.\n")
+		buf.WriteString("func main() {\n")
+	}
 	if fd.Description != "" {
 		for _, line := range strings.Split(fd.Description, "\n") {
 			buf.WriteString("\t// " + line + "\n")
@@ -561,7 +571,21 @@ func writeExampleMain(base, slug string, fd *FuncDoc, ex Example, importPath str
 			buf.WriteString("\t" + line + "\n")
 		}
 	}
-	buf.WriteString("}\n")
+	if fallible {
+		buf.WriteString(`return nil
+}
+
+// main reports failures after run finishes any deferred cleanup.
+func main() {
+	if err := run(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}
+`)
+	} else {
+		buf.WriteString("}\n")
+	}
 
 	formatted, err := format.Source(buf.Bytes())
 	if err != nil {
@@ -627,4 +651,24 @@ func slugify(label string) string {
 		return "example"
 	}
 	return out
+}
+
+// returnsError distinguishes a snippet's own error returns from returns inside callbacks.
+func returnsError(code string) bool {
+	expr, err := parser.ParseExpr("func() {\n" + code + "\n}")
+	if err != nil {
+		// format.Source reports syntax errors with the complete generated program.
+		return false
+	}
+	found := false
+	ast.Inspect(expr, func(node ast.Node) bool {
+		switch n := node.(type) {
+		case *ast.FuncLit:
+			return n == expr
+		case *ast.ReturnStmt:
+			found = found || len(n.Results) > 0
+		}
+		return !found
+	})
+	return found
 }
