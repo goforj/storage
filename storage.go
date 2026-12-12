@@ -127,8 +127,8 @@ type Storage interface {
 	//	}
 	//	for _, entry := range entries {
 	//		fmt.Println(entry.Path)
+	//		// docs/readme.txt
 	//	}
-	//	// docs/readme.txt
 	List(ctx context.Context, p string) ([]Entry, error)
 
 	// Walk visits entries recursively in deterministic path order.

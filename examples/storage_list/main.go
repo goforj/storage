@@ -32,8 +32,8 @@ func run() error {
 	}
 	for _, entry := range entries {
 		fmt.Println(entry.Path)
+		// docs/readme.txt
 	}
-	// docs/readme.txt
 	return nil
 }
 

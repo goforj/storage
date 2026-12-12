@@ -76,6 +76,13 @@ func run() error {
 
 	ordered := make([]*FuncDoc, 0, len(funcs))
 	for _, fd := range funcs {
+		for _, ex := range fd.Examples {
+			if err := validateExample(ex); err != nil {
+				return err
+			}
+		}
+	}
+	for _, fd := range funcs {
 		sort.Slice(fd.Examples, func(i, j int) bool {
 			return fd.Examples[i].Line < fd.Examples[j].Line
 		})
@@ -671,4 +678,39 @@ func returnsError(code string) bool {
 		return !found
 	})
 	return found
+}
+
+// validateExample checks documented calls before the generator replaces any programs.
+func validateExample(ex Example) error {
+	source := "func() {\n" + ex.Code + "\n}"
+	lines := strings.Split(source, "\n")
+	fset := token.NewFileSet()
+	expr, err := parser.ParseExprFrom(fset, ex.File, source, 0)
+	if err != nil {
+		return fmt.Errorf("%s:%d: invalid example: %w", ex.File, ex.Line, err)
+	}
+	ast.Inspect(expr, func(node ast.Node) bool {
+		call, ok := node.(*ast.CallExpr)
+		if !ok || err != nil {
+			return err == nil
+		}
+		start := fset.PositionFor(call.Fun.Pos(), false)
+		name := source[start.Offset:fset.PositionFor(call.Fun.End(), false).Offset]
+		line := ex.Line + start.Line - 1
+		switch name {
+		case "panic", "log.Fatal", "log.Fatalf", "log.Fatalln", "log.Panic", "log.Panicf", "log.Panicln":
+			err = fmt.Errorf("%s:%d: return the error instead of calling %s", ex.File, line, name)
+		case "fmt.Print", "fmt.Printf", "fmt.Println":
+			end := fset.PositionFor(call.End(), false)
+			comment := strings.TrimSpace(lines[end.Line-1][end.Column-1:])
+			if comment == "" {
+				comment = strings.TrimSpace(lines[end.Line])
+			}
+			if !strings.HasPrefix(comment, "//") || strings.TrimSpace(comment[2:]) == "" {
+				err = fmt.Errorf("%s:%d: show the expected output after %s", ex.File, line, name)
+			}
+		}
+		return err == nil
+	})
+	return err
 }

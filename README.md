@@ -524,8 +524,8 @@ if err != nil {
 }
 for _, entry := range entries {
 	fmt.Println(entry.Path)
+	// docs/readme.txt
 }
-// docs/readme.txt
 ```
 
 ### <a id="storage-walk"></a>Storage.Walk
