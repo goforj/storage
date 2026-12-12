@@ -8,30 +8,39 @@ import (
 	"fmt"
 	"goforj.dev/storage"
 	"goforj.dev/storage/driver/memorystorage"
-	"log"
+	"os"
 )
 
-// main keeps this generated storage example executable so documentation drift fails during compilation.
-func main() {
+// run demonstrates Delete.
+func run() error {
 	// Delete removes the object at path.
 
 	// Example: delete an object
 	disk, err := storage.Build(context.Background(), memorystorage.Config{})
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 	const path = "docs/readme.txt"
 	if err := disk.Put(context.Background(), path, []byte("hello")); err != nil {
-		log.Fatalf("write file: %v", err)
+		return fmt.Errorf("write file: %w", err)
 	}
 	if err := disk.Delete(context.Background(), path); err != nil {
-		log.Fatalf("delete file: %v", err)
+		return fmt.Errorf("delete file: %w", err)
 	}
 
 	exists, err := disk.Exists(context.Background(), path)
 	if err != nil {
-		log.Fatalf("check whether file exists: %v", err)
+		return fmt.Errorf("check whether file exists: %w", err)
 	}
 	fmt.Println(exists)
 	// false
+	return nil
+}
+
+// main reports failures after run finishes any deferred cleanup.
+func main() {
+	if err := run(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
 }

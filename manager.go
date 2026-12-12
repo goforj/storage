@@ -31,28 +31,28 @@ type Manager struct {
 //		},
 //	})
 //	if err != nil {
-//		log.Fatal(err)
+//		return err
 //	}
 //
 //	uploads, err := manager.Disk("uploads")
 //	if err != nil {
-//		log.Fatal(err)
+//		return err
 //	}
 //
 //	if err := uploads.Put(context.Background(), "notes/hello.txt", []byte("hello")); err != nil {
-//		log.Fatal(err)
+//		return err
 //	}
 //
 //	// Check the same path on the default disk to verify that the disks are independent.
 //	exists, err := manager.Default().Exists(context.Background(), "notes/hello.txt")
 //	if err != nil {
-//		log.Fatal(err)
+//		return err
 //	}
 //	fmt.Println("On the default disk:", exists)
 //	// On the default disk: false
 //
 //	if err := manager.Close(); err != nil {
-//		log.Fatal(err)
+//		return err
 //	}
 func New(ctx context.Context, cfg Config) (*Manager, error) {
 	ctx = normalizeContext(ctx)

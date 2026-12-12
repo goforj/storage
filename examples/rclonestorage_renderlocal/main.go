@@ -6,19 +6,28 @@ package main
 import (
 	"fmt"
 	"goforj.dev/storage/driver/rclonestorage"
-	"log"
+	"os"
 )
 
-// main keeps this generated storage example executable so documentation drift fails during compilation.
-func main() {
+// run demonstrates RenderLocal.
+func run() error {
 	// RenderLocal returns ini-formatted rclone config for a local backend.
 
 	// Example: render a local remote
 	cfg, err := rclonestorage.RenderLocal(rclonestorage.LocalRemote{Name: "local"})
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 	fmt.Print(cfg)
 	// [local]
 	// type = local
+	return nil
+}
+
+// main reports failures after run finishes any deferred cleanup.
+func main() {
+	if err := run(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
 }

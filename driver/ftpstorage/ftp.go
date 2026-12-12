@@ -124,7 +124,7 @@ func (c Config) ResolvedConfig() storagecore.ResolvedConfig {
 //		Password: os.Getenv("FTP_PASSWORD"),
 //	})
 //	if err != nil {
-//		log.Fatal(err)
+//		return err
 //	}
 //	defer disk.Close()
 func New(ctx context.Context, cfg Config) (storagecore.Storage, error) {

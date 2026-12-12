@@ -6,11 +6,11 @@ package main
 import (
 	"fmt"
 	"goforj.dev/storage"
-	"log"
+	"os"
 )
 
-// main keeps this generated storage example executable so documentation drift fails during compilation.
-func main() {
+// run demonstrates NormalizePath.
+func run() error {
 	// NormalizePath cleans a user path, normalizes separators, and rejects attempts
 	// to escape the disk root or prefix root.
 	//
@@ -19,8 +19,17 @@ func main() {
 	// Example: normalize a user path
 	path, err := storage.NormalizePath(" /avatars//user-1.png ")
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 	fmt.Println(path)
 	// avatars/user-1.png
+	return nil
+}
+
+// main reports failures after run finishes any deferred cleanup.
+func main() {
+	if err := run(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
 }

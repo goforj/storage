@@ -5,12 +5,13 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"goforj.dev/storage/driver/s3storage"
-	"log"
+	"os"
 )
 
-// main keeps this generated storage example executable so documentation drift fails during compilation.
-func main() {
+// run demonstrates New.
+func run() error {
 	// New prepares an S3 disk for an existing bucket. This example uses the default AWS credential chain.
 
 	// Example: s3 storage
@@ -19,7 +20,16 @@ func main() {
 		Region: "us-east-1",
 	})
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 	defer disk.Close()
+	return nil
+}
+
+// main reports failures after run finishes any deferred cleanup.
+func main() {
+	if err := run(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
 }

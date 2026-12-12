@@ -8,11 +8,11 @@ import (
 	"fmt"
 	"goforj.dev/storage"
 	"goforj.dev/storage/driver/memorystorage"
-	"log"
+	"os"
 )
 
-// main keeps this generated storage example executable so documentation drift fails during compilation.
-func main() {
+// run demonstrates Move.
+func run() error {
 	// Move moves the object or directory tree at src to dst.
 	//
 	// For directory moves implemented as copy and delete, reserve the destination
@@ -25,19 +25,28 @@ func main() {
 	// Example: move an object
 	disk, err := storage.Build(context.Background(), memorystorage.Config{})
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 	if err := disk.Put(context.Background(), "docs/readme.txt", []byte("hello")); err != nil {
-		log.Fatal(err)
+		return err
 	}
 
 	if err := disk.Move(context.Background(), "docs/readme.txt", "archive/readme.txt"); err != nil {
-		log.Fatal(err)
+		return err
 	}
 	data, err := disk.Get(context.Background(), "archive/readme.txt")
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 	fmt.Println(string(data))
 	// hello
+	return nil
+}
+
+// main reports failures after run finishes any deferred cleanup.
+func main() {
+	if err := run(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
 }

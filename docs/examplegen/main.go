@@ -76,6 +76,13 @@ func run() error {
 
 	ordered := make([]*FuncDoc, 0, len(funcs))
 	for _, fd := range funcs {
+		for _, ex := range fd.Examples {
+			if err := validateExample(ex); err != nil {
+				return err
+			}
+		}
+	}
+	for _, fd := range funcs {
 		sort.Slice(fd.Examples, func(i, j int) bool {
 			return fd.Examples[i].Line < fd.Examples[j].Line
 		})
@@ -526,6 +533,12 @@ func writeExampleMain(base, slug string, fd *FuncDoc, ex Example, importPath str
 		}
 	}
 
+	fallible := returnsError(ex.Code)
+	if fallible {
+		imports["fmt"] = true
+		imports["os"] = true
+	}
+
 	if len(imports) == 1 {
 		for imp := range imports {
 			buf.WriteString("import " + fmt.Sprintf("%q", imp) + "\n\n")
@@ -543,8 +556,12 @@ func writeExampleMain(base, slug string, fd *FuncDoc, ex Example, importPath str
 		buf.WriteString(")\n\n")
 	}
 
-	buf.WriteString("// main keeps this generated storage example executable so documentation drift fails during compilation.\n")
-	buf.WriteString("func main() {\n")
+	if fallible {
+		fmt.Fprintf(&buf, "// run demonstrates %s.\nfunc run() error {\n", fd.Name)
+	} else {
+		buf.WriteString("// main keeps this generated storage example executable so documentation drift fails during compilation.\n")
+		buf.WriteString("func main() {\n")
+	}
 	if fd.Description != "" {
 		for _, line := range strings.Split(fd.Description, "\n") {
 			buf.WriteString("\t// " + line + "\n")
@@ -561,7 +578,21 @@ func writeExampleMain(base, slug string, fd *FuncDoc, ex Example, importPath str
 			buf.WriteString("\t" + line + "\n")
 		}
 	}
-	buf.WriteString("}\n")
+	if fallible {
+		buf.WriteString(`return nil
+}
+
+// main reports failures after run finishes any deferred cleanup.
+func main() {
+	if err := run(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}
+`)
+	} else {
+		buf.WriteString("}\n")
+	}
 
 	formatted, err := format.Source(buf.Bytes())
 	if err != nil {
@@ -627,4 +658,59 @@ func slugify(label string) string {
 		return "example"
 	}
 	return out
+}
+
+// returnsError distinguishes a snippet's own error returns from returns inside callbacks.
+func returnsError(code string) bool {
+	expr, err := parser.ParseExpr("func() {\n" + code + "\n}")
+	if err != nil {
+		// format.Source reports syntax errors with the complete generated program.
+		return false
+	}
+	found := false
+	ast.Inspect(expr, func(node ast.Node) bool {
+		switch n := node.(type) {
+		case *ast.FuncLit:
+			return n == expr
+		case *ast.ReturnStmt:
+			found = found || len(n.Results) > 0
+		}
+		return !found
+	})
+	return found
+}
+
+// validateExample checks documented calls before the generator replaces any programs.
+func validateExample(ex Example) error {
+	source := "func() {\n" + ex.Code + "\n}"
+	lines := strings.Split(source, "\n")
+	fset := token.NewFileSet()
+	expr, err := parser.ParseExprFrom(fset, ex.File, source, 0)
+	if err != nil {
+		return fmt.Errorf("%s:%d: invalid example: %w", ex.File, ex.Line, err)
+	}
+	ast.Inspect(expr, func(node ast.Node) bool {
+		call, ok := node.(*ast.CallExpr)
+		if !ok || err != nil {
+			return err == nil
+		}
+		start := fset.PositionFor(call.Fun.Pos(), false)
+		name := source[start.Offset:fset.PositionFor(call.Fun.End(), false).Offset]
+		line := ex.Line + start.Line - 1
+		switch name {
+		case "panic", "log.Fatal", "log.Fatalf", "log.Fatalln", "log.Panic", "log.Panicf", "log.Panicln":
+			err = fmt.Errorf("%s:%d: return the error instead of calling %s", ex.File, line, name)
+		case "fmt.Print", "fmt.Printf", "fmt.Println":
+			end := fset.PositionFor(call.End(), false)
+			comment := strings.TrimSpace(lines[end.Line-1][end.Column-1:])
+			if comment == "" {
+				comment = strings.TrimSpace(lines[end.Line])
+			}
+			if !strings.HasPrefix(comment, "//") || strings.TrimSpace(comment[2:]) == "" {
+				err = fmt.Errorf("%s:%d: show the expected output after %s", ex.File, line, name)
+			}
+		}
+		return err == nil
+	})
+	return err
 }

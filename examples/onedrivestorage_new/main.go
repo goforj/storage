@@ -5,13 +5,13 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"goforj.dev/storage/driver/onedrivestorage"
-	"log"
 	"os"
 )
 
-// main keeps this generated storage example executable so documentation drift fails during compilation.
-func main() {
+// run demonstrates New.
+func run() error {
 	// New prepares a disk using a caller-managed Graph credential.
 	//
 	// Use the document library's drive ID for SharePoint. An empty `DriveID` selects the signed-in user's OneDrive. Uploads and copies are limited to 250 MB.
@@ -24,7 +24,16 @@ func main() {
 		},
 	})
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 	defer disk.Close()
+	return nil
+}
+
+// main reports failures after run finishes any deferred cleanup.
+func main() {
+	if err := run(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
 }

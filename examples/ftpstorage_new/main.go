@@ -5,13 +5,13 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"goforj.dev/storage/driver/ftpstorage"
-	"log"
 	"os"
 )
 
-// main keeps this generated storage example executable so documentation drift fails during compilation.
-func main() {
+// run demonstrates New.
+func run() error {
 	// New connects to an existing FTP server using the supplied credentials.
 	//
 	// Enable `StagedWrites` to publish uploads by rename. This requires server support and rename permission. Interrupted direct uploads can leave a partial file.
@@ -23,7 +23,16 @@ func main() {
 		Password: os.Getenv("FTP_PASSWORD"),
 	})
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 	defer disk.Close()
+	return nil
+}
+
+// main reports failures after run finishes any deferred cleanup.
+func main() {
+	if err := run(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
 }

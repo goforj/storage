@@ -48,60 +48,70 @@ package main
 import (
 	"context"
 	"fmt"
-	"log"
+	"os"
 
 	"goforj.dev/storage"
 	"goforj.dev/storage/driver/localstorage"
 )
 
+// main reports failures after the example has released its resources.
 func main() {
+	if err := run(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}
+
+// run writes and reads a file on the local disk.
+func run() error {
 	ctx := context.Background()
 
 	// The local driver creates the root directory if needed.
 	disk, err := storage.Build(ctx, localstorage.Config{Root: "./data"})
 	if err != nil {
-		log.Fatalf("open local disk: %v", err)
+		return fmt.Errorf("open local disk: %w", err)
 	}
 	defer disk.Close()
 
 	// Paths are relative to the disk root, so this file lives under ./data.
 	const path = "notes/hello.txt"
 	if err := disk.Put(ctx, path, []byte("hello from storage")); err != nil {
-		log.Fatalf("write %s: %v", path, err)
+		return fmt.Errorf("write %s: %w", path, err)
 	}
 
 	body, err := disk.Get(ctx, path)
 	if err != nil {
-		log.Fatalf("read %s: %v", path, err)
+		return fmt.Errorf("read %s: %w", path, err)
 	}
 	fmt.Println(string(body))
 	// hello from storage
+	return nil
 }
 ```
 
 ### Copy, move, and delete
 
-Add these calls at the end of `main`.
+Add these calls before `return nil` in `run`.
 
 ```go
 // Work on a copy so the original stays in notes.
 if err := disk.Copy(ctx, "notes/hello.txt", "notes/hello-copy.txt"); err != nil {
-	log.Fatal(err)
+	return err
 }
 if err := disk.Move(ctx, "notes/hello-copy.txt", "archive/hello.txt"); err != nil {
-	log.Fatal(err)
+	return err
 }
 
 // Read from the destination to verify the move before cleanup.
 archived, err := disk.Get(ctx, "archive/hello.txt")
 if err != nil {
-	log.Fatal(err)
+	return err
 }
 fmt.Println("Archived copy:", string(archived))
 // Archived copy: hello from storage
 
 if err := disk.Delete(ctx, "archive/hello.txt"); err != nil {
-	log.Fatal(err)
+	return err
 }
 ```
 
@@ -275,7 +285,7 @@ S3 and GCS accept limits from 1 to 1,000. The provider can return a short or emp
 
 ## API reference
 
-See the [package documentation](https://pkg.go.dev/goforj.dev/storage) for the full API.
+The snippets below return errors to the caller. See the [package documentation](https://pkg.go.dev/goforj.dev/storage) for the full API.
 
 <!-- api:embed:start -->
 
@@ -304,19 +314,19 @@ Delete removes the object at path.
 ```go
 disk, err := storage.Build(context.Background(), memorystorage.Config{})
 if err != nil {
-	log.Fatal(err)
+	return err
 }
 const path = "docs/readme.txt"
 if err := disk.Put(context.Background(), path, []byte("hello")); err != nil {
-	log.Fatalf("write file: %v", err)
+	return fmt.Errorf("write file: %w", err)
 }
 if err := disk.Delete(context.Background(), path); err != nil {
-	log.Fatalf("delete file: %v", err)
+	return fmt.Errorf("delete file: %w", err)
 }
 
 exists, err := disk.Exists(context.Background(), path)
 if err != nil {
-	log.Fatalf("check whether file exists: %v", err)
+	return fmt.Errorf("check whether file exists: %w", err)
 }
 fmt.Println(exists)
 // false
@@ -329,7 +339,7 @@ Get reads the object at path.
 ```go
 disk, err := storage.Build(context.Background(), memorystorage.Config{})
 if err != nil {
-	log.Fatal(err)
+	return err
 }
 defer disk.Close()
 
@@ -355,18 +365,18 @@ Rclone uses a native rename for local files when available. If the rename is una
 ```go
 disk, err := storage.Build(context.Background(), memorystorage.Config{})
 if err != nil {
-	log.Fatal(err)
+	return err
 }
 if err := disk.Put(context.Background(), "docs/readme.txt", []byte("hello")); err != nil {
-	log.Fatal(err)
+	return err
 }
 
 if err := disk.Move(context.Background(), "docs/readme.txt", "archive/readme.txt"); err != nil {
-	log.Fatal(err)
+	return err
 }
 data, err := disk.Get(context.Background(), "archive/readme.txt")
 if err != nil {
-	log.Fatal(err)
+	return err
 }
 fmt.Println(string(data))
 // hello
@@ -379,15 +389,15 @@ Put writes an object at path, overwriting any existing object.
 ```go
 disk, err := storage.Build(context.Background(), memorystorage.Config{})
 if err != nil {
-	log.Fatal(err)
+	return err
 }
 if err := disk.Put(context.Background(), "docs/readme.txt", []byte("hello")); err != nil {
-	log.Fatal(err)
+	return err
 }
 
 entry, err := disk.Stat(context.Background(), "docs/readme.txt")
 if err != nil {
-	log.Fatal(err)
+	return err
 }
 fmt.Println(entry.Path, entry.Size)
 // docs/readme.txt 5
@@ -400,11 +410,11 @@ URL returns a usable access URL when the driver supports it.
 ```go
 disk, err := storage.Build(context.Background(), memorystorage.Config{})
 if err != nil {
-	log.Fatal(err)
+	return err
 }
 
 if err := disk.Put(context.Background(), "docs/readme.txt", []byte("hello")); err != nil {
-	log.Fatal(err)
+	return err
 }
 
 _, err = disk.URL(context.Background(), "docs/readme.txt")
@@ -425,20 +435,20 @@ recursive traversal.
 ctx := context.Background()
 disk, err := storage.Build(ctx, memorystorage.Config{})
 if err != nil {
-	log.Fatal(err)
+	return err
 }
 defer disk.Close()
 
 if err := disk.Put(ctx, "docs/readme.txt", []byte("hello")); err != nil {
-	log.Fatal(err)
+	return err
 }
 if err := disk.Put(ctx, "docs/archive/guide.txt", []byte("guide")); err != nil {
-	log.Fatal(err)
+	return err
 }
 
 total, err := storage.CountFiles(ctx, disk, "docs")
 if err != nil {
-	log.Fatal(err)
+	return err
 }
 fmt.Println(total)
 // 2
@@ -454,19 +464,19 @@ Use [cursor pagination](#cursor-pagination) to fetch one provider page on S3 or 
 ```go
 disk, err := storage.Build(context.Background(), memorystorage.Config{})
 if err != nil {
-	log.Fatal(err)
+	return err
 }
 if err := disk.Put(context.Background(), "docs/a.txt", []byte("a")); err != nil {
-	log.Fatal(err)
+	return err
 }
 if err := disk.Put(context.Background(), "docs/b.txt", []byte("b")); err != nil {
-	log.Fatal(err)
+	return err
 }
 
 for offset := 0; ; {
 	page, err := storage.ListPage(context.Background(), disk, "docs", offset, 1)
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 	for _, entry := range page.Entries {
 		fmt.Println(entry.Path)
@@ -502,20 +512,20 @@ Each entry path is relative to the disk root. Use Walk to visit descendants.
 ```go
 disk, err := storage.Build(context.Background(), memorystorage.Config{})
 if err != nil {
-	log.Fatal(err)
+	return err
 }
 if err := disk.Put(context.Background(), "docs/readme.txt", []byte("hello")); err != nil {
-	log.Fatal(err)
+	return err
 }
 
 entries, err := disk.List(context.Background(), "docs")
 if err != nil {
-	log.Fatal(err)
+	return err
 }
 for _, entry := range entries {
 	fmt.Println(entry.Path)
+	// docs/readme.txt
 }
-// docs/readme.txt
 ```
 
 ### <a id="storage-walk"></a>Storage.Walk
@@ -525,10 +535,10 @@ Walk visits entries recursively in deterministic path order.
 ```go
 disk, err := storage.Build(context.Background(), memorystorage.Config{})
 if err != nil {
-	log.Fatal(err)
+	return err
 }
 if err := disk.Put(context.Background(), "docs/archive/guide.txt", []byte("hello")); err != nil {
-	log.Fatal(err)
+	return err
 }
 
 if err := disk.Walk(context.Background(), "docs", func(entry storage.Entry) error {
@@ -537,7 +547,7 @@ if err := disk.Walk(context.Background(), "docs", func(entry storage.Entry) erro
 	// docs/archive/guide.txt
 	return nil
 }); err != nil {
-	log.Fatal(err)
+	return err
 }
 ```
 
@@ -552,12 +562,12 @@ ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 defer cancel()
 disk, err := storage.Build(ctx, memorystorage.Config{})
 if err != nil {
-	log.Fatal(err)
+	return err
 }
 defer disk.Close()
 
 if err := disk.Put(ctx, "notes/hello.txt", []byte("hello")); err != nil {
-	log.Fatal(err)
+	return err
 }
 ```
 
@@ -576,28 +586,28 @@ manager, err := storage.New(context.Background(), storage.Config{
 	},
 })
 if err != nil {
-	log.Fatal(err)
+	return err
 }
 
 uploads, err := manager.Disk("uploads")
 if err != nil {
-	log.Fatal(err)
+	return err
 }
 
 if err := uploads.Put(context.Background(), "notes/hello.txt", []byte("hello")); err != nil {
-	log.Fatal(err)
+	return err
 }
 
 // Check the same path on the default disk to verify that the disks are independent.
 exists, err := manager.Default().Exists(context.Background(), "notes/hello.txt")
 if err != nil {
-	log.Fatal(err)
+	return err
 }
 fmt.Println("On the default disk:", exists)
 // On the default disk: false
 
 if err := manager.Close(); err != nil {
-	log.Fatal(err)
+	return err
 }
 ```
 
@@ -635,12 +645,12 @@ disk, err := storage.Build(ctx, s3storage.Config{
 	SecretAccessKey: "storage-demo-password",
 })
 if err != nil {
-	log.Fatalf("build S3 disk: %v", err)
+	return fmt.Errorf("build S3 disk: %w", err)
 }
 
 objects, err := storage.Objects(disk)
 if err != nil {
-	log.Fatalf("open object streaming API: %v", err)
+	return fmt.Errorf("open object streaming API: %w", err)
 }
 
 // A sized upload requires the exact byte count before the reader is consumed.
@@ -649,7 +659,7 @@ info, err := objects.PutObject(ctx, "stream.txt", body, storagecore.PutObjectOpt
 	Size: body.Size(),
 })
 if err != nil {
-	log.Fatalf("upload object: %v", err)
+	return fmt.Errorf("upload object: %w", err)
 }
 fmt.Println(info.Key, info.Size)
 // stream.txt 18
@@ -676,7 +686,7 @@ The empty string and root-like inputs normalize to the logical root.
 ```go
 path, err := storage.NormalizePath(" /avatars//user-1.png ")
 if err != nil {
-	log.Fatal(err)
+	return err
 }
 fmt.Println(path)
 // avatars/user-1.png
@@ -696,7 +706,7 @@ disk, err := azureblobstorage.New(context.Background(), azureblobstorage.Config{
 	ConnectionString: os.Getenv("AZURE_STORAGE_CONNECTION_STRING"),
 })
 if err != nil {
-	log.Fatal(err)
+	return err
 }
 defer disk.Close()
 ```
@@ -710,7 +720,7 @@ disk, err := dropboxstorage.New(context.Background(), dropboxstorage.Config{
 	Token: os.Getenv("DROPBOX_ACCESS_TOKEN"),
 })
 if err != nil {
-	log.Fatal(err)
+	return err
 }
 defer disk.Close()
 ```
@@ -728,7 +738,7 @@ disk, err := ftpstorage.New(context.Background(), ftpstorage.Config{
 	Password: os.Getenv("FTP_PASSWORD"),
 })
 if err != nil {
-	log.Fatal(err)
+	return err
 }
 defer disk.Close()
 ```
@@ -742,7 +752,7 @@ disk, err := gcsstorage.New(context.Background(), gcsstorage.Config{
 	Bucket: "uploads",
 })
 if err != nil {
-	log.Fatal(err)
+	return err
 }
 defer disk.Close()
 ```
@@ -761,7 +771,7 @@ disk, err := googledrivestorage.New(context.Background(), googledrivestorage.Con
 	},
 })
 if err != nil {
-	log.Fatal(err)
+	return err
 }
 defer disk.Close()
 ```
@@ -778,7 +788,7 @@ disk, err := localstorage.New(context.Background(), localstorage.Config{
 	Prefix: "sandbox",
 })
 if err != nil {
-	log.Fatal(err)
+	return err
 }
 defer disk.Close()
 ```
@@ -790,7 +800,7 @@ New constructs in-memory storage.
 ```go
 disk, err := memorystorage.New(context.Background(), memorystorage.Config{})
 if err != nil {
-	log.Fatal(err)
+	return err
 }
 defer disk.Close()
 ```
@@ -809,7 +819,7 @@ disk, err := onedrivestorage.New(context.Background(), onedrivestorage.Config{
 	},
 })
 if err != nil {
-	log.Fatal(err)
+	return err
 }
 defer disk.Close()
 ```
@@ -823,7 +833,7 @@ disk, err := rclonestorage.New(context.Background(), rclonestorage.Config{
 	Remote: "backups:archive",
 })
 if err != nil {
-	log.Fatal(err)
+	return err
 }
 defer disk.Close()
 ```
@@ -840,7 +850,7 @@ disk, err := redisstorage.New(context.Background(), redisstorage.Config{
 	Prefix: "scratch",
 })
 if err != nil {
-	log.Fatal(err)
+	return err
 }
 defer disk.Close()
 ```
@@ -855,7 +865,7 @@ disk, err := s3storage.New(context.Background(), s3storage.Config{
 	Region: "us-east-1",
 })
 if err != nil {
-	log.Fatal(err)
+	return err
 }
 defer disk.Close()
 ```
@@ -879,7 +889,7 @@ cfg := s3storage.Config{
 	SecretAccessKey: "storage-demo-password",
 }
 if err := s3storage.PrepareBucket(ctx, cfg); err != nil {
-	log.Fatalf("prepare S3 bucket: %v", err)
+	return fmt.Errorf("prepare S3 bucket: %w", err)
 }
 fmt.Println("bucket ready")
 // bucket ready
@@ -899,7 +909,7 @@ disk, err := sftpstorage.New(context.Background(), sftpstorage.Config{
 	KnownHostsPath: os.Getenv("SFTP_KNOWN_HOSTS"),
 })
 if err != nil {
-	log.Fatal(err)
+	return err
 }
 defer disk.Close()
 ```
@@ -918,7 +928,7 @@ disk, err := smbstorage.New(context.Background(), smbstorage.Config{
 	Password: os.Getenv("SMB_PASSWORD"),
 })
 if err != nil {
-	log.Fatal(err)
+	return err
 }
 defer disk.Close()
 ```
@@ -936,7 +946,7 @@ disk, err := webdavstorage.New(context.Background(), webdavstorage.Config{
 	Password: os.Getenv("WEBDAV_PASSWORD"),
 })
 if err != nil {
-	log.Fatal(err)
+	return err
 }
 defer disk.Close()
 ```
@@ -950,7 +960,7 @@ RenderLocal returns ini-formatted rclone config for a local backend.
 ```go
 cfg, err := rclonestorage.RenderLocal(rclonestorage.LocalRemote{Name: "local"})
 if err != nil {
-	log.Fatal(err)
+	return err
 }
 fmt.Print(cfg)
 // [local]
@@ -969,7 +979,7 @@ cfg, err := rclonestorage.RenderS3(rclonestorage.S3Remote{
 	SecretAccessKey: "example-secret",
 })
 if err != nil {
-	log.Fatal(err)
+	return err
 }
 
 // Show the remote name without logging credentials.

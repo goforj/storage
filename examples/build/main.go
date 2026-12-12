@@ -5,14 +5,15 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"goforj.dev/storage"
 	"goforj.dev/storage/driver/memorystorage"
-	"log"
+	"os"
 	"time"
 )
 
-// main keeps this generated storage example executable so documentation drift fails during compilation.
-func main() {
+// run demonstrates Build.
+func run() error {
 	// Build opens a standalone disk using ctx for setup.
 
 	// Example: open a disk with a deadline
@@ -20,11 +21,20 @@ func main() {
 	defer cancel()
 	disk, err := storage.Build(ctx, memorystorage.Config{})
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 	defer disk.Close()
 
 	if err := disk.Put(ctx, "notes/hello.txt", []byte("hello")); err != nil {
-		log.Fatal(err)
+		return err
+	}
+	return nil
+}
+
+// main reports failures after run finishes any deferred cleanup.
+func main() {
+	if err := run(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
 	}
 }

@@ -54,7 +54,7 @@ func init() { storagecore.RegisterDriver((Config{}).DriverName(), open) }
 //		Password: os.Getenv("WEBDAV_PASSWORD"),
 //	})
 //	if err != nil {
-//		log.Fatal(err)
+//		return err
 //	}
 //	defer disk.Close()
 func New(ctx context.Context, cfg Config) (storagecore.Storage, error) {

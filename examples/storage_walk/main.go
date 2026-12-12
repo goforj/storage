@@ -8,20 +8,20 @@ import (
 	"fmt"
 	"goforj.dev/storage"
 	"goforj.dev/storage/driver/memorystorage"
-	"log"
+	"os"
 )
 
-// main keeps this generated storage example executable so documentation drift fails during compilation.
-func main() {
+// run demonstrates Walk.
+func run() error {
 	// Walk visits entries recursively in deterministic path order.
 
 	// Example: walk a directory tree
 	disk, err := storage.Build(context.Background(), memorystorage.Config{})
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 	if err := disk.Put(context.Background(), "docs/archive/guide.txt", []byte("hello")); err != nil {
-		log.Fatal(err)
+		return err
 	}
 
 	if err := disk.Walk(context.Background(), "docs", func(entry storage.Entry) error {
@@ -30,6 +30,15 @@ func main() {
 		// docs/archive/guide.txt
 		return nil
 	}); err != nil {
-		log.Fatal(err)
+		return err
+	}
+	return nil
+}
+
+// main reports failures after run finishes any deferred cleanup.
+func main() {
+	if err := run(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
 	}
 }

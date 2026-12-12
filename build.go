@@ -14,12 +14,12 @@ import (
 //	defer cancel()
 //	disk, err := storage.Build(ctx, memorystorage.Config{})
 //	if err != nil {
-//		log.Fatal(err)
+//		return err
 //	}
 //	defer disk.Close()
 //
 //	if err := disk.Put(ctx, "notes/hello.txt", []byte("hello")); err != nil {
-//		log.Fatal(err)
+//		return err
 //	}
 func Build(ctx context.Context, cfg DriverConfig) (Storage, error) {
 	ctx = normalizeContext(ctx)

@@ -9,12 +9,12 @@ import (
 	"goforj.dev/storage"
 	"goforj.dev/storage/driver/s3storage"
 	"goforj.dev/storage/storagecore"
-	"log"
+	"os"
 	"strings"
 )
 
-// main keeps this generated storage example executable so documentation drift fails during compilation.
-func main() {
+// run demonstrates Objects.
+func run() error {
 	// Objects returns a driver's streaming object capability. Each streaming call
 	// takes its own context. Unsupported drivers return ErrUnsupported.
 	//
@@ -37,12 +37,12 @@ func main() {
 		SecretAccessKey: "storage-demo-password",
 	})
 	if err != nil {
-		log.Fatalf("build S3 disk: %v", err)
+		return fmt.Errorf("build S3 disk: %w", err)
 	}
 
 	objects, err := storage.Objects(disk)
 	if err != nil {
-		log.Fatalf("open object streaming API: %v", err)
+		return fmt.Errorf("open object streaming API: %w", err)
 	}
 
 	// A sized upload requires the exact byte count before the reader is consumed.
@@ -51,8 +51,17 @@ func main() {
 		Size: body.Size(),
 	})
 	if err != nil {
-		log.Fatalf("upload object: %v", err)
+		return fmt.Errorf("upload object: %w", err)
 	}
 	fmt.Println(info.Key, info.Size)
 	// stream.txt 18
+	return nil
+}
+
+// main reports failures after run finishes any deferred cleanup.
+func main() {
+	if err := run(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
 }

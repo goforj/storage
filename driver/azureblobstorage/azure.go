@@ -80,7 +80,7 @@ func (d *driver) Close() error { return nil }
 //		ConnectionString: os.Getenv("AZURE_STORAGE_CONNECTION_STRING"),
 //	})
 //	if err != nil {
-//		log.Fatal(err)
+//		return err
 //	}
 //	defer disk.Close()
 func New(ctx context.Context, cfg Config) (storagecore.Storage, error) {

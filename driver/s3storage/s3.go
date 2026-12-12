@@ -119,7 +119,7 @@ func (d *driver) Close() error { return nil }
 //		Region: "us-east-1",
 //	})
 //	if err != nil {
-//		log.Fatal(err)
+//		return err
 //	}
 //	defer disk.Close()
 func New(ctx context.Context, cfg Config) (storagecore.Storage, error) {

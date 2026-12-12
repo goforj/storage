@@ -60,7 +60,7 @@ func (d *driver) Close() error { return nil }
 //
 //	disk, err := memorystorage.New(context.Background(), memorystorage.Config{})
 //	if err != nil {
-//		log.Fatal(err)
+//		return err
 //	}
 //	defer disk.Close()
 func New(ctx context.Context, cfg Config) (storagecore.Storage, error) {

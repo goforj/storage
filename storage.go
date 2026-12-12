@@ -39,7 +39,7 @@ type Storage interface {
 	//
 	//	disk, err := storage.Build(context.Background(), memorystorage.Config{})
 	//	if err != nil {
-	//		log.Fatal(err)
+	//		return err
 	//	}
 	//	defer disk.Close()
 	//
@@ -58,15 +58,15 @@ type Storage interface {
 	//
 	//	disk, err := storage.Build(context.Background(), memorystorage.Config{})
 	//	if err != nil {
-	//		log.Fatal(err)
+	//		return err
 	//	}
 	//	if err := disk.Put(context.Background(), "docs/readme.txt", []byte("hello")); err != nil {
-	//		log.Fatal(err)
+	//		return err
 	//	}
 	//
 	//	entry, err := disk.Stat(context.Background(), "docs/readme.txt")
 	//	if err != nil {
-	//		log.Fatal(err)
+	//		return err
 	//	}
 	//	fmt.Println(entry.Path, entry.Size)
 	//	// docs/readme.txt 5
@@ -82,19 +82,19 @@ type Storage interface {
 	//
 	//	disk, err := storage.Build(context.Background(), memorystorage.Config{})
 	//	if err != nil {
-	//		log.Fatal(err)
+	//		return err
 	//	}
 	//	const path = "docs/readme.txt"
 	//	if err := disk.Put(context.Background(), path, []byte("hello")); err != nil {
-	//		log.Fatalf("write file: %v", err)
+	//		return fmt.Errorf("write file: %w", err)
 	//	}
 	//	if err := disk.Delete(context.Background(), path); err != nil {
-	//		log.Fatalf("delete file: %v", err)
+	//		return fmt.Errorf("delete file: %w", err)
 	//	}
 	//
 	//	exists, err := disk.Exists(context.Background(), path)
 	//	if err != nil {
-	//		log.Fatalf("check whether file exists: %v", err)
+	//		return fmt.Errorf("check whether file exists: %w", err)
 	//	}
 	//	fmt.Println(exists)
 	//	// false
@@ -115,20 +115,20 @@ type Storage interface {
 	//
 	//	disk, err := storage.Build(context.Background(), memorystorage.Config{})
 	//	if err != nil {
-	//		log.Fatal(err)
+	//		return err
 	//	}
 	//	if err := disk.Put(context.Background(), "docs/readme.txt", []byte("hello")); err != nil {
-	//		log.Fatal(err)
+	//		return err
 	//	}
 	//
 	//	entries, err := disk.List(context.Background(), "docs")
 	//	if err != nil {
-	//		log.Fatal(err)
+	//		return err
 	//	}
 	//	for _, entry := range entries {
 	//		fmt.Println(entry.Path)
+	//		// docs/readme.txt
 	//	}
-	//	// docs/readme.txt
 	List(ctx context.Context, p string) ([]Entry, error)
 
 	// Walk visits entries recursively in deterministic path order.
@@ -138,10 +138,10 @@ type Storage interface {
 	//
 	//	disk, err := storage.Build(context.Background(), memorystorage.Config{})
 	//	if err != nil {
-	//		log.Fatal(err)
+	//		return err
 	//	}
 	//	if err := disk.Put(context.Background(), "docs/archive/guide.txt", []byte("hello")); err != nil {
-	//		log.Fatal(err)
+	//		return err
 	//	}
 	//
 	//	if err := disk.Walk(context.Background(), "docs", func(entry storage.Entry) error {
@@ -150,7 +150,7 @@ type Storage interface {
 	//		// docs/archive/guide.txt
 	//		return nil
 	//	}); err != nil {
-	//		log.Fatal(err)
+	//		return err
 	//	}
 	Walk(ctx context.Context, p string, fn func(Entry) error) error
 
@@ -171,18 +171,18 @@ type Storage interface {
 	//
 	//	disk, err := storage.Build(context.Background(), memorystorage.Config{})
 	//	if err != nil {
-	//		log.Fatal(err)
+	//		return err
 	//	}
 	//	if err := disk.Put(context.Background(), "docs/readme.txt", []byte("hello")); err != nil {
-	//		log.Fatal(err)
+	//		return err
 	//	}
 	//
 	//	if err := disk.Move(context.Background(), "docs/readme.txt", "archive/readme.txt"); err != nil {
-	//		log.Fatal(err)
+	//		return err
 	//	}
 	//	data, err := disk.Get(context.Background(), "archive/readme.txt")
 	//	if err != nil {
-	//		log.Fatal(err)
+	//		return err
 	//	}
 	//	fmt.Println(string(data))
 	//	// hello
@@ -195,11 +195,11 @@ type Storage interface {
 	//
 	//	disk, err := storage.Build(context.Background(), memorystorage.Config{})
 	//	if err != nil {
-	//		log.Fatal(err)
+	//		return err
 	//	}
 	//
 	//	if err := disk.Put(context.Background(), "docs/readme.txt", []byte("hello")); err != nil {
-	//		log.Fatal(err)
+	//		return err
 	//	}
 	//
 	//	_, err = disk.URL(context.Background(), "docs/readme.txt")
@@ -295,7 +295,7 @@ type ResolvedConfig = storagecore.ResolvedConfig
 //
 //	path, err := storage.NormalizePath(" /avatars//user-1.png ")
 //	if err != nil {
-//		log.Fatal(err)
+//		return err
 //	}
 //	fmt.Println(path)
 //	// avatars/user-1.png

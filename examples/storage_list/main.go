@@ -8,11 +8,11 @@ import (
 	"fmt"
 	"goforj.dev/storage"
 	"goforj.dev/storage/driver/memorystorage"
-	"log"
+	"os"
 )
 
-// main keeps this generated storage example executable so documentation drift fails during compilation.
-func main() {
+// run demonstrates List.
+func run() error {
 	// List returns immediate children sorted by path. Pass an empty path to list the disk root.
 	//
 	// Each entry path is relative to the disk root. Use Walk to visit descendants.
@@ -20,18 +20,27 @@ func main() {
 	// Example: list a directory
 	disk, err := storage.Build(context.Background(), memorystorage.Config{})
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 	if err := disk.Put(context.Background(), "docs/readme.txt", []byte("hello")); err != nil {
-		log.Fatal(err)
+		return err
 	}
 
 	entries, err := disk.List(context.Background(), "docs")
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 	for _, entry := range entries {
 		fmt.Println(entry.Path)
+		// docs/readme.txt
 	}
-	// docs/readme.txt
+	return nil
+}
+
+// main reports failures after run finishes any deferred cleanup.
+func main() {
+	if err := run(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
 }
