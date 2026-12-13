@@ -6,7 +6,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/redis/go-redis/v9"
+	"github.com/gomodule/redigo/redis"
 	"goforj.dev/storage/storagecore"
 )
 
@@ -17,8 +17,8 @@ func (d *driver) deleteObjectContext(ctx context.Context, key string) error {
 
 // deleteObjectRevision optionally validates the copied revision within the source WATCH.
 func (d *driver) deleteObjectRevision(ctx context.Context, key, revision string) error {
-	return d.watchTransaction(ctx, []string{d.objectKey(key)}, func(tx *redis.Tx) error {
-		exists, err := tx.HExists(ctx, d.objectKey(key), "data").Result()
+	return d.watchTransaction(ctx, []string{d.objectKey(key)}, func(tx *session) error {
+		exists, err := redis.Bool(tx.do(ctx, "HEXISTS", d.objectKey(key), "data"))
 		if err != nil {
 			return err
 		}
@@ -37,7 +37,7 @@ func (d *driver) deleteObjectRevision(ctx context.Context, key, revision string)
 				return storagecore.ErrConflict
 			}
 		}
-		_, err = tx.TxPipelined(ctx, func(pipe redis.Pipeliner) error {
+		err = tx.commit(ctx, func(pipe *batch) error {
 			d.queueUnindexDelete(ctx, pipe, key)
 			d.queuePruneEmptyDirs(ctx, pipe, objectDirs(key))
 			return nil
@@ -55,8 +55,8 @@ func (d *driver) deleteDirectoryContext(ctx context.Context, key string) error {
 		d.versionedDirObjectsKey(key),
 		d.versionedDirChildrenKey(key),
 	}
-	return d.watchTransaction(ctx, watchKeys, func(tx *redis.Tx) error {
-		isObject, err := tx.HExists(ctx, d.objectKey(key), "data").Result()
+	return d.watchTransaction(ctx, watchKeys, func(tx *session) error {
+		isObject, err := redis.Bool(tx.do(ctx, "HEXISTS", d.objectKey(key), "data"))
 		if err != nil {
 			return err
 		}
@@ -73,17 +73,17 @@ func (d *driver) deleteDirectoryContext(ctx context.Context, key string) error {
 		if hasContents {
 			return fmt.Errorf("%w: directory not empty", storagecore.ErrForbidden)
 		}
-		_, err = tx.TxPipelined(ctx, func(pipe redis.Pipeliner) error {
-			pipe.Del(ctx, d.dirObjectsKey(key))
-			pipe.Del(ctx, d.dirChildrenKey(key))
-			pipe.Del(ctx, d.versionedDirObjectsKey(key))
-			pipe.Del(ctx, d.versionedDirChildrenKey(key))
-			pipe.SRem(ctx, d.versionedDirChildrenKey(parentDir(key)), encodeDirChild(key))
-			pipe.SRem(ctx, d.dirChildrenKey(parentDir(key)), encodeDirChild(key))
+		err = tx.commit(ctx, func(pipe *batch) error {
+			pipe.queue("DEL", d.dirObjectsKey(key))
+			pipe.queue("DEL", d.dirChildrenKey(key))
+			pipe.queue("DEL", d.versionedDirObjectsKey(key))
+			pipe.queue("DEL", d.versionedDirChildrenKey(key))
+			pipe.queue("SREM", d.versionedDirChildrenKey(parentDir(key)), encodeDirChild(key))
+			pipe.queue("SREM", d.dirChildrenKey(parentDir(key)), encodeDirChild(key))
 			markers := []any{dirMarkerMember(key), legacyDirMarkerMember(key)}
-			pipe.SRem(ctx, d.versionedDirObjectsKey(""), markers...)
+			pipe.queue("SREM", d.versionedDirObjectsKey(""), markers[0], markers[1])
 			for _, dir := range objectDirs(key) {
-				pipe.SRem(ctx, d.versionedDirObjectsKey(dir), markers...)
+				pipe.queue("SREM", d.versionedDirObjectsKey(dir), markers[0], markers[1])
 			}
 			d.queuePruneEmptyDirs(ctx, pipe, objectDirs(key))
 			return nil
@@ -94,7 +94,7 @@ func (d *driver) deleteDirectoryContext(ctx context.Context, key string) error {
 
 // ensureObjectPath rejects file-directory collisions before metadata is
 // changed, matching filesystems where a path cannot represent both kinds.
-func (d *driver) ensureObjectPath(ctx context.Context, tx *redis.Tx, key string) error {
+func (d *driver) ensureObjectPath(ctx context.Context, tx *session, key string) error {
 	directory, _, err := d.directoryStateInTransaction(ctx, tx, key)
 	if err != nil {
 		return err
@@ -103,7 +103,7 @@ func (d *driver) ensureObjectPath(ctx context.Context, tx *redis.Tx, key string)
 		return fmt.Errorf("%w: destination is a directory", storagecore.ErrForbidden)
 	}
 	for _, parent := range objectDirs(key) {
-		exists, err := tx.HExists(ctx, d.objectKey(parent), "data").Result()
+		exists, err := redis.Bool(tx.do(ctx, "HEXISTS", d.objectKey(parent), "data"))
 		if err != nil {
 			return fmt.Errorf("storage: redis stat: %w", err)
 		}
@@ -116,9 +116,9 @@ func (d *driver) ensureObjectPath(ctx context.Context, tx *redis.Tx, key string)
 
 // ensureDirectoryPath rejects directories that would overlap an object while
 // retaining idempotent MakeDir behavior for existing directories.
-func (d *driver) ensureDirectoryPath(ctx context.Context, client redis.Cmdable, key string) error {
+func (d *driver) ensureDirectoryPath(ctx context.Context, client *session, key string) error {
 	for _, candidate := range append(objectDirs(key), key) {
-		exists, err := client.HExists(ctx, d.objectKey(candidate), "data").Result()
+		exists, err := redis.Bool(client.do(ctx, "HEXISTS", d.objectKey(candidate), "data"))
 		if err != nil {
 			return fmt.Errorf("storage: redis stat: %w", err)
 		}
@@ -152,13 +152,13 @@ func (d *driver) directoryCollisionKeys(key string) []string {
 
 // watchTransaction retries optimistic transactions until they commit or the
 // caller's context ends, making collision checks atomic across Redis clients.
-func (d *driver) watchTransaction(ctx context.Context, keys []string, fn func(*redis.Tx) error) error {
+func (d *driver) watchTransaction(ctx context.Context, keys []string, fn func(*session) error) error {
 	for {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		err := d.client.Watch(ctx, fn, keys...)
-		if errors.Is(err, redis.TxFailedErr) {
+		err := d.client.watch(ctx, fn, keys...)
+		if errors.Is(err, errWatchConflict) {
 			continue
 		}
 		return err
@@ -231,15 +231,15 @@ func (d *driver) DeleteMoveFile(ctx context.Context, src, revision string) error
 }
 
 // moveFileRevision uses the existing hash layout, including legacy objects that lack a modification timestamp.
-func (d *driver) moveFileRevision(ctx context.Context, client redis.Cmdable, key string) (string, string, error) {
-	fields, err := client.HMGet(ctx, d.objectKey(key), "data", "modtime").Result()
+func (d *driver) moveFileRevision(ctx context.Context, client *session, key string) (string, string, error) {
+	fields, err := redis.Values(client.do(ctx, "HMGET", d.objectKey(key), "data", "modtime"))
 	if err != nil {
 		return "", "", err
 	}
-	data, ok := fields[0].(string)
+	data, ok := fields[0].([]byte)
 	if !ok {
 		return "", "", storagecore.ErrNotFound
 	}
-	modified, _ := fields[1].(string)
-	return data, fmt.Sprintf("%x:%s", sha256.Sum256([]byte(data)), modified), nil
+	modified, _ := fields[1].([]byte)
+	return string(data), fmt.Sprintf("%x:%s", sha256.Sum256([]byte(data)), modified), nil
 }

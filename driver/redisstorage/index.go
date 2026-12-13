@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/redis/go-redis/v9"
+	"github.com/gomodule/redigo/redis"
 	"goforj.dev/storage/storagecore"
 )
 
@@ -84,18 +84,18 @@ func (d *driver) childrenSeen(ctx context.Context, key string, seen map[string]s
 }
 
 // childMembersWithClient returns the sorted union of released and v2 child links without trusting either.
-func (d *driver) childMembersWithClient(ctx context.Context, client redis.Cmdable, key string) ([]string, error) {
-	pipe := client.Pipeline()
-	legacy := pipe.SMembers(ctx, d.dirChildrenKey(key))
-	versioned := pipe.SMembers(ctx, d.versionedDirChildrenKey(key))
-	if _, err := pipe.Exec(ctx); err != nil {
+func (d *driver) childMembersWithClient(ctx context.Context, client *session, key string) ([]string, error) {
+	pipe := &batch{session: client}
+	legacy := pipe.members(d.dirChildrenKey(key))
+	versioned := pipe.members(d.versionedDirChildrenKey(key))
+	if err := pipe.exec(ctx); err != nil {
 		return nil, fmt.Errorf("storage: redis list: %w", err)
 	}
 	sources := map[string]struct{}{}
-	for _, child := range legacy.Val() {
+	for _, child := range *legacy {
 		sources[child] = struct{}{}
 	}
-	for _, child := range versioned.Val() {
+	for _, child := range *versioned {
 		sources[child] = struct{}{}
 	}
 	children := make([]string, 0, len(sources))
@@ -230,18 +230,18 @@ func (d *driver) descendants(ctx context.Context, key string) ([]indexedMemberRe
 }
 
 // descendantsWithClient reads both schema generations through one client or watched transaction.
-func (d *driver) descendantsWithClient(ctx context.Context, client redis.Cmdable, key string) ([]indexedMemberRecord, error) {
-	pipe := client.Pipeline()
-	legacy := pipe.SMembers(ctx, d.dirObjectsKey(key))
-	versioned := pipe.SMembers(ctx, d.versionedDirObjectsKey(key))
-	if _, err := pipe.Exec(ctx); err != nil {
+func (d *driver) descendantsWithClient(ctx context.Context, client *session, key string) ([]indexedMemberRecord, error) {
+	pipe := &batch{session: client}
+	legacy := pipe.members(d.dirObjectsKey(key))
+	versioned := pipe.members(d.versionedDirObjectsKey(key))
+	if err := pipe.exec(ctx); err != nil {
 		return nil, fmt.Errorf("storage: redis walk: %w", err)
 	}
-	records := make([]indexedMemberRecord, 0, len(legacy.Val())+len(versioned.Val()))
-	for _, member := range legacy.Val() {
+	records := make([]indexedMemberRecord, 0, len(*legacy)+len(*versioned))
+	for _, member := range *legacy {
 		records = append(records, indexedMemberRecord{member: member, schema: legacyIndex})
 	}
-	for _, member := range versioned.Val() {
+	for _, member := range *versioned {
 		records = append(records, indexedMemberRecord{member: member, schema: versionedIndex})
 	}
 	slices.SortFunc(records, func(a, b indexedMemberRecord) int {
@@ -285,12 +285,12 @@ func (d *driver) dirExistsSeen(ctx context.Context, key string, seen map[string]
 }
 
 // directoryStateInTransaction watches every backing key implied by a stable index snapshot.
-func (d *driver) directoryStateInTransaction(ctx context.Context, tx *redis.Tx, key string) (bool, bool, error) {
+func (d *driver) directoryStateInTransaction(ctx context.Context, tx *session, key string) (bool, bool, error) {
 	return d.directoryStateInTransactionSeen(ctx, tx, key, make(map[string]struct{}))
 }
 
 // directoryStateInTransactionSeen mirrors recursive public visibility while rejecting malicious index cycles.
-func (d *driver) directoryStateInTransactionSeen(ctx context.Context, tx *redis.Tx, key string, seen map[string]struct{}) (bool, bool, error) {
+func (d *driver) directoryStateInTransactionSeen(ctx context.Context, tx *session, key string, seen map[string]struct{}) (bool, bool, error) {
 	if _, ok := seen[key]; ok {
 		return false, false, fmt.Errorf("%w: cyclic directory child index at %q", storagecore.ErrForbidden, d.stripPrefix(key))
 	}
@@ -333,7 +333,7 @@ func (d *driver) directoryStateInTransactionSeen(ctx context.Context, tx *redis.
 }
 
 // directoryRecordsStateInTransaction validates descendant records without recursing through child links.
-func (d *driver) directoryRecordsStateInTransaction(ctx context.Context, tx *redis.Tx, key string) (bool, bool, error) {
+func (d *driver) directoryRecordsStateInTransaction(ctx context.Context, tx *session, key string) (bool, bool, error) {
 	records, err := d.watchedDescendants(ctx, tx, key)
 	if err != nil {
 		return false, false, err
@@ -342,9 +342,9 @@ func (d *driver) directoryRecordsStateInTransaction(ctx context.Context, tx *red
 }
 
 // watchedChildMembers watches child sets and object hashes before returning a stable link snapshot.
-func (d *driver) watchedChildMembers(ctx context.Context, tx *redis.Tx, key string) ([]string, error) {
+func (d *driver) watchedChildMembers(ctx context.Context, tx *session, key string) ([]string, error) {
 	indexKeys := []string{d.dirChildrenKey(key), d.versionedDirChildrenKey(key)}
-	if err := tx.Watch(ctx, indexKeys...).Err(); err != nil {
+	if err := tx.watchKeys(ctx, indexKeys...); err != nil {
 		return nil, fmt.Errorf("storage: redis watch directory children: %w", err)
 	}
 	children, err := d.childMembersWithClient(ctx, tx, key)
@@ -361,7 +361,7 @@ func (d *driver) watchedChildMembers(ctx context.Context, tx *redis.Tx, key stri
 	if len(watchKeys) != 0 {
 		slices.Sort(watchKeys)
 		watchKeys = slices.Compact(watchKeys)
-		if err := tx.Watch(ctx, watchKeys...).Err(); err != nil {
+		if err := tx.watchKeys(ctx, watchKeys...); err != nil {
 			return nil, fmt.Errorf("storage: redis watch child objects: %w", err)
 		}
 	}
@@ -370,15 +370,15 @@ func (d *driver) watchedChildMembers(ctx context.Context, tx *redis.Tx, key stri
 		return nil, err
 	}
 	if !slices.Equal(children, stable) {
-		return nil, redis.TxFailedErr
+		return nil, errWatchConflict
 	}
 	return stable, nil
 }
 
 // watchedDescendants closes stale-index races by watching candidate state before validation.
-func (d *driver) watchedDescendants(ctx context.Context, tx *redis.Tx, key string) ([]indexedMemberRecord, error) {
+func (d *driver) watchedDescendants(ctx context.Context, tx *session, key string) ([]indexedMemberRecord, error) {
 	indexKeys := []string{d.dirObjectsKey(key), d.versionedDirObjectsKey(key)}
-	if err := tx.Watch(ctx, indexKeys...).Err(); err != nil {
+	if err := tx.watchKeys(ctx, indexKeys...); err != nil {
 		return nil, fmt.Errorf("storage: redis watch directory indexes: %w", err)
 	}
 	records, err := d.descendantsWithClient(ctx, tx, key)
@@ -387,7 +387,7 @@ func (d *driver) watchedDescendants(ctx context.Context, tx *redis.Tx, key strin
 	}
 	watchKeys := d.indexedMemberWatchKeys(records)
 	if len(watchKeys) != 0 {
-		if err := tx.Watch(ctx, watchKeys...).Err(); err != nil {
+		if err := tx.watchKeys(ctx, watchKeys...); err != nil {
 			return nil, fmt.Errorf("storage: redis watch indexed state: %w", err)
 		}
 	}
@@ -396,7 +396,7 @@ func (d *driver) watchedDescendants(ctx context.Context, tx *redis.Tx, key strin
 		return nil, err
 	}
 	if !slices.Equal(records, stable) {
-		return nil, redis.TxFailedErr
+		return nil, errWatchConflict
 	}
 	return stable, nil
 }
@@ -439,7 +439,7 @@ func (d *driver) indexedMemberWatchKeys(records []indexedMemberRecord) []string 
 }
 
 // directoryStateFromRecords reports directory existence and whether a verified descendant exists.
-func (d *driver) directoryStateFromRecords(ctx context.Context, client redis.Cmdable, key string, records []indexedMemberRecord) (bool, bool, error) {
+func (d *driver) directoryStateFromRecords(ctx context.Context, client *session, key string, records []indexedMemberRecord) (bool, bool, error) {
 	exists := key == ""
 	hasContents := false
 	for _, record := range records {
@@ -469,7 +469,7 @@ func (d *driver) resolveIndexedMember(ctx context.Context, record indexedMemberR
 }
 
 // resolveIndexedMemberWithClient validates an index candidate on the transaction connection when required.
-func (d *driver) resolveIndexedMemberWithClient(ctx context.Context, client redis.Cmdable, record indexedMemberRecord) ([]indexedCandidate, error) {
+func (d *driver) resolveIndexedMemberWithClient(ctx context.Context, client *session, record indexedMemberRecord) ([]indexedCandidate, error) {
 	if record.schema == versionedIndex {
 		key, marker, err := parseIndexedMember(record.member)
 		if err != nil {
@@ -540,15 +540,15 @@ func (d *driver) legacyDirectoryMarkerValid(ctx context.Context, key string) (bo
 }
 
 // legacyDirectoryMarkerValidWithClient treats the exact parent link as the deletion and recreation authority.
-func (d *driver) legacyDirectoryMarkerValidWithClient(ctx context.Context, client redis.Cmdable, key string) (bool, error) {
-	pipe := client.Pipeline()
-	self := pipe.SMembers(ctx, d.dirObjectsKey(key))
-	parent := pipe.SIsMember(ctx, d.dirChildrenKey(parentDir(key)), encodeDirChild(key))
-	if _, err := pipe.Exec(ctx); err != nil {
+func (d *driver) legacyDirectoryMarkerValidWithClient(ctx context.Context, client *session, key string) (bool, error) {
+	pipe := &batch{session: client}
+	self := pipe.members(d.dirObjectsKey(key))
+	parent := pipe.contains(d.dirChildrenKey(parentDir(key)), encodeDirChild(key))
+	if err := pipe.exec(ctx); err != nil {
 		return false, fmt.Errorf("storage: redis stat: %w", err)
 	}
-	hasSelfMarker := slices.Contains(self.Val(), dirMarkerMember(key)) || slices.Contains(self.Val(), legacyDirMarkerMember(key))
-	return hasSelfMarker && parent.Val(), nil
+	hasSelfMarker := slices.Contains(*self, dirMarkerMember(key)) || slices.Contains(*self, legacyDirMarkerMember(key))
+	return hasSelfMarker && *parent, nil
 }
 
 // versionedDirectoryMarkerValid requires both links written by the v2 directory transaction.
@@ -557,15 +557,15 @@ func (d *driver) versionedDirectoryMarkerValid(ctx context.Context, key string) 
 }
 
 // versionedDirectoryMarkerValidWithClient validates both v2 links on one transaction connection.
-func (d *driver) versionedDirectoryMarkerValidWithClient(ctx context.Context, client redis.Cmdable, key string) (bool, error) {
+func (d *driver) versionedDirectoryMarkerValidWithClient(ctx context.Context, client *session, key string) (bool, error) {
 	marker := dirMarkerMember(key)
-	pipe := client.Pipeline()
-	self := pipe.SIsMember(ctx, d.versionedDirObjectsKey(key), marker)
-	parent := pipe.SIsMember(ctx, d.versionedDirChildrenKey(parentDir(key)), encodeDirChild(key))
-	if _, err := pipe.Exec(ctx); err != nil {
+	pipe := &batch{session: client}
+	self := pipe.contains(d.versionedDirObjectsKey(key), marker)
+	parent := pipe.contains(d.versionedDirChildrenKey(parentDir(key)), encodeDirChild(key))
+	if err := pipe.exec(ctx); err != nil {
 		return false, fmt.Errorf("storage: redis stat: %w", err)
 	}
-	return self.Val() && parent.Val(), nil
+	return *self && *parent, nil
 }
 
 // dirMarkerMember encodes a v1 typed directory member without colliding with ordinary names.
@@ -610,58 +610,58 @@ func parseIndexedMember(member string) (string, bool, error) {
 }
 
 // indexPut writes an object's hierarchy only to collision-free v2 index sets.
-func (d *driver) indexPut(ctx context.Context, pipe redis.Pipeliner, key string) {
+func (d *driver) indexPut(ctx context.Context, pipe *batch, key string) {
 	dirs := objectDirs(key)
 	member := objectMember(key)
-	pipe.SAdd(ctx, d.versionedDirObjectsKey(""), member)
+	pipe.queue("SADD", d.versionedDirObjectsKey(""), member)
 	if len(dirs) == 0 {
-		pipe.SAdd(ctx, d.versionedDirChildrenKey(""), encodeFileChild(key))
+		pipe.queue("SADD", d.versionedDirChildrenKey(""), encodeFileChild(key))
 		return
 	}
 	for _, dir := range dirs {
-		pipe.SAdd(ctx, d.versionedDirObjectsKey(dir), member)
+		pipe.queue("SADD", d.versionedDirObjectsKey(dir), member)
 	}
-	pipe.SAdd(ctx, d.versionedDirChildrenKey(""), encodeDirChild(dirs[0]))
+	pipe.queue("SADD", d.versionedDirChildrenKey(""), encodeDirChild(dirs[0]))
 	for i := 0; i < len(dirs)-1; i++ {
-		pipe.SAdd(ctx, d.versionedDirChildrenKey(dirs[i]), encodeDirChild(dirs[i+1]))
+		pipe.queue("SADD", d.versionedDirChildrenKey(dirs[i]), encodeDirChild(dirs[i+1]))
 	}
-	pipe.SAdd(ctx, d.versionedDirChildrenKey(dirs[len(dirs)-1]), encodeFileChild(key))
+	pipe.queue("SADD", d.versionedDirChildrenKey(dirs[len(dirs)-1]), encodeFileChild(key))
 }
 
 // indexDir records explicit directories only in v2 so reserved-looking paths remain ordinary names.
-func (d *driver) indexDir(ctx context.Context, pipe redis.Pipeliner, key string) {
+func (d *driver) indexDir(ctx context.Context, pipe *batch, key string) {
 	marker := dirMarkerMember(key)
-	pipe.SAdd(ctx, d.versionedDirObjectsKey(""), marker)
+	pipe.queue("SADD", d.versionedDirObjectsKey(""), marker)
 	dirs := objectDirs(key)
 	for _, dir := range dirs {
-		pipe.SAdd(ctx, d.versionedDirObjectsKey(dir), marker)
+		pipe.queue("SADD", d.versionedDirObjectsKey(dir), marker)
 	}
-	pipe.SAdd(ctx, d.versionedDirObjectsKey(key), marker)
+	pipe.queue("SADD", d.versionedDirObjectsKey(key), marker)
 	if len(dirs) == 0 {
-		pipe.SAdd(ctx, d.versionedDirChildrenKey(""), encodeDirChild(key))
+		pipe.queue("SADD", d.versionedDirChildrenKey(""), encodeDirChild(key))
 		return
 	}
-	pipe.SAdd(ctx, d.versionedDirChildrenKey(""), encodeDirChild(dirs[0]))
+	pipe.queue("SADD", d.versionedDirChildrenKey(""), encodeDirChild(dirs[0]))
 	for i := 0; i < len(dirs)-1; i++ {
-		pipe.SAdd(ctx, d.versionedDirChildrenKey(dirs[i]), encodeDirChild(dirs[i+1]))
+		pipe.queue("SADD", d.versionedDirChildrenKey(dirs[i]), encodeDirChild(dirs[i+1]))
 	}
-	pipe.SAdd(ctx, d.versionedDirChildrenKey(dirs[len(dirs)-1]), encodeDirChild(key))
+	pipe.queue("SADD", d.versionedDirChildrenKey(dirs[len(dirs)-1]), encodeDirChild(key))
 }
 
 // queueUnindexDelete removes v2 metadata and only legacy members proven unable to alias typed entries.
-func (d *driver) queueUnindexDelete(ctx context.Context, pipe redis.Pipeliner, key string) {
-	pipe.Del(ctx, d.objectKey(key))
-	pipe.SRem(ctx, d.versionedDirObjectsKey(""), objectMember(key))
-	pipe.SRem(ctx, d.versionedDirChildrenKey(parentDir(key)), encodeFileChild(key))
+func (d *driver) queueUnindexDelete(ctx context.Context, pipe *batch, key string) {
+	pipe.queue("DEL", d.objectKey(key))
+	pipe.queue("SREM", d.versionedDirObjectsKey(""), objectMember(key))
+	pipe.queue("SREM", d.versionedDirChildrenKey(parentDir(key)), encodeFileChild(key))
 	for _, dir := range objectDirs(key) {
-		pipe.SRem(ctx, d.versionedDirObjectsKey(dir), objectMember(key))
+		pipe.queue("SREM", d.versionedDirObjectsKey(dir), objectMember(key))
 	}
 
 	if legacy, ok := unambiguousLegacyObjectMember(key); ok {
-		pipe.SRem(ctx, d.dirObjectsKey(""), legacy)
-		pipe.SRem(ctx, d.dirChildrenKey(parentDir(key)), encodeFileChild(key))
+		pipe.queue("SREM", d.dirObjectsKey(""), legacy)
+		pipe.queue("SREM", d.dirChildrenKey(parentDir(key)), encodeFileChild(key))
 		for _, dir := range objectDirs(key) {
-			pipe.SRem(ctx, d.dirObjectsKey(dir), legacy)
+			pipe.queue("SREM", d.dirObjectsKey(dir), legacy)
 		}
 	}
 }
@@ -690,13 +690,13 @@ return 1
 `
 
 // queuePruneEmptyDirs prunes both schemas without mixing their cardinality decisions.
-func (d *driver) queuePruneEmptyDirs(ctx context.Context, pipe redis.Pipeliner, dirs []string) {
+func (d *driver) queuePruneEmptyDirs(ctx context.Context, pipe *batch, dirs []string) {
 	d.queuePruneEmptyDirsForSchema(ctx, pipe, dirs, versionedIndex)
 	d.queuePruneEmptyDirsForSchema(ctx, pipe, dirs, legacyIndex)
 }
 
 // queuePruneEmptyDirsForSchema keeps parent cleanup within one index generation.
-func (d *driver) queuePruneEmptyDirsForSchema(ctx context.Context, pipe redis.Pipeliner, dirs []string, schema indexSchema) {
+func (d *driver) queuePruneEmptyDirsForSchema(ctx context.Context, pipe *batch, dirs []string, schema indexSchema) {
 	if len(dirs) == 0 {
 		return
 	}
@@ -715,7 +715,7 @@ func (d *driver) queuePruneEmptyDirsForSchema(ctx context.Context, pipe redis.Pi
 		keys = append(keys, objectsKey, childrenKey, parentChildrenKey)
 		args = append(args, encodeDirChild(dir))
 	}
-	pipe.Eval(ctx, pruneEmptyDirsScript, keys, args...)
+	pipe.queue("EVAL", append(redis.Args{pruneEmptyDirsScript, len(keys)}.AddFlat(keys), args...)...)
 }
 
 // recursiveParentDirs returns visible ancestors for a caller-facing object path.
