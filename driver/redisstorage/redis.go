@@ -5,14 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"net"
 	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
-	"github.com/redis/go-redis/v9"
+	"github.com/gomodule/redigo/redis"
 	"goforj.dev/storage/storagecore"
 )
 
@@ -24,7 +23,7 @@ func init() {
 }
 
 type driver struct {
-	client    redis.UniversalClient
+	client    *session
 	namespace string
 	prefix    string
 	closed    atomic.Bool
@@ -76,7 +75,7 @@ func (c Config) ResolvedConfig() storagecore.ResolvedConfig {
 	}
 }
 
-// New constructs Redis-backed storage using go-redis.
+// New constructs Redis-backed storage using Redigo.
 //
 // When upgrading from v0.4.6 or earlier, stop all clients sharing a database and prefix, upgrade them together, then restart them. Older clients cannot read the new index.
 // @group Driver Constructors
@@ -109,8 +108,8 @@ func newFromDiskConfig(ctx context.Context, cfg storagecore.ResolvedConfig) (sto
 		return nil, err
 	}
 
-	client := redis.NewClient(redisClientOptions(cfg))
-	if err := client.Ping(ctx).Err(); err != nil {
+	client := newSession(cfg)
+	if _, err := client.do(ctx, "PING"); err != nil {
 		return nil, joinCleanup(fmt.Errorf("storage: redis ping: %w", err), client.Close())
 	}
 
@@ -119,29 +118,6 @@ func newFromDiskConfig(ctx context.Context, cfg storagecore.ResolvedConfig) (sto
 		namespace: redisNamespace(cfg),
 		prefix:    prefix,
 	}, nil
-}
-
-// redisClientOptions preserves the connection and retry behavior used before go-redis changed its defaults.
-func redisClientOptions(cfg storagecore.ResolvedConfig) *redis.Options {
-	options := &redis.Options{
-		Addr:            cfg.RedisAddr,
-		Username:        cfg.RedisUsername,
-		Password:        cfg.RedisPassword,
-		DB:              cfg.RedisDB,
-		ReadTimeout:     3 * time.Second,
-		WriteTimeout:    3 * time.Second,
-		PoolTimeout:     4 * time.Second,
-		MinRetryBackoff: 8 * time.Millisecond,
-		MaxRetryBackoff: 512 * time.Millisecond,
-	}
-	options.Dialer = func(ctx context.Context, network, addr string) (net.Conn, error) {
-		dialer := &net.Dialer{
-			Timeout:   5 * time.Second,
-			KeepAlive: 5 * time.Minute,
-		}
-		return dialer.DialContext(ctx, network, addr)
-	}
-	return options
 }
 
 // Get reads the object payload stored in its Redis hash.
@@ -160,14 +136,14 @@ func (d *driver) Get(ctx context.Context, p string) ([]byte, error) {
 	if d.stripPrefix(key) == "" {
 		return nil, fmt.Errorf("%w: logical root cannot be read as an object", storagecore.ErrForbidden)
 	}
-	fields, err := d.client.HMGet(ctx, d.objectKey(key), "data", "modtime").Result()
+	fields, err := redis.Values(d.client.do(ctx, "HMGET", d.objectKey(key), "data", "modtime"))
 	if err != nil {
 		return nil, fmt.Errorf("storage: redis get: %w", err)
 	}
 	if len(fields) == 0 || fields[0] == nil {
 		return nil, fmt.Errorf("%w: object not found", storagecore.ErrNotFound)
 	}
-	data, ok := fields[0].(string)
+	data, ok := fields[0].([]byte)
 	if !ok {
 		return nil, fmt.Errorf("storage: redis get: unexpected payload type %T", fields[0])
 	}
@@ -191,12 +167,12 @@ func (d *driver) Put(ctx context.Context, p string, contents []byte) error {
 		return fmt.Errorf("%w: logical root cannot be used as an object", storagecore.ErrForbidden)
 	}
 	modTime := time.Now().UTC().UnixNano()
-	err = d.watchTransaction(ctx, d.objectCollisionKeys(key), func(tx *redis.Tx) error {
+	err = d.watchTransaction(ctx, d.objectCollisionKeys(key), func(tx *session) error {
 		if err := d.ensureObjectPath(ctx, tx, key); err != nil {
 			return err
 		}
-		_, err := tx.TxPipelined(ctx, func(pipe redis.Pipeliner) error {
-			pipe.HSet(ctx, d.objectKey(key), map[string]any{
+		err := tx.commit(ctx, func(pipe *batch) error {
+			pipe.hash(d.objectKey(key), map[string]any{
 				"data":    string(contents),
 				"modtime": modTime,
 			})
@@ -227,11 +203,11 @@ func (d *driver) MakeDir(ctx context.Context, p string) error {
 	if d.stripPrefix(key) == "" {
 		return nil
 	}
-	err = d.watchTransaction(ctx, d.directoryCollisionKeys(key), func(tx *redis.Tx) error {
+	err = d.watchTransaction(ctx, d.directoryCollisionKeys(key), func(tx *session) error {
 		if err := d.ensureDirectoryPath(ctx, tx, key); err != nil {
 			return err
 		}
-		_, err := tx.TxPipelined(ctx, func(pipe redis.Pipeliner) error {
+		err := tx.commit(ctx, func(pipe *batch) error {
 			d.indexDir(ctx, pipe, key)
 			return nil
 		})
@@ -260,7 +236,7 @@ func (d *driver) Delete(ctx context.Context, p string) error {
 		return fmt.Errorf("%w: logical root cannot be deleted", storagecore.ErrForbidden)
 	}
 	for {
-		isObject, err := d.client.HExists(ctx, d.objectKey(key), "data").Result()
+		isObject, err := redis.Bool(d.client.do(ctx, "HEXISTS", d.objectKey(key), "data"))
 		if err != nil {
 			return fmt.Errorf("storage: redis delete: %w", err)
 		}
@@ -444,8 +420,8 @@ func (d *driver) Copy(ctx context.Context, src, dst string) error {
 		return fmt.Errorf("%w: logical root cannot be used as an object", storagecore.ErrForbidden)
 	}
 	watchKeys := append(d.objectCollisionKeys(dstKey), d.objectKey(srcKey))
-	err = d.watchTransaction(ctx, watchKeys, func(tx *redis.Tx) error {
-		fields, err := tx.HGetAll(ctx, d.objectKey(srcKey)).Result()
+	err = d.watchTransaction(ctx, watchKeys, func(tx *session) error {
+		fields, err := redis.StringMap(tx.do(ctx, "HGETALL", d.objectKey(srcKey)))
 		if err != nil {
 			return err
 		}
@@ -459,8 +435,8 @@ func (d *driver) Copy(ctx context.Context, src, dst string) error {
 		if err := d.ensureObjectPath(ctx, tx, dstKey); err != nil {
 			return err
 		}
-		_, err = tx.TxPipelined(ctx, func(pipe redis.Pipeliner) error {
-			pipe.HSet(ctx, d.objectKey(dstKey), map[string]any{
+		err = tx.commit(ctx, func(pipe *batch) error {
+			pipe.hash(d.objectKey(dstKey), map[string]any{
 				"data":    data,
 				"modtime": time.Now().UTC().UnixNano(),
 			})
@@ -517,8 +493,8 @@ func (d *driver) Move(ctx context.Context, src, dst string) error {
 		return fmt.Errorf("%w: logical root cannot be used as an object", storagecore.ErrForbidden)
 	}
 	watchKeys := append(d.objectCollisionKeys(dstKey), d.objectKey(srcKey))
-	err = d.watchTransaction(ctx, watchKeys, func(tx *redis.Tx) error {
-		fields, err := tx.HGetAll(ctx, d.objectKey(srcKey)).Result()
+	err = d.watchTransaction(ctx, watchKeys, func(tx *session) error {
+		fields, err := redis.StringMap(tx.do(ctx, "HGETALL", d.objectKey(srcKey)))
 		if err != nil {
 			return err
 		}
@@ -529,8 +505,8 @@ func (d *driver) Move(ctx context.Context, src, dst string) error {
 		if err := d.ensureObjectPath(ctx, tx, dstKey); err != nil {
 			return err
 		}
-		_, err = tx.TxPipelined(ctx, func(pipe redis.Pipeliner) error {
-			pipe.HSet(ctx, d.objectKey(dstKey), map[string]any{
+		err = tx.commit(ctx, func(pipe *batch) error {
+			pipe.hash(d.objectKey(dstKey), map[string]any{
 				"data":    data,
 				"modtime": time.Now().UTC().UnixNano(),
 			})
@@ -578,8 +554,8 @@ func (d *driver) ModTime(ctx context.Context, p string) (time.Time, error) {
 	if d.stripPrefix(key) == "" {
 		return time.Time{}, fmt.Errorf("%w: logical root has no object modification time", storagecore.ErrForbidden)
 	}
-	raw, err := d.client.HGet(ctx, d.objectKey(key), "modtime").Result()
-	if err == redis.Nil {
+	raw, err := redis.String(d.client.do(ctx, "HGET", d.objectKey(key), "modtime"))
+	if err == redis.ErrNil {
 		return time.Time{}, fmt.Errorf("%w: object not found", storagecore.ErrNotFound)
 	}
 	if err != nil {
@@ -653,8 +629,8 @@ func (d *driver) objectSize(ctx context.Context, key string) (int64, error) {
 }
 
 // objectSizeWithClient keeps transactional validation on the connection that owns the WATCH state.
-func (d *driver) objectSizeWithClient(ctx context.Context, client redis.Cmdable, key string) (int64, error) {
-	size, err := client.Eval(ctx, objectSizeScript, []string{d.objectKey(key)}, "data").Int64()
+func (d *driver) objectSizeWithClient(ctx context.Context, client *session, key string) (int64, error) {
+	size, err := redis.Int64(client.do(ctx, "EVAL", objectSizeScript, 1, d.objectKey(key), "data"))
 	if err != nil {
 		return -1, fmt.Errorf("storage: redis stat: %w", err)
 	}

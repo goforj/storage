@@ -2,10 +2,8 @@ package redisstorage
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
-	"github.com/redis/go-redis/v9"
 	"goforj.dev/storage/storagecore"
 )
 
@@ -35,14 +33,14 @@ func (d *driver) GetWithLimit(ctx context.Context, p string, limit int64) ([]byt
 	if d.stripPrefix(key) == "" {
 		return nil, fmt.Errorf("%w: logical root cannot be read as an object", storagecore.ErrForbidden)
 	}
-	result, err := d.client.Eval(ctx, boundedGetScript, []string{d.objectKey(key)}, limit).Result()
-	if errors.Is(err, redis.Nil) {
+	result, err := d.client.do(ctx, "EVAL", boundedGetScript, 1, d.objectKey(key), limit)
+	if err == nil && result == nil {
 		return nil, storagecore.ErrNotFound
 	}
 	if err != nil {
 		return nil, fmt.Errorf("storage: redis bounded get: %w", err)
 	}
-	if data, ok := result.(string); ok {
+	if data, ok := result.([]byte); ok {
 		return []byte(data), nil
 	}
 	return nil, storagecore.ErrTooLarge

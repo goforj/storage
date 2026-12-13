@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/alicebob/miniredis/v2"
-	"github.com/redis/go-redis/v9"
+	"github.com/gomodule/redigo/redis"
 
 	"goforj.dev/storage/storagecore"
 )
@@ -160,7 +160,7 @@ func TestRedisMalformedRecords(t *testing.T) {
 	d := newMiniRedisDriver(t, "")
 	ctx := context.Background()
 
-	if err := d.client.HSet(ctx, d.objectKey("bad-time"), "data", "ok", "modtime", "not-a-number").Err(); err != nil {
+	if err := writeFixture(ctx, d.client, "HSET", d.objectKey("bad-time"), "data", "ok", "modtime", "not-a-number"); err != nil {
 		t.Fatalf("seed bad modtime: %v", err)
 	}
 	if _, err := d.ModTime(ctx, "bad-time"); err == nil {
@@ -178,7 +178,7 @@ func TestRedisInternalFailureEdges(t *testing.T) {
 	ctx := context.Background()
 	wrongType := func(key string) {
 		t.Helper()
-		if err := d.client.Set(ctx, key, "not-a-set-or-hash", 0).Err(); err != nil {
+		if err := writeFixture(ctx, d.client, "SET", key, "not-a-set-or-hash"); err != nil {
 			t.Fatalf("seed wrong type %q: %v", key, err)
 		}
 	}
@@ -248,7 +248,7 @@ func TestRedisTransactionalIndexHelpers(t *testing.T) {
 		t.Fatalf("Put nested file: %v", err)
 	}
 
-	err := d.client.Watch(ctx, func(tx *redis.Tx) error {
+	err := d.client.watch(ctx, func(tx *session) error {
 		children, err := d.watchedChildMembers(ctx, tx, "")
 		if err != nil || len(children) != 2 {
 			t.Fatalf("watchedChildMembers = %v, %v", children, err)
@@ -286,7 +286,7 @@ func TestRedisTransactionalIndexHelpers(t *testing.T) {
 	}
 
 	seedLegacyObject(t, d, "duplicate", "data")
-	if err := d.client.SAdd(ctx, d.versionedDirObjectsKey(""), "duplicate").Err(); err != nil {
+	if err := writeFixture(ctx, d.client, "SADD", d.versionedDirObjectsKey(""), "duplicate"); err != nil {
 		t.Fatalf("seed duplicate schema member: %v", err)
 	}
 	if records, err := d.descendants(ctx, ""); err != nil || len(records) < 2 {
@@ -306,7 +306,7 @@ func TestRedisTransactionalIndexHelpers(t *testing.T) {
 	}
 	canceled, cancel := context.WithCancel(ctx)
 	cancel()
-	if err := d.watchTransaction(canceled, nil, func(*redis.Tx) error { return nil }); !errors.Is(err, context.Canceled) {
+	if err := d.watchTransaction(canceled, nil, func(*session) error { return nil }); !errors.Is(err, context.Canceled) {
 		t.Fatalf("watchTransaction cancellation = %v", err)
 	}
 }
@@ -320,42 +320,42 @@ func TestRedisPublicCorruptTypes(t *testing.T) {
 		call func(*driver) error
 	}{
 		{name: "get", seed: func(ctx context.Context, d *driver) error {
-			return d.client.Set(ctx, d.objectKey("file"), "bad", 0).Err()
+			return writeFixture(ctx, d.client, "SET", d.objectKey("file"), "bad")
 		}, call: func(d *driver) error { _, err := d.Get(context.Background(), "file"); return err }},
 		{name: "put", seed: func(ctx context.Context, d *driver) error {
-			return d.client.Set(ctx, d.objectKey("file"), "bad", 0).Err()
+			return writeFixture(ctx, d.client, "SET", d.objectKey("file"), "bad")
 		}, call: func(d *driver) error { return d.Put(context.Background(), "file", nil) }},
 		{name: "mkdir", seed: func(ctx context.Context, d *driver) error {
-			return d.client.Set(ctx, d.objectKey("dir"), "bad", 0).Err()
+			return writeFixture(ctx, d.client, "SET", d.objectKey("dir"), "bad")
 		}, call: func(d *driver) error { return d.MakeDir(context.Background(), "dir") }},
 		{name: "delete", seed: func(ctx context.Context, d *driver) error {
-			return d.client.Set(ctx, d.objectKey("file"), "bad", 0).Err()
+			return writeFixture(ctx, d.client, "SET", d.objectKey("file"), "bad")
 		}, call: func(d *driver) error { return d.Delete(context.Background(), "file") }},
 		{name: "stat", seed: func(ctx context.Context, d *driver) error {
-			return d.client.Set(ctx, d.objectKey("file"), "bad", 0).Err()
+			return writeFixture(ctx, d.client, "SET", d.objectKey("file"), "bad")
 		}, call: func(d *driver) error { _, err := d.Stat(context.Background(), "file"); return err }},
 		{name: "exists", seed: func(ctx context.Context, d *driver) error {
-			return d.client.Set(ctx, d.objectKey("file"), "bad", 0).Err()
+			return writeFixture(ctx, d.client, "SET", d.objectKey("file"), "bad")
 		}, call: func(d *driver) error { _, err := d.Exists(context.Background(), "file"); return err }},
 		{name: "list", seed: func(ctx context.Context, d *driver) error {
-			return d.client.Set(ctx, d.dirChildrenKey(""), "bad", 0).Err()
+			return writeFixture(ctx, d.client, "SET", d.dirChildrenKey(""), "bad")
 		}, call: func(d *driver) error { _, err := d.List(context.Background(), ""); return err }},
 		{name: "walk", seed: func(ctx context.Context, d *driver) error {
-			return d.client.Set(ctx, d.dirObjectsKey(""), "bad", 0).Err()
+			return writeFixture(ctx, d.client, "SET", d.dirObjectsKey(""), "bad")
 		}, call: func(d *driver) error {
 			return d.Walk(context.Background(), "", func(storagecore.Entry) error { return nil })
 		}},
 		{name: "copy", seed: func(ctx context.Context, d *driver) error {
-			return d.client.Set(ctx, d.objectKey("source"), "bad", 0).Err()
+			return writeFixture(ctx, d.client, "SET", d.objectKey("source"), "bad")
 		}, call: func(d *driver) error { return d.Copy(context.Background(), "source", "copy") }},
 		{name: "move", seed: func(ctx context.Context, d *driver) error {
-			return d.client.Set(ctx, d.objectKey("source"), "bad", 0).Err()
+			return writeFixture(ctx, d.client, "SET", d.objectKey("source"), "bad")
 		}, call: func(d *driver) error { return d.Move(context.Background(), "source", "moved") }},
 		{name: "url", seed: func(ctx context.Context, d *driver) error {
-			return d.client.Set(ctx, d.objectKey("file"), "bad", 0).Err()
+			return writeFixture(ctx, d.client, "SET", d.objectKey("file"), "bad")
 		}, call: func(d *driver) error { _, err := d.URL(context.Background(), "file"); return err }},
 		{name: "modtime", seed: func(ctx context.Context, d *driver) error {
-			return d.client.Set(ctx, d.objectKey("file"), "bad", 0).Err()
+			return writeFixture(ctx, d.client, "SET", d.objectKey("file"), "bad")
 		}, call: func(d *driver) error { _, err := d.ModTime(context.Background(), "file"); return err }},
 	}
 	for _, test := range tests {
@@ -532,13 +532,13 @@ func TestRedisFiltersPartialLegacyDelete(t *testing.T) {
 	setKeys := []string{d.dirObjectsKey(""), d.dirObjectsKey("ghost"), d.dirChildrenKey(""), d.dirChildrenKey("ghost")}
 	counts := make(map[string]int64, len(setKeys))
 	for _, setKey := range setKeys {
-		count, err := d.client.SCard(ctx, setKey).Result()
+		count, err := redis.Int64(d.client.do(ctx, "SCARD", setKey))
 		if err != nil {
 			t.Fatalf("count seeded set %q: %v", setKey, err)
 		}
 		counts[setKey] = count
 	}
-	if err := d.client.Del(ctx, d.objectKey(key)).Err(); err != nil {
+	if err := writeFixture(ctx, d.client, "DEL", d.objectKey(key)); err != nil {
 		t.Fatalf("simulate partial delete: %v", err)
 	}
 	var entries []storagecore.Entry
@@ -558,7 +558,7 @@ func TestRedisFiltersPartialLegacyDelete(t *testing.T) {
 		t.Fatalf("Delete ghost parent error = %v", err)
 	}
 	for _, setKey := range setKeys {
-		if count, err := d.client.SCard(ctx, setKey).Result(); err != nil || count != counts[setKey] {
+		if count, err := redis.Int64(d.client.do(ctx, "SCARD", setKey)); err != nil || count != counts[setKey] {
 			t.Fatalf("stale set %q count=%d err=%v want %d", setKey, count, err, counts[setKey])
 		}
 	}
@@ -576,7 +576,7 @@ func TestRedisStaleChildObservationCannotRemoveConcurrentPut(t *testing.T) {
 	}
 	child := encodeFileChild(key)
 	childrenKey := reader.versionedDirChildrenKey(reader.prefix)
-	if err := reader.client.SAdd(ctx, childrenKey, child).Err(); err != nil {
+	if err := writeFixture(ctx, reader.client, "SADD", childrenKey, child); err != nil {
 		t.Fatalf("seed stale child: %v", err)
 	}
 	evaluated, resume := blockNextObjectSize(reader)
@@ -593,7 +593,7 @@ func TestRedisStaleChildObservationCannotRemoveConcurrentPut(t *testing.T) {
 	if err := <-result; err != nil {
 		t.Fatalf("List with stale observation: %v", err)
 	}
-	if member, err := reader.client.SIsMember(ctx, childrenKey, child).Result(); err != nil || !member {
+	if member, err := redis.Bool(reader.client.do(ctx, "SISMEMBER", childrenKey, child)); err != nil || !member {
 		t.Fatalf("fresh child link retained = %v err=%v", member, err)
 	}
 	entries, err := reader.List(ctx, "")
@@ -614,7 +614,7 @@ func TestRedisStaleDescendantObservationCannotRemoveConcurrentPut(t *testing.T) 
 	}
 	member := objectMember(key)
 	objectsKey := reader.versionedDirObjectsKey(reader.prefix)
-	if err := reader.client.SAdd(ctx, objectsKey, member).Err(); err != nil {
+	if err := writeFixture(ctx, reader.client, "SADD", objectsKey, member); err != nil {
 		t.Fatalf("seed stale descendant: %v", err)
 	}
 	evaluated, resume := blockNextObjectSize(reader)
@@ -630,7 +630,7 @@ func TestRedisStaleDescendantObservationCannotRemoveConcurrentPut(t *testing.T) 
 	if err := <-result; err != nil {
 		t.Fatalf("Walk with stale observation: %v", err)
 	}
-	if retained, err := reader.client.SIsMember(ctx, objectsKey, member).Result(); err != nil || !retained {
+	if retained, err := redis.Bool(reader.client.do(ctx, "SISMEMBER", objectsKey, member)); err != nil || !retained {
 		t.Fatalf("fresh descendant link retained = %v err=%v", retained, err)
 	}
 	var entries []storagecore.Entry
@@ -718,10 +718,10 @@ func TestRedisDeleteRejectsChildLinkWithBackingObject(t *testing.T) {
 	if err != nil {
 		t.Fatalf("child key: %v", err)
 	}
-	if err := d.client.HSet(ctx, d.objectKey(childKey), map[string]any{"data": "payload", "modtime": "0"}).Err(); err != nil {
+	if err := writeFixture(ctx, d.client, "HSET", redis.Args{d.objectKey(childKey)}.AddFlat(map[string]any{"data": "payload", "modtime": "0"})...); err != nil {
 		t.Fatalf("seed child hash: %v", err)
 	}
-	if err := d.client.SAdd(ctx, d.dirChildrenKey(parentKey), encodeFileChild(childKey)).Err(); err != nil {
+	if err := writeFixture(ctx, d.client, "SADD", d.dirChildrenKey(parentKey), encodeFileChild(childKey)); err != nil {
 		t.Fatalf("seed child-only link: %v", err)
 	}
 	entry, err := d.Stat(ctx, "parent")
@@ -753,10 +753,10 @@ func TestRedisDeleteRejectsChildLinkWithDirectoryMarker(t *testing.T) {
 		t.Fatalf("child key: %v", err)
 	}
 	marker := dirMarkerMember(childKey)
-	if err := d.client.SAdd(ctx, d.versionedDirObjectsKey(childKey), marker).Err(); err != nil {
+	if err := writeFixture(ctx, d.client, "SADD", d.versionedDirObjectsKey(childKey), marker); err != nil {
 		t.Fatalf("seed child self marker: %v", err)
 	}
-	if err := d.client.SAdd(ctx, d.versionedDirChildrenKey(parentKey), encodeDirChild(childKey)).Err(); err != nil {
+	if err := writeFixture(ctx, d.client, "SADD", d.versionedDirChildrenKey(parentKey), encodeDirChild(childKey)); err != nil {
 		t.Fatalf("seed child parent link: %v", err)
 	}
 	entries, err := d.List(ctx, "parent")
@@ -787,13 +787,13 @@ func TestRedisDeleteRejectsRecursivelyVisibleChild(t *testing.T) {
 	if err != nil {
 		t.Fatalf("grandchild key: %v", err)
 	}
-	if err := d.client.SAdd(ctx, d.versionedDirChildrenKey(parentKey), encodeDirChild(childKey)).Err(); err != nil {
+	if err := writeFixture(ctx, d.client, "SADD", d.versionedDirChildrenKey(parentKey), encodeDirChild(childKey)); err != nil {
 		t.Fatalf("seed child directory link: %v", err)
 	}
-	if err := d.client.SAdd(ctx, d.versionedDirChildrenKey(childKey), encodeFileChild(grandchildKey)).Err(); err != nil {
+	if err := writeFixture(ctx, d.client, "SADD", d.versionedDirChildrenKey(childKey), encodeFileChild(grandchildKey)); err != nil {
 		t.Fatalf("seed grandchild link: %v", err)
 	}
-	if err := d.client.HSet(ctx, d.objectKey(grandchildKey), map[string]any{"data": "payload", "modtime": "0"}).Err(); err != nil {
+	if err := writeFixture(ctx, d.client, "HSET", redis.Args{d.objectKey(grandchildKey)}.AddFlat(map[string]any{"data": "payload", "modtime": "0"})...); err != nil {
 		t.Fatalf("seed grandchild hash: %v", err)
 	}
 	entries, err := d.List(ctx, "parent")
@@ -808,7 +808,7 @@ func TestRedisDeleteRejectsRecursivelyVisibleChild(t *testing.T) {
 // TestRedisPublicVisibilityRejectsRootSelfCycle filters a corrupt child link instead of recursing forever.
 func TestRedisPublicVisibilityRejectsRootSelfCycle(t *testing.T) {
 	d := newMiniRedisDriver(t, "")
-	if err := d.client.SAdd(context.Background(), d.versionedDirChildrenKey(""), encodeDirChild("")).Err(); err != nil {
+	if err := writeFixture(context.Background(), d.client, "SADD", d.versionedDirChildrenKey(""), encodeDirChild("")); err != nil {
 		t.Fatalf("seed root self-cycle: %v", err)
 	}
 	entries, err := d.List(context.Background(), "")
@@ -821,17 +821,17 @@ func TestRedisPublicVisibilityRejectsRootSelfCycle(t *testing.T) {
 func TestRedisPublicVisibilityBoundsChildDepth(t *testing.T) {
 	d := newMiniRedisDriver(t, "")
 	ctx := context.Background()
-	pipe := d.client.TxPipeline()
+	pipe := &batch{session: d.client, atomic: true}
 	parent := ""
 	for i := 0; i < 1025; i++ {
 		child := storagecore.JoinPrefix(parent, fmt.Sprintf("d%d", i))
-		pipe.SAdd(ctx, d.versionedDirChildrenKey(parent), encodeDirChild(child))
+		pipe.queue("SADD", d.versionedDirChildrenKey(parent), encodeDirChild(child))
 		parent = child
 	}
 	leaf := parent + "/leaf.txt"
-	pipe.SAdd(ctx, d.versionedDirChildrenKey(parent), encodeFileChild(leaf))
-	pipe.HSet(ctx, d.objectKey(leaf), map[string]any{"data": "payload", "modtime": "0"})
-	if _, err := pipe.Exec(ctx); err != nil {
+	pipe.queue("SADD", d.versionedDirChildrenKey(parent), encodeFileChild(leaf))
+	pipe.hash(d.objectKey(leaf), map[string]any{"data": "payload", "modtime": "0"})
+	if err := pipe.exec(ctx); err != nil {
 		t.Fatalf("seed deep child chain: %v", err)
 	}
 	entries, err := d.List(ctx, "")
@@ -865,10 +865,10 @@ func TestRedisSiblingDeletePreservesChildOnlyLink(t *testing.T) {
 			if err != nil {
 				t.Fatalf("child key: %v", err)
 			}
-			if err := d.client.HSet(ctx, d.objectKey(childKey), map[string]any{"data": "child", "modtime": "0"}).Err(); err != nil {
+			if err := writeFixture(ctx, d.client, "HSET", redis.Args{d.objectKey(childKey)}.AddFlat(map[string]any{"data": "child", "modtime": "0"})...); err != nil {
 				t.Fatalf("seed child hash: %v", err)
 			}
-			if err := d.client.SAdd(ctx, d.versionedDirChildrenKey(parentKey), encodeFileChild(childKey)).Err(); err != nil {
+			if err := writeFixture(ctx, d.client, "SADD", d.versionedDirChildrenKey(parentKey), encodeFileChild(childKey)); err != nil {
 				t.Fatalf("seed child-only link: %v", err)
 			}
 			if err := tc.setup(d); err != nil {
@@ -894,10 +894,10 @@ func TestRedisLegacyObjectMembersRemainReadable(t *testing.T) {
 	d := newMiniRedisDriver(t, "")
 	ctx := context.Background()
 	key := "legacy/file.txt"
-	if err := d.client.HSet(ctx, d.objectKey(key), map[string]any{"data": "legacy", "modtime": "0"}).Err(); err != nil {
+	if err := writeFixture(ctx, d.client, "HSET", redis.Args{d.objectKey(key)}.AddFlat(map[string]any{"data": "legacy", "modtime": "0"})...); err != nil {
 		t.Fatalf("seed object: %v", err)
 	}
-	if err := d.client.SAdd(ctx, d.dirObjectsKey(""), key).Err(); err != nil {
+	if err := writeFixture(ctx, d.client, "SADD", d.dirObjectsKey(""), key); err != nil {
 		t.Fatalf("seed legacy index: %v", err)
 	}
 
@@ -915,7 +915,7 @@ func TestRedisLegacyObjectMembersRemainReadable(t *testing.T) {
 	if err := d.Delete(ctx, key); err != nil {
 		t.Fatalf("Delete legacy object: %v", err)
 	}
-	members, err := d.client.SMembers(ctx, d.dirObjectsKey("")).Result()
+	members, err := redis.Strings(d.client.do(ctx, "SMEMBERS", d.dirObjectsKey("")))
 	if err != nil {
 		t.Fatalf("SMembers: %v", err)
 	}
@@ -929,25 +929,25 @@ func TestRedisLegacyOverwriteWritesV2WithoutDuplicates(t *testing.T) {
 	d := newMiniRedisDriver(t, "")
 	ctx := context.Background()
 	key := "legacy/file.txt"
-	if err := d.client.HSet(ctx, d.objectKey(key), map[string]any{"data": "old", "modtime": "0"}).Err(); err != nil {
+	if err := writeFixture(ctx, d.client, "HSET", redis.Args{d.objectKey(key)}.AddFlat(map[string]any{"data": "old", "modtime": "0"})...); err != nil {
 		t.Fatalf("seed object: %v", err)
 	}
 	for _, dir := range append([]string{""}, objectDirs(key)...) {
-		if err := d.client.SAdd(ctx, d.dirObjectsKey(dir), key).Err(); err != nil {
+		if err := writeFixture(ctx, d.client, "SADD", d.dirObjectsKey(dir), key); err != nil {
 			t.Fatalf("seed legacy index %q: %v", dir, err)
 		}
 	}
 	if err := d.Put(ctx, key, []byte("new")); err != nil {
 		t.Fatalf("Put overwrite: %v", err)
 	}
-	members, err := d.client.SMembers(ctx, d.dirObjectsKey("")).Result()
+	members, err := redis.Strings(d.client.do(ctx, "SMEMBERS", d.dirObjectsKey("")))
 	if err != nil {
 		t.Fatalf("SMembers: %v", err)
 	}
 	if len(members) != 1 || members[0] != key {
 		t.Fatalf("legacy root members = %v", members)
 	}
-	versioned, err := d.client.SMembers(ctx, d.versionedDirObjectsKey("")).Result()
+	versioned, err := redis.Strings(d.client.do(ctx, "SMEMBERS", d.versionedDirObjectsKey("")))
 	if err != nil {
 		t.Fatalf("SMembers v2: %v", err)
 	}
@@ -1385,33 +1385,33 @@ func assertRedisEntryExists(t *testing.T, d *driver, name string, wantDir bool) 
 func seedLegacyObject(t *testing.T, d *driver, key, data string) {
 	t.Helper()
 	ctx := context.Background()
-	if err := d.client.HSet(ctx, d.objectKey(key), map[string]any{"data": data, "modtime": "0"}).Err(); err != nil {
+	if err := writeFixture(ctx, d.client, "HSET", redis.Args{d.objectKey(key)}.AddFlat(map[string]any{"data": data, "modtime": "0"})...); err != nil {
 		t.Fatalf("seed legacy object %q: %v", key, err)
 	}
-	if err := d.client.SAdd(ctx, d.dirObjectsKey(""), key).Err(); err != nil {
+	if err := writeFixture(ctx, d.client, "SADD", d.dirObjectsKey(""), key); err != nil {
 		t.Fatalf("seed legacy root index %q: %v", key, err)
 	}
 	dirs := objectDirs(key)
 	for _, dir := range dirs {
-		if err := d.client.SAdd(ctx, d.dirObjectsKey(dir), key).Err(); err != nil {
+		if err := writeFixture(ctx, d.client, "SADD", d.dirObjectsKey(dir), key); err != nil {
 			t.Fatalf("seed legacy directory index %q: %v", dir, err)
 		}
 	}
 	if len(dirs) == 0 {
-		if err := d.client.SAdd(ctx, d.dirChildrenKey(""), encodeFileChild(key)).Err(); err != nil {
+		if err := writeFixture(ctx, d.client, "SADD", d.dirChildrenKey(""), encodeFileChild(key)); err != nil {
 			t.Fatalf("seed legacy child %q: %v", key, err)
 		}
 		return
 	}
-	if err := d.client.SAdd(ctx, d.dirChildrenKey(""), encodeDirChild(dirs[0])).Err(); err != nil {
+	if err := writeFixture(ctx, d.client, "SADD", d.dirChildrenKey(""), encodeDirChild(dirs[0])); err != nil {
 		t.Fatalf("seed legacy root directory %q: %v", dirs[0], err)
 	}
 	for i := 0; i < len(dirs)-1; i++ {
-		if err := d.client.SAdd(ctx, d.dirChildrenKey(dirs[i]), encodeDirChild(dirs[i+1])).Err(); err != nil {
+		if err := writeFixture(ctx, d.client, "SADD", d.dirChildrenKey(dirs[i]), encodeDirChild(dirs[i+1])); err != nil {
 			t.Fatalf("seed legacy nested directory: %v", err)
 		}
 	}
-	if err := d.client.SAdd(ctx, d.dirChildrenKey(dirs[len(dirs)-1]), encodeFileChild(key)).Err(); err != nil {
+	if err := writeFixture(ctx, d.client, "SADD", d.dirChildrenKey(dirs[len(dirs)-1]), encodeFileChild(key)); err != nil {
 		t.Fatalf("seed legacy file child: %v", err)
 	}
 }
@@ -1420,13 +1420,13 @@ func seedLegacyObject(t *testing.T, d *driver, key, data string) {
 func seedLegacyTypedObject(t *testing.T, d *driver, key, data string) {
 	t.Helper()
 	ctx := context.Background()
-	if err := d.client.HSet(ctx, d.objectKey(key), map[string]any{"data": data, "modtime": "0"}).Err(); err != nil {
+	if err := writeFixture(ctx, d.client, "HSET", redis.Args{d.objectKey(key)}.AddFlat(map[string]any{"data": data, "modtime": "0"})...); err != nil {
 		t.Fatalf("seed typed object %q: %v", key, err)
 	}
-	if err := d.client.SAdd(ctx, d.dirObjectsKey(""), objectMember(key)).Err(); err != nil {
+	if err := writeFixture(ctx, d.client, "SADD", d.dirObjectsKey(""), objectMember(key)); err != nil {
 		t.Fatalf("seed typed root index %q: %v", key, err)
 	}
-	if err := d.client.SAdd(ctx, d.dirChildrenKey(""), encodeFileChild(key)).Err(); err != nil {
+	if err := writeFixture(ctx, d.client, "SADD", d.dirChildrenKey(""), encodeFileChild(key)); err != nil {
 		t.Fatalf("seed typed child %q: %v", key, err)
 	}
 }
@@ -1435,13 +1435,13 @@ func seedLegacyTypedObject(t *testing.T, d *driver, key, data string) {
 func seedLegacyDirectory(t *testing.T, d *driver, key, marker string) {
 	t.Helper()
 	ctx := context.Background()
-	if err := d.client.SAdd(ctx, d.dirObjectsKey(""), marker).Err(); err != nil {
+	if err := writeFixture(ctx, d.client, "SADD", d.dirObjectsKey(""), marker); err != nil {
 		t.Fatalf("seed directory root marker %q: %v", key, err)
 	}
-	if err := d.client.SAdd(ctx, d.dirObjectsKey(key), marker).Err(); err != nil {
+	if err := writeFixture(ctx, d.client, "SADD", d.dirObjectsKey(key), marker); err != nil {
 		t.Fatalf("seed directory self marker %q: %v", key, err)
 	}
-	if err := d.client.SAdd(ctx, d.dirChildrenKey(parentDir(key)), encodeDirChild(key)).Err(); err != nil {
+	if err := writeFixture(ctx, d.client, "SADD", d.dirChildrenKey(parentDir(key)), encodeDirChild(key)); err != nil {
 		t.Fatalf("seed directory parent link %q: %v", key, err)
 	}
 }
@@ -1455,36 +1455,25 @@ type blockingObjectSizeHook struct {
 	once      sync.Once
 }
 
-// DialHook leaves connection establishment untouched while satisfying redis.Hook.
-func (h *blockingObjectSizeHook) DialHook(next redis.DialHook) redis.DialHook {
-	return next
+type observedConn struct {
+	redis.ConnWithContext
+	hook *blockingObjectSizeHook
 }
 
-// ProcessHook pauses a selected object-size command after Redis has fixed its result.
-func (h *blockingObjectSizeHook) ProcessHook(next redis.ProcessHook) redis.ProcessHook {
-	return func(ctx context.Context, cmd redis.Cmder) error {
-		err := next(ctx, cmd)
-		args := cmd.Args()
-		if len(args) < 2 || cmd.Name() != "eval" || args[1] != objectSizeScript {
-			return err
-		}
+// DoContext pauses after Redis has fixed the size to reproduce a stale read.
+func (c observedConn) DoContext(ctx context.Context, cmd string, args ...any) (any, error) {
+	reply, err := c.ConnWithContext.DoContext(ctx, cmd, args...)
+	if cmd == "EVAL" && args[0] == objectSizeScript {
+		h := c.hook
 		h.mu.Lock()
 		h.calls++
 		block := h.calls == h.blockOn
 		h.mu.Unlock()
 		if block {
-			h.once.Do(func() {
-				close(h.evaluated)
-				<-h.resume
-			})
+			h.once.Do(func() { close(h.evaluated); <-h.resume })
 		}
-		return err
 	}
-}
-
-// ProcessPipelineHook leaves unrelated pipelines untouched while satisfying redis.Hook.
-func (h *blockingObjectSizeHook) ProcessPipelineHook(next redis.ProcessPipelineHook) redis.ProcessPipelineHook {
-	return next
+	return reply, err
 }
 
 // blockNextObjectSize installs the deterministic interleaving used by stale-read race tests.
@@ -1496,11 +1485,16 @@ func blockNextObjectSize(d *driver) (<-chan struct{}, chan<- struct{}) {
 func blockObjectSizeCall(d *driver, call int) (<-chan struct{}, chan<- struct{}) {
 	evaluated := make(chan struct{})
 	resume := make(chan struct{})
-	d.client.AddHook(&blockingObjectSizeHook{
-		evaluated: evaluated,
-		resume:    resume,
-		blockOn:   call,
-	})
+	hook := &blockingObjectSizeHook{evaluated: evaluated, resume: resume, blockOn: call}
+	old := d.client.Pool
+	d.client.Pool = &redis.Pool{MaxIdle: 16, DialContext: func(ctx context.Context) (redis.Conn, error) {
+		c, err := old.DialContext(ctx)
+		if err != nil {
+			return nil, err
+		}
+		return observedConn{c.(redis.ConnWithContext), hook}, nil
+	}}
+	_ = old.Close()
 	return evaluated, resume
 }
 
@@ -1518,63 +1512,63 @@ func waitForObjectSizeEvaluation(t *testing.T, evaluated <-chan struct{}) {
 func seedLegacyObjectIndexesWithoutHash(t *testing.T, d *driver, key string) {
 	t.Helper()
 	ctx := context.Background()
-	pipe := d.client.TxPipeline()
+	pipe := &batch{session: d.client, atomic: true}
 	queueReleasedObjectIndexes(ctx, d, pipe, key)
-	if _, err := pipe.Exec(ctx); err != nil {
+	if err := pipe.exec(ctx); err != nil {
 		t.Fatalf("seed released indexes: %v", err)
 	}
 }
 
 // putWithReleasedSchema reproduces the v0.4.6 object write without any v2 metadata.
 func putWithReleasedSchema(ctx context.Context, d *driver, key string, contents []byte) error {
-	pipe := d.client.TxPipeline()
-	pipe.HSet(ctx, d.objectKey(key), map[string]any{
+	pipe := &batch{session: d.client, atomic: true}
+	pipe.hash(d.objectKey(key), map[string]any{
 		"data":    string(contents),
 		"modtime": time.Now().UTC().UnixNano(),
 	})
 	queueReleasedObjectIndexes(ctx, d, pipe, key)
-	_, err := pipe.Exec(ctx)
+	err := pipe.exec(ctx)
 	return err
 }
 
 // queueReleasedObjectIndexes writes the raw member and child links used by v0.4.6.
-func queueReleasedObjectIndexes(ctx context.Context, d *driver, pipe redis.Pipeliner, key string) {
+func queueReleasedObjectIndexes(ctx context.Context, d *driver, pipe *batch, key string) {
 	dirs := objectDirs(key)
-	pipe.SAdd(ctx, d.dirObjectsKey(""), key)
+	pipe.queue("SADD", d.dirObjectsKey(""), key)
 	if len(dirs) == 0 {
-		pipe.SAdd(ctx, d.dirChildrenKey(""), encodeFileChild(key))
+		pipe.queue("SADD", d.dirChildrenKey(""), encodeFileChild(key))
 		return
 	}
 	for _, dir := range dirs {
-		pipe.SAdd(ctx, d.dirObjectsKey(dir), key)
+		pipe.queue("SADD", d.dirObjectsKey(dir), key)
 	}
-	pipe.SAdd(ctx, d.dirChildrenKey(""), encodeDirChild(dirs[0]))
+	pipe.queue("SADD", d.dirChildrenKey(""), encodeDirChild(dirs[0]))
 	for i := 0; i < len(dirs)-1; i++ {
-		pipe.SAdd(ctx, d.dirChildrenKey(dirs[i]), encodeDirChild(dirs[i+1]))
+		pipe.queue("SADD", d.dirChildrenKey(dirs[i]), encodeDirChild(dirs[i+1]))
 	}
-	pipe.SAdd(ctx, d.dirChildrenKey(dirs[len(dirs)-1]), encodeFileChild(key))
+	pipe.queue("SADD", d.dirChildrenKey(dirs[len(dirs)-1]), encodeFileChild(key))
 }
 
 // makeDirWithReleasedSchema reproduces the v0.4.6 empty-directory transaction.
 func makeDirWithReleasedSchema(ctx context.Context, d *driver, key string) error {
 	dirs := objectDirs(key)
 	marker := legacyDirMarkerMember(key)
-	pipe := d.client.TxPipeline()
+	pipe := &batch{session: d.client, atomic: true}
 	if len(dirs) == 0 {
-		pipe.SAdd(ctx, d.dirChildrenKey(""), encodeDirChild(key))
-		pipe.SAdd(ctx, d.dirObjectsKey(key), marker)
+		pipe.queue("SADD", d.dirChildrenKey(""), encodeDirChild(key))
+		pipe.queue("SADD", d.dirObjectsKey(key), marker)
 	} else {
-		pipe.SAdd(ctx, d.dirChildrenKey(""), encodeDirChild(dirs[0]))
+		pipe.queue("SADD", d.dirChildrenKey(""), encodeDirChild(dirs[0]))
 		for i := 0; i < len(dirs)-1; i++ {
-			pipe.SAdd(ctx, d.dirChildrenKey(dirs[i]), encodeDirChild(dirs[i+1]))
-			pipe.SAdd(ctx, d.dirObjectsKey(dirs[i]), marker)
+			pipe.queue("SADD", d.dirChildrenKey(dirs[i]), encodeDirChild(dirs[i+1]))
+			pipe.queue("SADD", d.dirObjectsKey(dirs[i]), marker)
 		}
 		parent := dirs[len(dirs)-1]
-		pipe.SAdd(ctx, d.dirChildrenKey(parent), encodeDirChild(key))
-		pipe.SAdd(ctx, d.dirObjectsKey(parent), marker)
-		pipe.SAdd(ctx, d.dirObjectsKey(key), marker)
+		pipe.queue("SADD", d.dirChildrenKey(parent), encodeDirChild(key))
+		pipe.queue("SADD", d.dirObjectsKey(parent), marker)
+		pipe.queue("SADD", d.dirObjectsKey(key), marker)
 	}
-	_, err := pipe.Exec(ctx)
+	err := pipe.exec(ctx)
 	return err
 }
 
@@ -1683,7 +1677,7 @@ func TestRedisBoundedGet(t *testing.T) {
 	if _, err := disk.GetWithLimit(cancelled, "file", 3); !errors.Is(err, context.Canceled) {
 		t.Fatalf("canceled read = %v", err)
 	}
-	if err := disk.client.Set(ctx, disk.objectKey("wrong-type"), "value", 0).Err(); err != nil {
+	if err := writeFixture(ctx, disk.client, "SET", disk.objectKey("wrong-type"), "value"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := disk.GetWithLimit(ctx, "wrong-type", 10); err == nil || errors.Is(err, storagecore.ErrTooLarge) {
@@ -1694,5 +1688,48 @@ func TestRedisBoundedGet(t *testing.T) {
 	}
 	if _, err := disk.GetWithLimit(ctx, "file", 3); !errors.Is(err, fs.ErrClosed) {
 		t.Fatalf("closed read = %v", err)
+	}
+}
+
+// writeFixture seeds malformed or historical Redis records outside the storage API.
+func writeFixture(ctx context.Context, s *session, cmd string, args ...any) error {
+	_, err := s.do(ctx, cmd, args...)
+	return err
+}
+
+// TestWatchConflictAndExecErrors distinguishes retryable conflicts from errors inside a committed batch.
+func TestWatchConflictAndExecErrors(t *testing.T) {
+	d := newMiniRedisDriver(t, "")
+	ctx := t.Context()
+	err := d.client.watch(ctx, func(tx *session) error {
+		if _, err := d.client.do(ctx, "SET", "watch", "other"); err != nil {
+			return err
+		}
+		return tx.commit(ctx, func(b *batch) error { b.queue("SET", "watch", "stale"); return nil })
+	}, "watch")
+	if !errors.Is(err, errWatchConflict) {
+		t.Fatalf("watch error = %v", err)
+	}
+	if v, err := redis.String(d.client.do(ctx, "GET", "watch")); err != nil || v != "other" {
+		t.Fatalf("value = %q, %v", v, err)
+	}
+	err = d.client.commit(ctx, func(b *batch) error { b.queue("SADD", "watch", "member"); return nil })
+	var commandErr redis.Error
+	if !errors.As(err, &commandErr) {
+		t.Fatalf("expected Redis command failure, got %v", err)
+	}
+}
+
+// TestSessionDatabaseAndCredentials verifies the configured database on a fresh authenticated socket.
+func TestSessionDatabaseAndCredentials(t *testing.T) {
+	srv := miniredis.RunT(t)
+	srv.RequireUserAuth("storage", "password")
+	client := newSession(storagecore.ResolvedConfig{RedisAddr: srv.Addr(), RedisDB: 2, RedisUsername: "storage", RedisPassword: "password"})
+	defer client.Close()
+	if _, err := client.do(t.Context(), "SET", "test", "ok"); err != nil {
+		t.Fatal(err)
+	}
+	if !srv.DB(2).Exists("test") || srv.Exists("test") {
+		t.Fatal("unexpected database")
 	}
 }

@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gomodule/redigo/redis"
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/wait"
 	"goforj.dev/storage/storagecore"
@@ -185,7 +186,7 @@ func newIntegrationDriver(t *testing.T) *driver {
 // assertSetMembers compares one Redis SET without depending on member order.
 func assertSetMembers(t *testing.T, d *driver, ctx context.Context, key string, want []string) {
 	t.Helper()
-	got, err := d.client.SMembers(ctx, key).Result()
+	got, err := redis.Strings(d.client.do(ctx, "SMEMBERS", key))
 	if err != nil {
 		t.Fatalf("SMembers(%q): %v", key, err)
 	}
@@ -199,7 +200,7 @@ func assertSetMembers(t *testing.T, d *driver, ctx context.Context, key string, 
 // assertKeyMissing verifies pruning removed a Redis key rather than leaving an empty structure.
 func assertKeyMissing(t *testing.T, d *driver, ctx context.Context, key string) {
 	t.Helper()
-	exists, err := d.client.Exists(ctx, key).Result()
+	exists, err := redis.Int64(d.client.do(ctx, "EXISTS", key))
 	if err != nil {
 		t.Fatalf("Exists(%q): %v", key, err)
 	}

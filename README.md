@@ -840,7 +840,7 @@ defer disk.Close()
 
 ### <a id="redisstorage-new"></a>redisstorage.New
 
-New constructs Redis-backed storage using go-redis.
+New constructs Redis-backed storage using Redigo.
 
 When upgrading from v0.4.6 or earlier, stop all clients sharing a database and prefix, upgrade them together, then restart them. Older clients cannot read the new index.
 
