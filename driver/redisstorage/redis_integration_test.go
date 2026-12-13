@@ -4,11 +4,11 @@ package redisstorage
 
 import (
 	"context"
-	"github.com/gomodule/redigo/redis"
 	"slices"
 	"testing"
 	"time"
 
+	"github.com/gomodule/redigo/redis"
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/wait"
 	"goforj.dev/storage/storagecore"

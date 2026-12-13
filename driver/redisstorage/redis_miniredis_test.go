@@ -1696,3 +1696,40 @@ func writeFixture(ctx context.Context, s *session, cmd string, args ...any) erro
 	_, err := s.do(ctx, cmd, args...)
 	return err
 }
+
+// TestWatchConflictAndExecErrors distinguishes retryable conflicts from errors inside a committed batch.
+func TestWatchConflictAndExecErrors(t *testing.T) {
+	d := newMiniRedisDriver(t, "")
+	ctx := t.Context()
+	err := d.client.watch(ctx, func(tx *session) error {
+		if _, err := d.client.do(ctx, "SET", "watch", "other"); err != nil {
+			return err
+		}
+		return tx.commit(ctx, func(b *batch) error { b.queue("SET", "watch", "stale"); return nil })
+	}, "watch")
+	if !errors.Is(err, errWatchConflict) {
+		t.Fatalf("watch error = %v", err)
+	}
+	if v, err := redis.String(d.client.do(ctx, "GET", "watch")); err != nil || v != "other" {
+		t.Fatalf("value = %q, %v", v, err)
+	}
+	err = d.client.commit(ctx, func(b *batch) error { b.queue("SADD", "watch", "member"); return nil })
+	var commandErr redis.Error
+	if !errors.As(err, &commandErr) {
+		t.Fatalf("expected Redis command failure, got %v", err)
+	}
+}
+
+// TestSessionDatabaseAndCredentials verifies the configured database on a fresh authenticated socket.
+func TestSessionDatabaseAndCredentials(t *testing.T) {
+	srv := miniredis.RunT(t)
+	srv.RequireUserAuth("storage", "password")
+	client := newSession(storagecore.ResolvedConfig{RedisAddr: srv.Addr(), RedisDB: 2, RedisUsername: "storage", RedisPassword: "password"})
+	defer client.Close()
+	if _, err := client.do(t.Context(), "SET", "test", "ok"); err != nil {
+		t.Fatal(err)
+	}
+	if !srv.DB(2).Exists("test") || srv.Exists("test") {
+		t.Fatal("unexpected database")
+	}
+}

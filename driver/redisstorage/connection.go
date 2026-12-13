@@ -3,9 +3,10 @@ package redisstorage
 import (
 	"context"
 	"errors"
+	"time"
+
 	"github.com/gomodule/redigo/redis"
 	"goforj.dev/storage/storagecore"
-	"time"
 )
 
 var errWatchConflict = errors.New("storage: redis watched keys changed")
@@ -18,9 +19,20 @@ type session struct {
 
 // newSession authenticates every new connection before using the configured database.
 func newSession(cfg storagecore.ResolvedConfig) *session {
-	return &session{Pool: &redis.Pool{MaxIdle: 16, IdleTimeout: time.Minute, DialContext: func(ctx context.Context) (redis.Conn, error) {
-		return redis.DialContext(ctx, "tcp", cfg.RedisAddr, redis.DialUsername(cfg.RedisUsername), redis.DialPassword(cfg.RedisPassword), redis.DialDatabase(cfg.RedisDB), redis.DialConnectTimeout(5*time.Second), redis.DialReadTimeout(3*time.Second), redis.DialWriteTimeout(3*time.Second), redis.DialKeepAlive(5*time.Minute))
-	}}}
+	return &session{Pool: &redis.Pool{
+		MaxIdle: 16, MaxActive: 64, Wait: true, IdleTimeout: time.Minute,
+		DialContext: func(ctx context.Context) (redis.Conn, error) {
+			return redis.DialContext(ctx, "tcp", cfg.RedisAddr,
+				redis.DialUsername(cfg.RedisUsername),
+				redis.DialPassword(cfg.RedisPassword),
+				redis.DialDatabase(cfg.RedisDB),
+				redis.DialConnectTimeout(5*time.Second),
+				redis.DialReadTimeout(3*time.Second),
+				redis.DialWriteTimeout(3*time.Second),
+				redis.DialKeepAlive(5*time.Minute),
+			)
+		},
+	}}
 }
 
 // borrow returns an existing transaction socket or borrows one for a single operation.
@@ -92,14 +104,22 @@ func (b *batch) hash(key string, fields map[string]any) {
 // members decodes both index generations after the pipeline completes.
 func (b *batch) members(key string) *[]string {
 	var result []string
-	b.ops = append(b.ops, operation{"SMEMBERS", []any{key}, func(v any) error { var err error; result, err = redis.Strings(v, nil); return err }})
+	b.ops = append(b.ops, operation{"SMEMBERS", []any{key}, func(v any) error {
+		var err error
+		result, err = redis.Strings(v, nil)
+		return err
+	}})
 	return &result
 }
 
 // contains checks the directory marker without loading all of its siblings.
 func (b *batch) contains(key, member string) *bool {
 	var result bool
-	b.ops = append(b.ops, operation{"SISMEMBER", []any{key, member}, func(v any) error { var err error; result, err = redis.Bool(v, nil); return err }})
+	b.ops = append(b.ops, operation{"SISMEMBER", []any{key, member}, func(v any) error {
+		var err error
+		result, err = redis.Bool(v, nil)
+		return err
+	}})
 	return &result
 }
 
