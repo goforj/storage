@@ -144,7 +144,8 @@ func (b *batch) exec(ctx context.Context) error {
 	}
 	defer release()
 	if b.atomic {
-		if err := c.Send("MULTI"); err != nil {
+		// A rejected MULTI leaves the connection in normal mode. Never pipeline writes ahead of its acknowledgement.
+		if _, err := redis.DoContext(c, ctx, "MULTI"); err != nil {
 			return err
 		}
 	}

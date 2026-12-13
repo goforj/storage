@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/alicebob/miniredis/v2"
+	"github.com/alicebob/miniredis/v2/server"
 	"github.com/gomodule/redigo/redis"
 )
 
@@ -88,5 +89,25 @@ func TestWatchRejected(t *testing.T) {
 	}, "key")
 	if err == nil || errors.Is(err, errWatchConflict) {
 		t.Fatalf("watch error = %v", err)
+	}
+}
+
+// TestRejectedMulti ensures a refused transaction cannot turn queued writes into ordinary commands.
+func TestRejectedMulti(t *testing.T) {
+	srv := miniredis.RunT(t)
+	d := newMiniRedisDriverForServer(t, srv, "")
+	srv.Server().SetPreHook(func(c *server.Peer, cmd string, _ ...string) bool {
+		if cmd != "MULTI" {
+			return false
+		}
+		c.WriteError("ERR MULTI disabled")
+		return true
+	})
+	err := d.client.commit(t.Context(), func(b *batch) error {
+		b.queue("SET", "unguarded", "value")
+		return nil
+	})
+	if err == nil || srv.Exists("unguarded") {
+		t.Fatalf("rejected MULTI returned %v, mutation visible = %v", err, srv.Exists("unguarded"))
 	}
 }
