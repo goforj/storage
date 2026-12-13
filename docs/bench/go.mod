@@ -6,17 +6,17 @@ require (
 	github.com/fsouza/fake-gcs-server v1.56.1
 	github.com/goftp/server v0.0.0-20200708154336-f64f7c2d8a42
 	github.com/testcontainers/testcontainers-go v0.45.0
-	goforj.dev/storage v0.20.0
-	goforj.dev/storage/driver/ftpstorage v0.20.0
-	goforj.dev/storage/driver/gcsstorage v0.20.0
-	goforj.dev/storage/driver/localstorage v0.20.0
-	goforj.dev/storage/driver/memorystorage v0.20.0
-	goforj.dev/storage/driver/rclonestorage v0.20.1
-	goforj.dev/storage/driver/redisstorage v0.20.1
-	goforj.dev/storage/driver/s3storage v0.20.1
-	goforj.dev/storage/driver/sftpstorage v0.20.0
-	goforj.dev/storage/storagecore v0.20.0
-	goforj.dev/storage/storagetest v0.20.1
+	goforj.dev/storage v0.21.0
+	goforj.dev/storage/driver/ftpstorage v0.21.0
+	goforj.dev/storage/driver/gcsstorage v0.21.0
+	goforj.dev/storage/driver/localstorage v0.21.0
+	goforj.dev/storage/driver/memorystorage v0.21.0
+	goforj.dev/storage/driver/rclonestorage v0.21.0
+	goforj.dev/storage/driver/redisstorage v0.21.0
+	goforj.dev/storage/driver/s3storage v0.21.0
+	goforj.dev/storage/driver/sftpstorage v0.21.0
+	goforj.dev/storage/storagecore v0.21.0
+	goforj.dev/storage/storagetest v0.21.0
 )
 
 require (

@@ -5,7 +5,7 @@ go 1.26.0
 require (
 	github.com/alicebob/miniredis/v2 v2.41.0
 	github.com/testcontainers/testcontainers-go v0.45.0
-	goforj.dev/storage/storagecore v0.20.0
+	goforj.dev/storage/storagecore v0.21.0
 )
 
 require (
