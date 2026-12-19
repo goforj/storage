@@ -53,3 +53,38 @@ func TestRequirements(t *testing.T) {
 		})
 	}
 }
+
+// reports collects nonfatal diagnostics from several checks on the same disk.
+type reports struct {
+	testing.TB
+	messages []string
+}
+
+// Errorf captures failures without interrupting the next check.
+func (r *reports) Errorf(format string, args ...any) {
+	r.messages = append(r.messages, fmt.Sprintf(format, args...))
+}
+
+// TestNonfatalAssertions verifies that all three failures reach the test runner in order.
+func TestNonfatalAssertions(t *testing.T) {
+	disk, err := storage.Build(t.Context(), memorystorage.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := disk.Put(t.Context(), "private", []byte("private")); err != nil {
+		t.Fatal(err)
+	}
+	r := &reports{TB: t}
+	d := diskassert.New(r, "files", disk)
+	d.AssertExists("missing")
+	d.AssertMissing("private")
+	d.AssertContent("private", []byte("other"))
+	if len(r.messages) != 3 {
+		t.Fatalf("got %d reports, want 3", len(r.messages))
+	}
+	for i, want := range []string{"exists = false", "exists = true", "byte 0"} {
+		if !strings.Contains(r.messages[i], want) || strings.Contains(r.messages[i], "private") {
+			t.Fatalf("unexpected report %d", i)
+		}
+	}
+}
