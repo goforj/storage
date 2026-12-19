@@ -32,12 +32,12 @@ func TestAssertions(t *testing.T) {
 		name, want string
 		assert     func(testing.TB, storage.Storage)
 	}{
-		{"absent", "to exist", func(t testing.TB, disk storage.Storage) { AssertExists(t, disk, "missing.txt") }},
-		{"present", "to be absent", func(t testing.TB, disk storage.Storage) { AssertMissing(t, disk, "report.txt") }},
+		{"absent", "exists = false, want true", func(t testing.TB, disk storage.Storage) { AssertExists(t, disk, "missing.txt") }},
+		{"present", "exists = true, want false", func(t testing.TB, disk storage.Storage) { AssertMissing(t, disk, "report.txt") }},
 		{"wrong bytes", "want", func(t testing.TB, disk storage.Storage) { AssertContents(t, disk, "report.txt", []byte("other")) }},
 		{"unreadable", "read", func(t testing.TB, disk storage.Storage) { AssertContents(t, disk, "missing.txt", nil) }},
-		{"exists fails", "check existence", func(t testing.TB, disk storage.Storage) { AssertExists(t, disk, "../outside") }},
-		{"missing fails", "check existence", func(t testing.TB, disk storage.Storage) { AssertMissing(t, disk, "../outside") }},
+		{"exists fails", "existence check failed", func(t testing.TB, disk storage.Storage) { AssertExists(t, disk, "../outside") }},
+		{"missing fails", "existence check failed", func(t testing.TB, disk storage.Storage) { AssertMissing(t, disk, "../outside") }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			recording := &recordingTest{TB: t}
@@ -49,7 +49,7 @@ func TestAssertions(t *testing.T) {
 	}
 }
 
-// TestAssertContentsReportsMismatch locates differences beyond the displayed excerpt.
+// TestAssertContentsReportsMismatch locates differences without disclosing file contents.
 func TestAssertContentsReportsMismatch(t *testing.T) {
 	disk := Fake(t)
 	prefix := strings.Repeat("a", 128)
@@ -59,7 +59,7 @@ func TestAssertContentsReportsMismatch(t *testing.T) {
 	for _, want := range []string{prefix + "expected", prefix} {
 		recording := &recordingTest{TB: t}
 		AssertContents(recording, disk, "report.txt", []byte(want))
-		if len(recording.errors) != 1 || !strings.Contains(recording.errors[0], `byte 128: got "actual"`) {
+		if len(recording.errors) != 1 || !strings.Contains(recording.errors[0], "byte 128") || strings.Contains(recording.errors[0], "actual") || strings.Contains(recording.errors[0], "report.txt") {
 			t.Fatalf("unexpected assertion failures: %v", recording.errors)
 		}
 	}
