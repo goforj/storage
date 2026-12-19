@@ -222,6 +222,30 @@ func TestWriteNote(t *testing.T) {
 }
 ```
 
+For a disk you already have, bind its name and the current test with [diskassert.New](storagetest/diskassert/example_test.go). The `goforj.dev/storage/storagetest/diskassert` package works without importing cloud clients. This example uses `goforj.dev/storage/driver/memorystorage`.
+
+```go
+func TestReceipt(t *testing.T) {
+	disk, err := storage.Build(t.Context(), memorystorage.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	files := diskassert.New(t, "receipts", disk)
+	files.RequireMissing("invoice.txt")
+
+	want := []byte("Paid")
+	if err := disk.Put(t.Context(), "invoice.txt", want); err != nil {
+		t.Fatal(err)
+	}
+	files.RequireExists("invoice.txt").
+		RequireContent("invoice.txt", want)
+
+	files.AssertMissing("draft.txt")
+}
+```
+
+`RequireExists`, `RequireMissing` and `RequireContent` stop the test on failure. Use `AssertExists`, `AssertMissing` and `AssertContent` to collect independent failures. A mismatch reports the disk name, the first differing byte offset and both lengths. Paths and file contents stay out of the report.
+
 ## Benchmarks
 
 - **Streaming reads.** An 8 MiB read from RustFS allocated about **31 KiB** with the S3 streaming API and **20 MiB** with `Get`. [Benchmark results and reproduction steps](docs/bench/README.md)
