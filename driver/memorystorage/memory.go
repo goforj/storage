@@ -330,51 +330,13 @@ func (d *driver) List(ctx context.Context, p string) ([]storagecore.Entry, error
 	return entries, nil
 }
 
-// ListPage slices one sorted snapshot while retaining the read lock.
+// ListPage pages the sorted snapshot returned by List.
 func (d *driver) ListPage(ctx context.Context, p string, offset, limit int) (storagecore.ListPageResult, error) {
-	ctx = normalizeContext(ctx)
-	if err := ctx.Err(); err != nil {
-		return storagecore.ListPageResult{}, err
-	}
-	if offset < 0 {
-		offset = 0
-	}
-	if limit <= 0 {
-		limit = 100
-	}
-	key, err := d.key(p)
+	entries, err := d.List(ctx, p)
 	if err != nil {
 		return storagecore.ListPageResult{}, err
 	}
-	d.mu.RLock()
-	defer d.mu.RUnlock()
-	if err := ctx.Err(); err != nil {
-		return storagecore.ListPageResult{}, err
-	}
-	entries := d.listEntriesLocked(key)
-	if d.stripPrefix(key) != "" && len(entries) == 0 {
-		if _, ok := d.objects[key]; ok {
-			return storagecore.ListPageResult{}, fmt.Errorf("%w: path is not a directory", storagecore.ErrNotFound)
-		}
-		if !d.hasChildrenLocked(key) {
-			return storagecore.ListPageResult{}, fmt.Errorf("%w: object not found", storagecore.ErrNotFound)
-		}
-	}
-	if offset > len(entries) {
-		offset = len(entries)
-	}
-	end := offset + limit
-	if end > len(entries) {
-		end = len(entries)
-	}
-	pageEntries := make([]storagecore.Entry, end-offset)
-	copy(pageEntries, entries[offset:end])
-	return storagecore.ListPageResult{
-		Entries: pageEntries,
-		Offset:  offset,
-		Limit:   limit,
-		HasMore: end < len(entries),
-	}, nil
+	return storagecore.PaginateEntries(entries, offset, limit), nil
 }
 
 // Walk snapshots sorted entries before invoking re-entrant user callbacks.
