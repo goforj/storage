@@ -3,6 +3,7 @@ package memorystorage
 import (
 	"context"
 	"errors"
+	"math"
 	"reflect"
 	"sync"
 	"testing"
@@ -282,4 +283,26 @@ func (c *observedContext) Err() error {
 	err := c.Context.Err()
 	c.once.Do(func() { close(c.checked) })
 	return err
+}
+
+// TestListPageLargeLimit checks offsets before and beyond the last entry.
+func TestListPageLargeLimit(t *testing.T) {
+	ctx := t.Context()
+	d := &driver{dirs: make(map[string]struct{}), objects: make(map[string]object)}
+	for _, key := range []string{"a", "b"} {
+		if err := d.Put(ctx, key, []byte(key)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	entries, err := d.List(ctx, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, offset := range []int{1, 2, math.MaxInt} {
+		got, err := d.ListPage(ctx, "", offset, math.MaxInt)
+		want := storagecore.PaginateEntries(entries, offset, math.MaxInt)
+		if err != nil || !reflect.DeepEqual(got, want) {
+			t.Fatalf("offset %d: got %+v, %v, want %+v", offset, got, err, want)
+		}
+	}
 }
