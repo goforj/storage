@@ -21,7 +21,7 @@
 <!-- goforj:navigation:start -->
 <p align="center">
   <a href="#quickstart">Quick Start</a> ·
-  <a href="#use-a-disk-with-gos-standard-library">Go filesystem</a> ·
+  <a href="#use-a-disk-with-the-go-standard-library">Go filesystem</a> ·
   <a href="#install">Install</a> ·
   <a href="#driver-matrix">Drivers</a> ·
   <a href="#transfer-files">Transfers</a> ·
@@ -90,7 +90,7 @@ func run() error {
 }
 ```
 
-### Use a disk with Go's standard library
+### Use a disk with the Go standard library
 
 The quick start wrote `notes/hello.txt`. With [storage.FS](#fs), you can find that file with `fs.Glob` and read it through the same interface that Go uses for embedded files.
 
