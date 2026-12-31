@@ -21,6 +21,7 @@
 <!-- goforj:navigation:start -->
 <p align="center">
   <a href="#quickstart">Quick Start</a> ·
+  <a href="#use-a-disk-with-gos-standard-library">Go filesystem</a> ·
   <a href="#install">Install</a> ·
   <a href="#driver-matrix">Drivers</a> ·
   <a href="#transfer-files">Transfers</a> ·
@@ -91,7 +92,39 @@ func run() error {
 
 ### Use a disk with Go's standard library
 
-Pass `storage.FS(ctx, disk)` to `fs.WalkDir`, `fs.Glob`, or `template.ParseFS`. Start at `"."` for the disk root. Keep the disk open and the context active until you're done reading. The [runnable example](./examples/fs/main.go) lists matching reports and reads one with `fs.ReadFile`.
+The quick start wrote `notes/hello.txt`. With [storage.FS](#fs), you can find that file with `fs.Glob` and read it through the same interface that Go uses for embedded files.
+
+Add `"io/fs"` to the imports. Insert these lines before `return nil` in `run` on a fresh disk.
+
+```go
+files := storage.FS(ctx, disk)
+notes, err := fs.Glob(files, "notes/*.txt")
+if err != nil {
+	return err
+}
+fmt.Println(notes)
+// [notes/hello.txt]
+```
+
+You can also load templates directly from the disk. Add `"text/template"` and `"strings"` to the imports and continue in the same function.
+
+```go
+if err := disk.Put(ctx, "mail/welcome.tmpl", []byte("Welcome, {{.}}!")); err != nil {
+	return err
+}
+mail, err := template.ParseFS(files, "mail/*.tmpl")
+if err != nil {
+	return err
+}
+var message strings.Builder
+if err := mail.ExecuteTemplate(&message, "welcome.tmpl", "Alice"); err != nil {
+	return err
+}
+fmt.Println(message.String())
+// Welcome, Alice!
+```
+
+The filesystem is read-only. Write through `disk` and keep it open while you use `files`. Paths start at `"."`, the disk root. The [runnable example](./examples/fs/main.go) uses an in-memory disk with `fs.Glob` and `fs.ReadFile`.
 
 ### Copy, move, and delete
 
