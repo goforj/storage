@@ -89,6 +89,10 @@ func run() error {
 }
 ```
 
+### Use a disk with Go's standard library
+
+Pass `storage.FS(ctx, disk)` to `fs.WalkDir`, `fs.Glob`, or `template.ParseFS`. Start at `"."` for the disk root. Keep the disk open and the context active until you're done reading. The [runnable example](./examples/fs/main.go) lists matching reports and reads one with `fs.ReadFile`.
+
 ### Copy, move, and delete
 
 Add these calls before `return nil` in `run`.
@@ -317,7 +321,7 @@ The snippets below return errors to the caller. See the [package documentation](
 
 | Group | Functions |
 |------:|-----------|
-| **Files** | [Delete](#storage-delete) · [Get](#storage-get) · [Move](#storage-move) · [Put](#storage-put) · [URL](#storage-url) |
+| **Files** | [FS](#fs) · [Delete](#storage-delete) · [Get](#storage-get) · [Move](#storage-move) · [Put](#storage-put) · [URL](#storage-url) |
 | **Directories** | [CountFiles](#countfiles) · [ListPage](#listpage) · [PaginateEntries](#paginateentries) · [List](#storage-list) · [Walk](#storage-walk) |
 | **Construction** | [Build](#build) |
 | **Manager** | [New](#new) |
@@ -330,6 +334,30 @@ The snippets below return errors to the caller. See the [package documentation](
 <a id="core"></a>
 
 ## Files
+
+### <a id="fs"></a>FS
+
+FS presents a disk as a read-only Go filesystem rooted at ".". The caller
+owns the disk and must keep ctx alive while using the filesystem. Open
+streams files when supported and otherwise reads the entire file with Get.
+Permissions are synthetic and modification times are unknown.
+
+```go
+ctx := context.Background()
+disk, err := storage.Build(ctx, memorystorage.Config{})
+if err != nil { return err }
+defer disk.Close()
+if err := disk.Put(ctx, "reports/june.csv", []byte("sales,42")); err != nil { return err }
+files := storage.FS(ctx, disk)
+matches, err := fs.Glob(files, "reports/*.csv")
+if err != nil { return err }
+fmt.Println(matches)
+// [reports/june.csv]
+data, err := fs.ReadFile(files, "reports/june.csv")
+if err != nil { return err }
+fmt.Println(string(data))
+// sales,42
+```
 
 ### <a id="storage-delete"></a>Storage.Delete
 

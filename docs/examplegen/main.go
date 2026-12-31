@@ -500,6 +500,7 @@ func writeExampleMain(base, slug string, fd *FuncDoc, ex Example, importPath str
 		{re: regexp.MustCompile(`\bfmt\.`), imp: "fmt"},
 		{re: regexp.MustCompile(`\bbytes\.`), imp: "bytes"},
 		{re: regexp.MustCompile(`\berrors\.`), imp: "errors"},
+		{re: regexp.MustCompile(`\bfs\.`), imp: "io/fs"},
 		{re: regexp.MustCompile(`\bstrings\.`), imp: "strings"},
 		{re: regexp.MustCompile(`\bio\.`), imp: "io"},
 		{re: regexp.MustCompile(`\blog\.`), imp: "log"},
