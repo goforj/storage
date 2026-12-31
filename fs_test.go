@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+	"testing/iotest"
 	"text/template"
 )
 
@@ -110,6 +111,9 @@ type streamingDisk struct{ stubFS }
 
 // ReadStream returns a marker payload or a driver failure.
 func (streamingDisk) ReadStream(_ context.Context, name string) (io.ReadCloser, error) {
+	if name == "broken" {
+		return io.NopCloser(iotest.ErrReader(ErrForbidden)), nil
+	}
 	if name == "fail" {
 		return nil, ErrForbidden
 	}
@@ -145,6 +149,47 @@ func TestFSFileClose(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := file.Close(); !errors.Is(err, fs.ErrClosed) {
+		t.Fatal(err)
+	}
+}
+
+// TestFSCanceledHandles checks cancellation after both handles have buffered data.
+func TestFSCanceledHandles(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	files := FS(ctx, fixtureDisk{files: fstest.MapFS{"a": {Data: []byte("one")}, "b": {Data: []byte("two")}}})
+	file, err := files.Open("a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	dir, err := files.Open(".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer dir.Close()
+	listing := dir.(fs.ReadDirFile)
+	if _, err := listing.ReadDir(1); err != nil {
+		t.Fatal(err)
+	}
+	cancel()
+	if _, err := file.Read(make([]byte, 1)); !errors.Is(err, context.Canceled) {
+		t.Errorf("read after cancellation: %v", err)
+	}
+	if _, err := listing.ReadDir(1); !errors.Is(err, context.Canceled) {
+		t.Errorf("listing after cancellation: %v", err)
+	}
+}
+
+// TestFSDriverErrors checks error translation on reads and directory listings.
+func TestFSDriverErrors(t *testing.T) {
+	_, err := fs.ReadFile(FS(t.Context(), streamingDisk{}), "broken")
+	var pathErr *fs.PathError
+	if !errors.As(err, &pathErr) || pathErr.Path != "broken" || !errors.Is(err, fs.ErrPermission) || !errors.Is(err, ErrForbidden) {
+		t.Fatal(err)
+	}
+	files := FS(t.Context(), fixtureDisk{files: fstest.MapFS{"denied": {}}})
+	if _, err := fs.ReadDir(files, "."); !errors.Is(err, fs.ErrPermission) {
 		t.Fatal(err)
 	}
 }

@@ -127,11 +127,12 @@ func (d diskFS) Open(name string) (fs.File, error) {
 	if err != nil {
 		return nil, fsError("open", name, err)
 	}
-	return &diskFile{reader: reader, info: info}, nil
+	return &diskFile{ctx: d.ctx, reader: reader, info: info}, nil
 }
 
 // diskFile closes the individual reader independently of the disk.
 type diskFile struct {
+	ctx    context.Context
 	reader io.ReadCloser
 	info   fileInfo
 }
@@ -141,7 +142,14 @@ func (f *diskFile) Read(dst []byte) (int, error) {
 	if f.reader == nil {
 		return 0, fsError("read", f.info.entry.Path, fs.ErrClosed)
 	}
-	return f.reader.Read(dst)
+	if err := f.ctx.Err(); err != nil {
+		return 0, fsError("read", f.info.entry.Path, err)
+	}
+	n, err := f.reader.Read(dst)
+	if err != nil && err != io.EOF {
+		return n, fsError("read", f.info.entry.Path, err)
+	}
+	return n, err
 }
 
 // Close releases the underlying stream once.
@@ -185,6 +193,9 @@ func (d *diskDir) ReadDir(n int) ([]fs.DirEntry, error) {
 	dir := d.info.entry.Path
 	if d.closed {
 		return nil, fsError("readdir", path.Clean(dir), fs.ErrClosed)
+	}
+	if err := d.view.ctx.Err(); err != nil {
+		return nil, fsError("readdir", path.Clean(dir), err)
 	}
 	if d.entries == nil {
 		entries, err := d.view.disk.List(d.view.ctx, dir)
