@@ -6,7 +6,7 @@ require (
 	github.com/johannesboyne/gofakes3 v1.4.0
 	github.com/rclone/rclone v1.76.1
 	github.com/unknwon/goconfig v1.0.0
-	goforj.dev/storage/storagecore v0.22.0
+	goforj.dev/storage/storagecore v0.22.1
 )
 
 require (
